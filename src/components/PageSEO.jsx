@@ -3,7 +3,7 @@ import { useI18n } from '../i18n/LanguageContext'
 
 const SITE_URL = 'https://www.eventajou.uz'
 const SITE_NAME = 'AEM - Ajou Event Manager'
-const DEFAULT_IMAGE = `${SITE_URL}/logo.png`
+const DEFAULT_IMAGE = `${SITE_URL}/og-default.png`
 
 function PageSEO({
   title,
@@ -11,10 +11,13 @@ function PageSEO({
   path = '/',
   image = DEFAULT_IMAGE,
   structuredData = null,
+  noindex = false,
 }) {
   const { languageCode } = useI18n()
   const fullUrl = `${SITE_URL}${path}`
   const fullTitle = title ? `${title} | ${SITE_NAME}` : SITE_NAME
+  // Link previews need an absolute raster image; SVG posters fall back to the default.
+  const ogImage = /^https?:\/\//.test(image || '') && !/\.svg($|\?)/i.test(image) ? image : DEFAULT_IMAGE
 
   return (
     <Helmet>
@@ -22,6 +25,7 @@ function PageSEO({
       <title>{fullTitle}</title>
       <meta name="description" content={description} />
       <link rel="canonical" href={fullUrl} />
+      {noindex && <meta name="robots" content="noindex" />}
 
       {/* hreflang for multi-language */}
       <link rel="alternate" hreflang="en" href={`${fullUrl}?lang=en`} />
@@ -34,7 +38,7 @@ function PageSEO({
       <meta property="og:description" content={description} />
       <meta property="og:url" content={fullUrl} />
       <meta property="og:type" content="website" />
-      <meta property="og:image" content={image} />
+      <meta property="og:image" content={ogImage} />
       <meta property="og:image:width" content="1200" />
       <meta property="og:image:height" content="630" />
       <meta property="og:site_name" content={SITE_NAME} />
@@ -44,7 +48,7 @@ function PageSEO({
       <meta name="twitter:card" content="summary_large_image" />
       <meta name="twitter:title" content={fullTitle} />
       <meta name="twitter:description" content={description} />
-      <meta name="twitter:image" content={image} />
+      <meta name="twitter:image" content={ogImage} />
 
       {/* Structured Data */}
       {structuredData ? (

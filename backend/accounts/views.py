@@ -24,6 +24,7 @@ from .core_schema import ensure_core_schema
 from .google_auth import GoogleTokenVerificationError, verify_google_id_token
 from .broadcast_ops import execute_broadcast_send
 from .broadcast_schema import ensure_broadcast_schema
+from .event_ops import apply_post_edit_rules, notify_event_cancelled, snapshot_event
 from .models import AEMUser, AdminAuditLog, BroadcastMessage, Event, EventLike, MessageDelivery, Notification, Participation, UserSettings
 from .notifications import (
     dispatch_due_event_reminders,
@@ -309,6 +310,10 @@ def exclude_ended_events(queryset, now=None):
 def student_may_access_public_event(user, event):
     """Approved events past their end are hidden from the catalog; detail stays available for organizer, admin, or joined students."""
     if event.moderation_status != Event.ModerationStatuses.APPROVED:
+        return True
+    # Upcoming and ongoing approved events are public, so shared links work
+    # for visitors who are not signed in.
+    if not event_schedule_has_ended(event):
         return True
     if user is None:
         return False
@@ -614,21 +619,9 @@ class LoginAPIView(APIView):
     permission_classes = []
 
     def post(self, request):
-        print(f"🔍 Login Request Debug:")
-        print(f"  Headers: {dict(request.headers)}")
-        print(f"  Data: {request.data}")
-        print(f"  Method: {request.method}")
-        print(f"  Content-Type: {request.content_type}")
-        
         serializer = LoginSerializer(data=request.data)
-        
-        try:
-            serializer.is_valid(raise_exception=True)
-        except Exception as e:
-            print(f"🔍 Serializer Validation Error: {e}")
-            print(f"🔍 Serializer Errors: {serializer.errors}")
-            raise
-        
+        serializer.is_valid(raise_exception=True)
+
         user = serializer.validated_data['user']
         touch_user_presence(user, force=True)
 
@@ -842,16 +835,28 @@ class EventDetailAPIView(APIView):
 
         serializer = EventCreateSerializer(instance=event, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
+        before = snapshot_event(event)
 
         try:
-            updated_event = _execute_with_repair(serializer.save)
+            with transaction.atomic():
+                updated_event = _execute_with_repair(serializer.save)
+                edit_result = apply_post_edit_rules(
+                    updated_event,
+                    before,
+                    editor_is_admin=is_admin(current_user),
+                )
         except DatabaseError as exc:
             return _core_schema_error_response('Event update failed due to schema mismatch.', exc)
 
+        message = 'Event updated successfully.'
+        if edit_result['sent_back_to_review']:
+            message = 'Event updated. Because its content changed, it was sent back for review.'
+
         return Response(
             {
-                'message': 'Event updated successfully.',
+                'message': message,
                 'event': EventSerializer(updated_event, context={'current_user': current_user}).data,
+                **edit_result,
             },
             status=status.HTTP_200_OK,
         )
@@ -873,6 +878,7 @@ class EventDetailAPIView(APIView):
             )
 
         deleted_event_id = event.id
+        notify_event_cancelled(event)
         event.delete()
 
         return Response(
@@ -1719,6 +1725,7 @@ class AdminEventListAPIView(APIView):
         deleted_count = 0
         for event in deletable_events:
             event_details = get_event_deletion_details(event)
+            notify_event_cancelled(event)
             event.delete()
             log_admin_action(
                 admin=current_user,
@@ -1803,6 +1810,7 @@ class AdminEventDeleteAPIView(APIView):
         event_details = get_event_deletion_details(event)
         
         # Delete the event
+        notify_event_cancelled(event)
         event.delete()
         
         # Log the action

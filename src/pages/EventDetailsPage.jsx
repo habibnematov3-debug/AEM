@@ -12,6 +12,7 @@ import {
 } from '../api/aemApi'
 import { getCategoryLabel } from '../constants/eventCategories'
 import EventCheckInPass from '../components/EventCheckInPass'
+import ShareEventPanel from '../components/ShareEventPanel'
 import PageSEO, { EventStructuredData } from '../components/PageSEO'
 import '../styles/event-details.css'
 
@@ -423,7 +424,15 @@ function EventDetailsPage({ currentUser, onToggleEventLike = null }) {
             ) : currentUser?.id && !isPubliclyAvailable ? (
               <p className="event-details-inline-note">{t('eventDetails.pendingJoinNote')}</p>
             ) : (
-              <p className="event-details-inline-note">{t('eventDetails.signInToJoin')}</p>
+              <div className="event-details-action-group">
+                <Link
+                  to={`/?redirect=${encodeURIComponent(`/events/${event.id}`)}`}
+                  className="event-details-primary event-details-signin"
+                >
+                  Sign in to join
+                </Link>
+                <p className="event-details-inline-note">{t('eventDetails.signInToJoin')}</p>
+              </div>
             )}
 
             {canParticipate && isWaitlisted ? (
@@ -448,6 +457,8 @@ function EventDetailsPage({ currentUser, onToggleEventLike = null }) {
           </div>
 
           {hasJoined && !isCreator ? <EventCheckInPass eventId={event.id} /> : null}
+
+          {isPubliclyAvailable ? <ShareEventPanel event={event} /> : null}
 
           <div className="event-details-grid">
             <div className="event-details-item">

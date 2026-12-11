@@ -11,7 +11,7 @@ from django.utils import timezone
 from .auth_tokens import issue_auth_token
 from .core_schema import ensure_core_schema
 from .google_auth import GoogleTokenVerificationError
-from .models import AEMUser, Event, EventLike, Participation, UserSettings
+from .models import AEMUser, Event, EventLike, Notification, Participation, UserSettings
 from .participation_ops import calculate_no_show_count
 from .serializers import EventSerializer
 
@@ -246,7 +246,8 @@ class EventCreateAPIViewTests(UnmanagedModelTablesMixin, TestCase):
         payload = response.json()
 
         self.assertEqual(payload['event']['start_time'], '10:00:00')
-        self.assertEqual(payload['event']['end_time'], '10:00:00')
+        # A missing end time defaults to one hour after the start.
+        self.assertEqual(payload['event']['end_time'], '11:00:00')
 
     def test_create_event_rejects_blank_description(self):
         response = self.client.post(
@@ -652,3 +653,104 @@ class WebSocketTokenAuthTests(UnmanagedModelTablesMixin, TestCase):
 
             async_to_sync(middleware)({'type': 'websocket', 'query_string': b''}, None, None)
             self.assertTrue(captured['user'].is_anonymous)
+
+
+class EventLifecycleRulesTests(UnmanagedModelTablesMixin, TestCase):
+    required_models = (AEMUser, UserSettings, Event, Participation, EventLike, Notification)
+
+    def setUp(self):
+        self.client = Client()
+        self.now = timezone.now()
+        self.organizer = self.make_user('lead@example.com', 'Club Lead', AEMUser.Roles.ORGANIZER)
+        self.student_a = self.make_user('a@example.com', 'Student A', AEMUser.Roles.STUDENT)
+        self.student_b = self.make_user('b@example.com', 'Student B', AEMUser.Roles.STUDENT)
+        self.event = Event.objects.create(
+            creator=self.organizer,
+            title='Chess tournament',
+            description='Open to all levels.',
+            category='sports',
+            location='Suwon Hall',
+            image_url='',
+            event_date=timezone.localdate() + timedelta(days=3),
+            start_time=time(14, 0),
+            end_time=time(16, 0),
+            moderation_status=Event.ModerationStatuses.APPROVED,
+            capacity=1,
+            created_at=self.now,
+            updated_at=self.now,
+        )
+        Participation.objects.create(user=self.student_a, event=self.event, status=Participation.Statuses.JOINED)
+        Participation.objects.create(user=self.student_b, event=self.event, status=Participation.Statuses.WAITLISTED)
+
+    def make_user(self, email, name, role):
+        return AEMUser.objects.create(
+            full_name=name,
+            email=email,
+            password_hash='not-used',
+            role=role,
+            is_active=True,
+            last_seen_at=self.now,
+            created_at=self.now,
+            updated_at=self.now,
+        )
+
+    def patch_event(self, data):
+        return self.client.patch(
+            f'/api/events/{self.event.id}/',
+            data=json.dumps(data),
+            content_type='application/json',
+            HTTP_AUTHORIZATION=f'Bearer {issue_auth_token(self.organizer)}',
+        )
+
+    def test_guest_can_open_upcoming_approved_event(self):
+        response = self.client.get(f'/api/events/{self.event.id}/')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['title'], 'Chess tournament')
+
+    def test_guest_cannot_open_pending_event(self):
+        Event.objects.filter(id=self.event.id).update(moderation_status=Event.ModerationStatuses.PENDING)
+        response = self.client.get(f'/api/events/{self.event.id}/')
+        self.assertEqual(response.status_code, 404)
+
+    def test_content_edit_sends_approved_event_back_to_review(self):
+        response = self.patch_event({'title': 'Totally different event'})
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()['sent_back_to_review'])
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.moderation_status, Event.ModerationStatuses.PENDING)
+
+    def test_schedule_edit_notifies_attendees_and_stays_approved(self):
+        response = self.patch_event({'location': 'Main Auditorium'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['attendees_notified'], 2)
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.moderation_status, Event.ModerationStatuses.APPROVED)
+        self.assertEqual(
+            Notification.objects.filter(notification_type=Notification.Types.EVENT_UPDATED).count(),
+            2,
+        )
+
+    def test_raising_capacity_promotes_waitlist(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.patch_event({'capacity': 2})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['promoted_from_waitlist'], 1)
+        self.assertEqual(
+            Participation.objects.get(user=self.student_b, event=self.event).status,
+            Participation.Statuses.JOINED,
+        )
+
+    def test_moving_event_into_the_past_is_rejected(self):
+        response = self.patch_event({'event_date': (timezone.localdate() - timedelta(days=1)).isoformat()})
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('event_date', response.json())
+
+    def test_deleting_event_notifies_attendees(self):
+        response = self.client.delete(
+            f'/api/events/{self.event.id}/',
+            HTTP_AUTHORIZATION=f'Bearer {issue_auth_token(self.organizer)}',
+        )
+        self.assertEqual(response.status_code, 200)
+        cancelled = Notification.objects.filter(notification_type=Notification.Types.EVENT_CANCELLED)
+        self.assertEqual(cancelled.count(), 2)
+        self.assertTrue(all(n.event_id is None for n in cancelled))

@@ -62,7 +62,7 @@ const translations = {
       markAllRead: 'Mark all read',
     },
     auth: {
-      heroEyebrow: 'Academic Event Manager',
+      heroEyebrow: 'Ajou Event Manager',
       heroTitle: 'One place for student events, organizers, and campus activity.',
       heroDescription:
         'AEM helps your university community discover events faster and manage them with less friction.',
@@ -726,7 +726,7 @@ const translations = {
       profile: 'Профиль',
     },
     auth: {
-      heroEyebrow: 'Academic Event Manager',
+      heroEyebrow: 'Ajou Event Manager',
       heroTitle: 'Единое место для студенческих событий, организаторов и кампусной активности.',
       heroDescription:
         'AEM помогает университетскому сообществу быстрее находить события и управлять ими с меньшими усилиями.',
@@ -969,7 +969,7 @@ const translations = {
       profile: 'Profil',
     },
     auth: {
-      heroEyebrow: 'Academic Event Manager',
+      heroEyebrow: 'Ajou Event Manager',
       heroTitle: 'Talabalar tadbirlari, organizatorlar va kampus faolligi uchun bitta joy.',
       heroDescription:
         'AEM universitet hamjamiyatiga tadbirlarni tezroq topish va ularni osonroq boshqarishga yordam beradi.',

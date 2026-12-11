@@ -147,7 +147,9 @@ CREATE TABLE notifications (
                 'participation_cancelled',
                 'waitlist_promoted',
                 'event_reminder',
-                'admin_broadcast'
+                'admin_broadcast',
+                'event_updated',
+                'event_cancelled'
             )
         )
 );
@@ -201,6 +203,24 @@ CREATE TABLE message_deliveries (
     CONSTRAINT uq_message_deliveries_broadcast_user
         UNIQUE (broadcast_message_id, user_id)
 );
+
+CREATE TABLE admin_audit_logs (
+    id BIGSERIAL PRIMARY KEY,
+    admin_id BIGINT NOT NULL,
+    action VARCHAR(50) NOT NULL,
+    target_type VARCHAR(50) NOT NULL,
+    target_id BIGINT NOT NULL,
+    target_details JSONB NOT NULL DEFAULT '{}'::jsonb,
+    reason TEXT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT fk_admin_audit_logs_admin
+        FOREIGN KEY (admin_id)
+        REFERENCES users (id)
+        ON DELETE RESTRICT
+);
+
+CREATE INDEX idx_admin_audit_logs_created_at
+    ON admin_audit_logs (created_at DESC);
 
 CREATE INDEX idx_events_creator_id
     ON events (creator_id);

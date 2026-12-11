@@ -104,7 +104,6 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    'config.middleware.RequestDebugMiddleware',
 ]
 
 ROOT_URLCONF = 'config.urls'

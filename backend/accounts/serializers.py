@@ -620,7 +620,11 @@ class AdminBroadcastCreateSerializer(serializers.Serializer):
 
 class EventCreateSerializer(serializers.Serializer):
     title = serializers.CharField(max_length=200)
-    description = serializers.CharField(required=True, allow_blank=False)
+    description = serializers.CharField(
+        required=True,
+        allow_blank=False,
+        error_messages={'blank': 'Description is required.', 'required': 'Description is required.'},
+    )
     category = serializers.CharField(max_length=100, required=False, allow_blank=True)
     location = serializers.CharField(max_length=200)
     image_url = serializers.CharField(required=False, allow_blank=True, allow_null=True)
@@ -676,6 +680,16 @@ class EventCreateSerializer(serializers.Serializer):
         if start_time is not None and end_time is not None and end_time <= start_time:
             raise serializers.ValidationError(
                 {'end_time': 'End time must be later than start time.'},
+            )
+
+        # New events, and edits that move the date, must not land in the past.
+        event_date = attrs.get('event_date')
+        date_is_changing = event_date is not None and (
+            self.instance is None or event_date != self.instance.event_date
+        )
+        if date_is_changing and event_date < timezone.localdate():
+            raise serializers.ValidationError(
+                {'event_date': 'The event date cannot be in the past.'},
             )
         return attrs
 

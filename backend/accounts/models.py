@@ -173,6 +173,8 @@ class Notification(models.Model):
         WAITLIST_PROMOTED = 'waitlist_promoted', 'Waitlist promoted'
         EVENT_REMINDER = 'event_reminder', 'Event reminder'
         ADMIN_BROADCAST = 'admin_broadcast', 'Admin broadcast'
+        EVENT_UPDATED = 'event_updated', 'Event updated'
+        EVENT_CANCELLED = 'event_cancelled', 'Event cancelled'
 
     id = models.BigAutoField(primary_key=True)
     user = models.ForeignKey(

@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 
 import {
   fetchAuthProviders,
@@ -62,6 +62,12 @@ function estimatePasswordStrength(password) {
 function AuthPage({ onSignIn, onGoogleSignIn, onSignUp }) {
   const { t } = useI18n()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  // After signing in, return to the page that sent the visitor here
+  // (for example a shared event link). Only same-site paths are allowed.
+  const redirectParam = searchParams.get('redirect') || ''
+  const safeRedirect = /^\/(?!\/)/.test(redirectParam) ? redirectParam : ''
+  const routeAfterAuth = (role) => safeRedirect || getDefaultRouteForRole(role)
   const googleButtonRef = useRef(null)
   const [mode, setMode] = useState('signin')
   const [signInData, setSignInData] = useState(initialSignIn)
@@ -179,7 +185,7 @@ function AuthPage({ onSignIn, onGoogleSignIn, onSignUp }) {
     setFeedback({ type: 'success', message: t('auth.welcomeBack', { name: displayName }) })
     window.setTimeout(() => {
       setIsSubmitting(false)
-      navigate(getDefaultRouteForRole(result.user.role))
+      navigate(routeAfterAuth(result.user.role))
     }, 500)
   })
 
@@ -302,7 +308,7 @@ function AuthPage({ onSignIn, onGoogleSignIn, onSignUp }) {
       setFeedback({ type: 'success', message: t('auth.welcomeBack', { name: displayName }) })
       window.setTimeout(() => {
         setIsSubmitting(false)
-        navigate(getDefaultRouteForRole(result.user.role))
+        navigate(routeAfterAuth(result.user.role))
       }, 500)
     } catch (error) {
       console.error('Login submit error:', error)
@@ -355,7 +361,7 @@ function AuthPage({ onSignIn, onGoogleSignIn, onSignUp }) {
       setSignUpData(initialSignUp)
       setSignInData(initialSignIn)
       setIsSubmitting(false)
-      navigate(getDefaultRouteForRole(result.user.role))
+      navigate(routeAfterAuth(result.user.role))
     }, 500)
   }
 

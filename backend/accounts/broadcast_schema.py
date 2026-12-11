@@ -95,7 +95,9 @@ def ensure_broadcast_schema() -> bool:
             'participation_cancelled',
             'waitlist_promoted',
             'event_reminder',
-            'admin_broadcast'
+            'admin_broadcast',
+            'event_updated',
+            'event_cancelled'
         )
     );
     """

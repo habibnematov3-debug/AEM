@@ -32,10 +32,19 @@ const CATEGORY_CONFIG = {
   tech:        { label: 'Tech',        color: '#06b6d4', bg: '#ecfeff', icon: '💻' },
   hackathon:   { label: 'Hackathon',   color: '#10b981', bg: '#ecfdf5', icon: '🚀' },
   general:     { label: 'General',     color: '#6b7280', bg: '#f9fafb', icon: '📌' },
+  // Values used by the create-event form (src/constants/eventCategories.js).
+  sports:      { label: 'Sports',      color: '#3b82f6', bg: '#eff6ff', icon: '⚽' },
+  academic:    { label: 'Academic',    color: '#4f46e5', bg: '#eef2ff', icon: '🎓' },
+  opening:     { label: 'Opening',     color: '#16a34a', bg: '#f0fdf4', icon: '🎉' },
+  workshop:    { label: 'Workshop',    color: '#9333ea', bg: '#faf5ff', icon: '🛠️' },
+  networking:  { label: 'Networking',  color: '#d97706', bg: '#fffbeb', icon: '🤝' },
 }
 
 function getCatCfg(cat) {
-  return CATEGORY_CONFIG[cat?.toLowerCase()] || CATEGORY_CONFIG.general
+  const key = cat?.toLowerCase()
+  if (CATEGORY_CONFIG[key]) return CATEGORY_CONFIG[key]
+  // Unknown categories keep their own name instead of showing "General".
+  return key ? { ...CATEGORY_CONFIG.general, label: cat } : CATEGORY_CONFIG.general
 }
 
 /* ─── Sub-components ─────────────────────────────────────────────────────── */
@@ -404,7 +413,13 @@ function StudentsPage({
 
         {/* Hero intro */}
         <div className="sp-intro">
-          <p className="sp-welcome">Welcome back, {currentUser?.name ?? 'Student'}</p>
+          {currentUser ? (
+            <p className="sp-welcome">Welcome back, {currentUser.name}</p>
+          ) : (
+            <p className="sp-welcome">
+              Welcome to AEM. <Link to="/" className="sp-welcome-link">Sign in</Link> to join events.
+            </p>
+          )}
           <h1 className="sp-headline">Discover Events</h1>
           <p className="sp-sub">Find and join events that match your interests</p>
         </div>
@@ -788,6 +803,11 @@ const CSS = `
 
 .sp-stat-value {
   font-size: 1.8rem; font-weight: 800; color: var(--color-text-primary); line-height: 1;
+}
+
+.sp-welcome-link {
+  color: var(--color-primary); font-weight: 700; text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 /* ── Filter section ── */
@@ -1439,8 +1459,29 @@ const CSS = `
   }
 
   .sp-stats {
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
+  }
+
+  /* Stack icon above text so labels like UPCOMING are never cut off. */
+  .sp-stat-card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 14px 16px;
+    min-width: 0;
+  }
+
+  .sp-stat-icon {
+    width: 36px; height: 36px; border-radius: 10px; font-size: 1.1rem;
+  }
+
+  .sp-stat-label {
+    font-size: .7rem; letter-spacing: .03em;
+  }
+
+  .sp-stat-value {
+    font-size: 1.5rem;
   }
 
   .sp-event-list {

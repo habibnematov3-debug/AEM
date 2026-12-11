@@ -117,20 +117,53 @@ export function useWebSocket(currentUser) {
   }
 }
 
+const TOAST_STYLE_ID = 'aem-toast-style'
+
+// Only same-site paths such as "/events/12" are allowed as toast links.
+function safeInternalPath(link) {
+  if (typeof link !== 'string') return ''
+  return /^\/(?!\/)[\w\-/?=&.%#]*$/.test(link) ? link : ''
+}
+
+// Notification text contains user-provided values (event titles, names), so
+// it is always inserted as plain text, never as HTML.
 function showToastNotification(notification) {
-  // Create a simple toast notification
   const toast = document.createElement('div')
   toast.className = 'notification-toast'
-  toast.innerHTML = `
-    <div class="toast-content">
-      <strong>${notification.title}</strong>
-      <p>${notification.message}</p>
-      ${notification.link_url ? `<button onclick="window.location.href='${notification.link_url}'">View</button>` : ''}
-    </div>
-    <button class="toast-close" onclick="this.parentElement.remove()">×</button>
-  `
+  toast.setAttribute('role', 'status')
 
-  // Add styles
+  const content = document.createElement('div')
+  content.className = 'toast-content'
+
+  const title = document.createElement('strong')
+  title.textContent = notification?.title ?? ''
+  content.appendChild(title)
+
+  const message = document.createElement('p')
+  message.textContent = notification?.message ?? ''
+  content.appendChild(message)
+
+  const link = safeInternalPath(notification?.link_url)
+  if (link) {
+    const view = document.createElement('button')
+    view.type = 'button'
+    view.textContent = 'View'
+    view.addEventListener('click', () => {
+      window.location.assign(link)
+    })
+    content.appendChild(view)
+  }
+
+  const close = document.createElement('button')
+  close.type = 'button'
+  close.className = 'toast-close'
+  close.setAttribute('aria-label', 'Close notification')
+  close.textContent = '\u00d7'
+  close.addEventListener('click', () => toast.remove())
+
+  toast.appendChild(content)
+  toast.appendChild(close)
+
   toast.style.cssText = `
     position: fixed;
     top: 20px;
@@ -145,25 +178,20 @@ function showToastNotification(notification) {
     animation: slideIn 0.3s ease-out;
   `
 
-  // Add animation
-  const style = document.createElement('style')
-  style.textContent = `
-    @keyframes slideIn {
-      from {
-        transform: translateX(100%);
-        opacity: 0;
+  if (!document.getElementById(TOAST_STYLE_ID)) {
+    const style = document.createElement('style')
+    style.id = TOAST_STYLE_ID
+    style.textContent = `
+      @keyframes slideIn {
+        from { transform: translateX(100%); opacity: 0; }
+        to { transform: translateX(0); opacity: 1; }
       }
-      to {
-        transform: translateX(0);
-        opacity: 1;
-      }
-    }
-  `
-  document.head.appendChild(style)
+    `
+    document.head.appendChild(style)
+  }
 
   document.body.appendChild(toast)
 
-  // Auto-remove after 5 seconds
   setTimeout(() => {
     if (toast.parentElement) {
       toast.remove()

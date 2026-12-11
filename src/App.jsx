@@ -41,6 +41,7 @@ const EventCheckInScanPage = lazy(() => import('./pages/EventCheckInScanPage'))
 const EventCheckInResultPage = lazy(() => import('./pages/EventCheckInResultPage'))
 const EventDetailsPage = lazy(() => import('./pages/EventDetailsPage'))
 const ProfilePage = lazy(() => import('./pages/ProfilePage'))
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
 const OnboardingTour = lazy(() => import('./components/OnboardingTour'))
 
 function getOnboardingStorageKey(user) {
@@ -707,7 +708,8 @@ function App() {
                   </RequireAuth>
                 }
               />
-              <Route path="*" element={<Navigate to="/" replace />} />
+              <Route path="/events" element={<Navigate to="/students" replace />} />
+              <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </Suspense>
         </main>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import CreateEventForm from '../components/CreateEventForm'
@@ -139,6 +139,10 @@ function OrganizerPage({
   const [eventPendingDelete, setEventPendingDelete] = useState(null)
   const [isDeleting, setIsDeleting] = useState(false)
   const [formFeedback, setFormFeedback] = useState({ type: '', message: '' })
+  const formDirtyRef = useRef(false)
+  const handleDirtyChange = useCallback((dirty) => {
+    formDirtyRef.current = dirty
+  }, [])
 
   const ownedEvents = useMemo(
     () => events.filter((event) => event.creatorId === currentUser?.id),
@@ -189,6 +193,7 @@ function OrganizerPage({
 
   async function handleCreate(formData) {
     const createdEvent = await onCreateEvent(formData)
+    formDirtyRef.current = false
     setFormFeedback({ type: 'success', message: t('organizerPage.createdSuccess') })
     setEditingEvent(null)
     setIsCreateFormOpen(false)
@@ -208,6 +213,7 @@ function OrganizerPage({
     }
 
     const updatedEvent = await onUpdateEvent(editingEvent.id, formData)
+    formDirtyRef.current = false
     setFormFeedback({ type: 'success', message: t('organizerPage.updatedSuccess') })
     setEditingEvent(null)
     setIsCreateFormOpen(false)
@@ -215,6 +221,11 @@ function OrganizerPage({
   }
 
   function handleCancelForm() {
+    // Closing by Esc, the backdrop or a button must not silently throw away typed text.
+    if (formDirtyRef.current && !window.confirm(t('eventForm.discardConfirm'))) {
+      return
+    }
+    formDirtyRef.current = false
     setFormFeedback({ type: '', message: '' })
     setEditingEvent(null)
     setIsCreateFormOpen(false)
@@ -315,6 +326,7 @@ function OrganizerPage({
             currentUserId={currentUser?.id}
             onCancel={handleCancelForm}
             onSubmit={handleCreate}
+            onDirtyChange={handleDirtyChange}
             titleId="create-event-title"
           />
         </Modal>
@@ -328,6 +340,7 @@ function OrganizerPage({
             currentUserId={currentUser?.id}
             onCancel={handleCancelForm}
             onSubmit={handleUpdate}
+            onDirtyChange={handleDirtyChange}
             titleId="edit-event-title"
           />
         </Modal>

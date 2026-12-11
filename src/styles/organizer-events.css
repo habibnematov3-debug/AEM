@@ -875,3 +875,49 @@
   .organizer-row__thumb { width: 64px; height: 56px; }
   .organizer-row__actions { grid-column: 1 / -1; justify-content: flex-start; }
 }
+
+/* ── Event form refresh ───────────────────────────────────────────── */
+.create-event-form__row--three { grid-template-columns: 1.4fr 1fr 1fr; }
+.create-event-form__label-text { display: flex; align-items: baseline; gap: 2px; }
+.create-event-form__counter { margin-left: auto; font-size: 11.5px; font-weight: 500; color: #a8a29e; font-variant-numeric: tabular-nums; }
+.create-event-form input[aria-invalid='true'],
+.create-event-form textarea[aria-invalid='true'] { border-color: #dc2626; background: #fef2f2; }
+
+.create-event-form__notice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #eff6ff;
+  color: #1e3a8a;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.create-event-form__notice--rejected { background: #fef2f2; color: #7f1d1d; }
+.create-event-form__notice--rejected span:last-child { font-size: 12.5px; color: #991b1b; }
+
+.create-event-form__cover {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px dashed #d6d3d1;
+  background: #fafaf9;
+}
+.create-event-form__cover-preview { width: 112px; height: 76px; object-fit: cover; border-radius: 10px; background: #eef3fb; flex-shrink: 0; }
+.create-event-form__cover-copy { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.create-event-form__cover-copy .create-event-form__helper { margin: 0; }
+
+.create-event-form__actions--sticky { flex-wrap: wrap; align-items: center; gap: 10px; }
+.create-event-form__next-step { margin: 0; flex: 1 1 220px; font-size: 12.5px; color: #57534e; line-height: 1.4; }
+.create-event-form__action-buttons { display: flex; gap: 10px; margin-left: auto; }
+
+@media (max-width: 640px) {
+  .create-event-form__row--three { grid-template-columns: 1fr 1fr; }
+  .create-event-form__row--three > label:first-child { grid-column: 1 / -1; }
+  .create-event-form__cover { flex-direction: column; align-items: flex-start; }
+  .create-event-form__action-buttons { width: 100%; }
+  .create-event-form__action-buttons > button { flex: 1; }
+}

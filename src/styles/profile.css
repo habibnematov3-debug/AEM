@@ -362,3 +362,36 @@
   color: var(--text-2, #57534e);
   margin-bottom: 8px;
 }
+
+/* Notifications toggle with a one-line explanation */
+.profile-form__toggle { align-items: flex-start; }
+.profile-form__toggle input { margin-top: 3px; flex-shrink: 0; }
+.profile-form__toggle span { display: flex; flex-direction: column; gap: 2px; }
+.profile-form__toggle small { font-size: 12.5px; font-weight: 400; color: var(--text-2, #57534e); }
+
+/* Shortcuts panel (replaces the "What you can do here" list) */
+.profile-shortcuts { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 16px; }
+
+.profile-shortcuts a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border, #e7e5e4);
+  background: var(--surface, #fff);
+  color: var(--text, #1c1917);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.profile-shortcuts a:hover { border-color: #a8a29e; }
+.profile-shortcuts strong { font-variant-numeric: tabular-nums; }
+
+/* Account numbers: tidy 2x2 grid on phones */
+@media (max-width: 768px) {
+  .profile-page__meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .profile-page__meta-card { min-width: 0; }
+}

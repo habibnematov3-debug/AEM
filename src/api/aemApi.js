@@ -162,6 +162,7 @@ function normalizeEvent(rawEvent) {
     waitlistPosition: rawEvent.waitlist_position ?? null,
     isLiked: rawEvent.is_liked ?? false,
     likesCount: rawEvent.likes_count ?? 0,
+    rejectionReason: rawEvent.rejection_reason ?? null,
     creatorId,
     creatorName: rawEvent.creator_name ?? 'Unknown organizer',
     organizerId: creatorId,

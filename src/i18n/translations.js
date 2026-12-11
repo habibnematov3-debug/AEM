@@ -1514,3 +1514,95 @@ for (const [lang, one, many] of [
     }
   }
 }
+
+// My Events rows, Profile shortcuts and plain role names
+translations.en.common.defaultStudent = 'Student'
+const organizerAndProfileText = {
+  en: {
+    organizer: {
+      summaryLabel: 'Your events at a glance',
+      summaryChip: { pending: 'waiting for review', live: 'live', rejected: 'need changes', finished: 'finished' },
+      status: { pending: 'Waiting for review', rejected: 'Needs changes', live: 'Live', now: 'Happening now', finished: 'Finished' },
+      pastTitle: 'Past events ({count})',
+      row: {
+        signups: '{count} signed up',
+        signupsOf: '{count} of {capacity} places taken',
+        waitlist: '{count} on waiting list',
+        attended: '{attended} of {total} came',
+        rejectedReason: 'Admin’s reason:',
+        noReason: 'No reason was given.',
+        rejectedHelp: 'Edit the event to fix it — it goes back for review automatically.',
+        pendingHelp: 'An admin will review it soon. Students can’t see it until it is approved.',
+        open: 'Open',
+      },
+    },
+    profile: {
+      notificationsLabel: 'Notifications about my events',
+      notificationsHint: 'Sign-up confirmations, reminders and approval news under the bell icon.',
+      shortcutsTitle: 'Your events',
+      shortcutJoined: 'Events I joined',
+      shortcutMine: 'Events I created',
+      shortcutBrowse: 'Browse all events',
+    },
+  },
+  ru: {
+    organizer: {
+      summaryLabel: 'Ваши события коротко',
+      summaryChip: { pending: 'на проверке', live: 'опубликовано', rejected: 'нужно исправить', finished: 'завершено' },
+      status: { pending: 'На проверке', rejected: 'Нужно исправить', live: 'Опубликовано', now: 'Идёт сейчас', finished: 'Завершено' },
+      pastTitle: 'Прошедшие события ({count})',
+      row: {
+        signups: 'Записались: {count}',
+        signupsOf: 'Занято мест: {count} из {capacity}',
+        waitlist: 'в листе ожидания: {count}',
+        attended: 'Пришли {attended} из {total}',
+        rejectedReason: 'Причина от администратора:',
+        noReason: 'Причина не указана.',
+        rejectedHelp: 'Отредактируйте событие — оно снова уйдёт на проверку.',
+        pendingHelp: 'Администратор скоро проверит. До одобрения студенты его не видят.',
+        open: 'Открыть',
+      },
+    },
+    profile: {
+      notificationsLabel: 'Уведомления о моих событиях',
+      notificationsHint: 'Подтверждения записи, напоминания и решения по проверке — под значком колокольчика.',
+      shortcutsTitle: 'Ваши события',
+      shortcutJoined: 'Куда я записался',
+      shortcutMine: 'Созданные мной',
+      shortcutBrowse: 'Все события',
+    },
+  },
+  uz: {
+    organizer: {
+      summaryLabel: 'Tadbirlaringiz qisqacha',
+      summaryChip: { pending: 'tekshiruvda', live: 'e’lon qilingan', rejected: 'tuzatish kerak', finished: 'tugagan' },
+      status: { pending: 'Tekshiruvda', rejected: 'Tuzatish kerak', live: 'E’lon qilingan', now: 'Hozir bo‘lyapti', finished: 'Tugagan' },
+      pastTitle: 'O‘tgan tadbirlar ({count})',
+      row: {
+        signups: '{count} kishi yozildi',
+        signupsOf: '{capacity} ta joydan {count} tasi band',
+        waitlist: '{count} kishi navbatda',
+        attended: '{total} kishidan {attended} tasi keldi',
+        rejectedReason: 'Admin sababi:',
+        noReason: 'Sabab ko‘rsatilmagan.',
+        rejectedHelp: 'Tadbirni tahrirlang — u avtomatik qayta tekshiruvga yuboriladi.',
+        pendingHelp: 'Admin tez orada tekshiradi. Tasdiqlanmaguncha talabalar uni ko‘rmaydi.',
+        open: 'Ochish',
+      },
+    },
+    profile: {
+      notificationsLabel: 'Tadbirlarim haqida bildirishnomalar',
+      notificationsHint: 'Yozilish tasdig‘i, eslatmalar va tekshiruv natijalari qo‘ng‘iroqcha belgisida.',
+      shortcutsTitle: 'Tadbirlaringiz',
+      shortcutJoined: 'Men yozilgan tadbirlar',
+      shortcutMine: 'Men yaratgan tadbirlar',
+      shortcutBrowse: 'Barcha tadbirlar',
+    },
+  },
+}
+for (const [lang, text] of Object.entries(organizerAndProfileText)) {
+  translations[lang].organizerPage = { ...(translations[lang].organizerPage || {}), ...text.organizer }
+  translations[lang].profile = { ...(translations[lang].profile || {}), ...text.profile }
+}
+translations.uz.organizerPage.reviewSummary = 'Qaysi tadbirlar tasdiq kutayotganini va qaysilari e’lon qilinganini shu yerda kuzating.'
+translations.ru.organizerPage.reviewSummary = 'Здесь видно, какие события ещё ждут одобрения, а какие уже опубликованы.'

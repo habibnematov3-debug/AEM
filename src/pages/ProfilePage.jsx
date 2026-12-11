@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 
 import {
   isSupabaseUploadConfigured,
   uploadProfileImageToSupabase,
 } from '../api/aemApi'
 import { useI18n } from '../i18n/LanguageContext'
-import { getLanguageLocale } from '../i18n/translations'
+import { formatDisplayDate } from '../i18n/formatDate'
 import '../styles/profile.css'
 
 function buildFormData(currentUser) {
@@ -73,7 +73,7 @@ function ProfilePage({ currentUser, onUpdateProfile, onLogout }) {
   const previewImageUrl = formData.profileImageUrl?.trim() || ''
 
   const memberSince = currentUser?.createdAt
-    ? new Date(currentUser.createdAt).toLocaleDateString(getLanguageLocale(languageCode), {
+    ? formatDisplayDate(currentUser.createdAt, languageCode, {
         month: 'long',
         day: 'numeric',
         year: 'numeric',
@@ -302,18 +302,6 @@ function ProfilePage({ currentUser, onUpdateProfile, onLogout }) {
             </details>
 
             <label>
-              {t('common.theme')}
-              <select
-                value={formData.theme}
-                onChange={(event) => updateField('theme', event.target.value)}
-                disabled={isSaving || isUploadingPhoto}
-              >
-                <option value="light">{t('profile.light')}</option>
-                <option value="dark">{t('profile.dark')}</option>
-              </select>
-            </label>
-
-            <label>
               {t('common.language')}
               <select
                 value={formData.languageCode}
@@ -333,7 +321,10 @@ function ProfilePage({ currentUser, onUpdateProfile, onLogout }) {
                 onChange={(event) => updateField('notificationsEnabled', event.target.checked)}
                 disabled={isSaving || isUploadingPhoto}
               />
-              <span>{t('common.notifications')}</span>
+              <span>
+                {t('profile.notificationsLabel')}
+                <small>{t('profile.notificationsHint')}</small>
+              </span>
             </label>
 
             <div className="profile-form__actions">
@@ -349,18 +340,24 @@ function ProfilePage({ currentUser, onUpdateProfile, onLogout }) {
           </form>
         </article>
 
-        <article className="profile-card profile-card--info">
-          <p className="profile-card__eyebrow">{t('profile.accountOverview')}</p>
-          <h2>{t('profile.whatYouCanDo')}</h2>
-          <ul className="profile-card__list">
-            <li>{t('profile.itemName')}</li>
-            <li>{t('profile.itemPhoto')}</li>
-            <li>{t('profile.itemTheme')}</li>
-            <li>{t('profile.itemLanguage')}</li>
-            <li>{t('profile.itemNotifications')}</li>
-          </ul>
+        <aside className="profile-card profile-card--info">
+          <h2>{t('profile.shortcutsTitle')}</h2>
+          <nav className="profile-shortcuts" aria-label={t('profile.shortcutsTitle')}>
+            <Link to="/joined-events">
+              <span>{t('profile.shortcutJoined')}</span>
+              <strong>{currentUser?.joinedEventsCount ?? 0}</strong>
+            </Link>
+            <Link to="/organizer">
+              <span>{t('profile.shortcutMine')}</span>
+              <strong>{currentUser?.createdEventsCount ?? 0}</strong>
+            </Link>
+            <Link to="/students">
+              <span>{t('profile.shortcutBrowse')}</span>
+              <strong aria-hidden="true">→</strong>
+            </Link>
+          </nav>
           <p className="profile-card__note">{t('profile.aboutNote')}</p>
-        </article>
+        </aside>
       </div>
     </section>
   )

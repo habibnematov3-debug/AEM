@@ -267,8 +267,9 @@ function App() {
   }, [])
 
   useEffect(() => {
-    document.documentElement.dataset.theme = currentUser?.settings?.theme ?? 'light'
-  }, [currentUser])
+    // Dark mode is switched off until every page supports it.
+    document.documentElement.dataset.theme = 'light'
+  }, [])
 
   useEffect(() => {
     if (currentUser) {

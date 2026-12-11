@@ -756,6 +756,39 @@ class EventLifecycleRulesTests(UnmanagedModelTablesMixin, TestCase):
         self.assertEqual(cancelled.count(), 2)
         self.assertTrue(all(n.event_id is None for n in cancelled))
 
+    def test_editing_rejected_event_resubmits_it(self):
+        Event.objects.filter(id=self.event.id).update(
+            moderation_status=Event.ModerationStatuses.REJECTED,
+            rejection_reason='Please add a room number.',
+        )
+        response = self.patch_event({'location': 'Room 301, Main building'})
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()['sent_back_to_review'])
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.moderation_status, Event.ModerationStatuses.PENDING)
+        self.assertIsNone(self.event.rejection_reason)
+
+    def test_rejection_reason_visible_only_to_organizer(self):
+        Event.objects.filter(id=self.event.id).update(
+            moderation_status=Event.ModerationStatuses.REJECTED,
+            rejection_reason='Please add a room number.',
+        )
+        organizer_response = self.client.get(
+            '/api/events/?scope=organizer',
+            HTTP_AUTHORIZATION=f'Bearer {issue_auth_token(self.organizer)}',
+        )
+        self.assertEqual(organizer_response.status_code, 200)
+        payload = organizer_response.json()
+        rows = payload['results'] if isinstance(payload, dict) else payload
+        self.assertEqual(rows[0]['rejection_reason'], 'Please add a room number.')
+
+        other_response = self.client.get(
+            f'/api/events/{self.event.id}/',
+            HTTP_AUTHORIZATION=f'Bearer {issue_auth_token(self.student_b)}',
+        )
+        if other_response.status_code == 200:
+            self.assertIsNone(other_response.json()['rejection_reason'])
+
 
 @override_settings(
     AEM_ALLOWED_EMAIL_DOMAINS=('ajou.uz',),

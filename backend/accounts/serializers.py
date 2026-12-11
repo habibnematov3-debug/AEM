@@ -314,6 +314,7 @@ class EventSerializer(serializers.ModelSerializer):
     spots_remaining = serializers.SerializerMethodField()
     is_liked = serializers.SerializerMethodField()
     likes_count = serializers.SerializerMethodField()
+    rejection_reason = serializers.SerializerMethodField()
 
     def _safe_query_count(self, query_factory, *, fallback=0, label='query'):
         try:
@@ -373,6 +374,17 @@ class EventSerializer(serializers.ModelSerializer):
         joined = self._joined_count_value(obj)
         checked_in = self.get_checked_in_count(obj)
         return calculate_no_show_count(joined, checked_in)
+
+    def get_rejection_reason(self, obj):
+        # Only the organiser and admins see why an event was rejected.
+        if obj.moderation_status != Event.ModerationStatuses.REJECTED:
+            return None
+        current_user = self.context.get('current_user')
+        if current_user is None:
+            return None
+        if current_user.id != obj.creator_id and current_user.role != current_user.Roles.ADMIN:
+            return None
+        return obj.rejection_reason or None
 
     def get_is_joined(self, obj):
         current_user = self.context.get('current_user')
@@ -464,6 +476,7 @@ class EventSerializer(serializers.ModelSerializer):
             'waitlist_position',
             'is_liked',
             'likes_count',
+            'rejection_reason',
             'created_at',
             'updated_at',
         )

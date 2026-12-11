@@ -112,6 +112,16 @@ def apply_post_edit_rules(event, before, *, editor_is_admin=False):
         event.rejection_reason = None
         event.save(update_fields=['moderation_status', 'rejection_reason'])
         result['sent_back_to_review'] = True
+    elif (
+        changed
+        and event.moderation_status == Event.ModerationStatuses.REJECTED
+        and not editor_is_admin
+    ):
+        # The organiser fixed a rejected event: send it back for review.
+        event.moderation_status = Event.ModerationStatuses.PENDING
+        event.rejection_reason = None
+        event.save(update_fields=['moderation_status', 'rejection_reason'])
+        result['sent_back_to_review'] = True
 
     if changed & set(SCHEDULE_FIELDS):
         schedule = format_event_schedule(event)

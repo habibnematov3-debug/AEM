@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import CreateEventForm from '../components/CreateEventForm'
-import CompactEventCard from '../components/CompactEventCard'
 import PageSEO from '../components/PageSEO'
 import { useI18n } from '../i18n/LanguageContext'
 import Modal from '../components/Modal'
 import '../styles/organizer-events.css'
-import '../styles/compact-event-card.css'
+import { formatDisplayDate } from '../i18n/formatDate'
 
 function getEventLifecycle(event) {
   if (!event?.eventDate) {
@@ -34,6 +34,95 @@ function getEventLifecycle(event) {
   return 'inProgress'
 }
 
+// One plain status per event, in the order an organiser cares about.
+function getOrganizerStatus(event) {
+  const lifecycle = getEventLifecycle(event)
+  if (event.moderationStatus === 'rejected') return 'rejected'
+  if (lifecycle === 'finished') return 'finished'
+  if (event.moderationStatus === 'pending') return 'pending'
+  if (lifecycle === 'inProgress') return 'now'
+  return 'live'
+}
+
+const STATUS_ORDER = { rejected: 0, pending: 1, now: 2, live: 3, finished: 4 }
+
+function eventStartKey(event) {
+  return `${event.eventDate || '9999-12-31'}T${event.startTime || '00:00'}`
+}
+
+function OrganizerEventRow({ event, status, languageCode, t, onEdit, onDelete }) {
+  const dateText =
+    formatDisplayDate(`${event.eventDate}T00:00:00`, languageCode, { weekday: 'short', day: 'numeric', month: 'short' }) ||
+    event.eventDate
+  const timeText = event.startTime ? event.startTime.slice(0, 5) : ''
+
+  let signups
+  if (status === 'finished' && (event.checkedInCount || event.noShowCount)) {
+    signups = t('organizerPage.row.attended', { attended: event.checkedInCount, total: event.joinedCount })
+  } else if (event.capacity) {
+    signups = t('organizerPage.row.signupsOf', { count: event.joinedCount, capacity: event.capacity })
+  } else {
+    signups = t('organizerPage.row.signups', { count: event.joinedCount })
+  }
+  if (event.waitlistCount > 0 && status !== 'finished') {
+    signups += ` · ${t('organizerPage.row.waitlist', { count: event.waitlistCount })}`
+  }
+
+  return (
+    <article className={`organizer-row organizer-row--${status}`}>
+      <Link to={`/events/${event.id}`} className="organizer-row__thumb" tabIndex={-1} aria-hidden="true">
+        <img src={event.image} alt="" loading="lazy" />
+      </Link>
+
+      <div className="organizer-row__body">
+        <span className={`organizer-row__status organizer-row__status--${status}`}>
+          {t(`organizerPage.status.${status}`)}
+        </span>
+        <h3 className="organizer-row__title">
+          <Link to={`/events/${event.id}`}>{event.title}</Link>
+        </h3>
+        <p className="organizer-row__meta">
+          {dateText}
+          {timeText ? `, ${timeText}` : ''} · {event.location}
+        </p>
+        {status !== 'pending' && status !== 'rejected' ? (
+          <p className="organizer-row__signups">{signups}</p>
+        ) : null}
+
+        {status === 'rejected' ? (
+          <div className="organizer-row__notice organizer-row__notice--rejected">
+            <strong>{t('organizerPage.row.rejectedReason')}</strong>{' '}
+            {event.rejectionReason || t('organizerPage.row.noReason')}
+            <span>{t('organizerPage.row.rejectedHelp')}</span>
+          </div>
+        ) : null}
+        {status === 'pending' ? (
+          <p className="organizer-row__notice organizer-row__notice--pending">{t('organizerPage.row.pendingHelp')}</p>
+        ) : null}
+      </div>
+
+      <div className="organizer-row__actions">
+        <Link to={`/events/${event.id}`} className="organizer-row__button">
+          {t('organizerPage.row.open')}
+        </Link>
+        {status !== 'finished' ? (
+          <button type="button" className="organizer-row__button" onClick={() => onEdit(event)}>
+            {t('eventCard.edit')}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="organizer-row__button organizer-row__button--danger"
+          onClick={() => onDelete(event)}
+          aria-label={`${t('eventCard.delete')}: ${event.title}`}
+        >
+          {t('eventCard.delete')}
+        </button>
+      </div>
+    </article>
+  )
+}
+
 function OrganizerPage({
   currentUser,
   events = [],
@@ -44,7 +133,7 @@ function OrganizerPage({
   onDeleteEvent,
   onClearSearch = () => {},
 }) {
-  const { t } = useI18n()
+  const { languageCode, t } = useI18n()
   const [isCreateFormOpen, setIsCreateFormOpen] = useState(false)
   const [editingEvent, setEditingEvent] = useState(null)
   const [eventPendingDelete, setEventPendingDelete] = useState(null)
@@ -71,37 +160,32 @@ function OrganizerPage({
 
   const hasAccountEvents = ownedEvents.length > 0
   const searchActive = searchValue.trim().length > 0
-  const summaryCards = useMemo(() => {
-    const counts = {
-      pending: ownedEvents.filter((event) => event.moderationStatus === 'pending').length,
-      approved: ownedEvents.filter((event) => event.moderationStatus === 'approved').length,
-      rejected: ownedEvents.filter((event) => event.moderationStatus === 'rejected').length,
-      upcoming: 0,
-      inProgress: 0,
-      finished: 0,
-    }
-
+  const { activeEvents, pastEvents, statusCounts } = useMemo(() => {
+    const withStatus = userEvents.map((event) => ({ event, status: getOrganizerStatus(event) }))
+    const active = withStatus
+      .filter((row) => row.status !== 'finished')
+      .sort(
+        (a, b) =>
+          STATUS_ORDER[a.status] - STATUS_ORDER[b.status] ||
+          eventStartKey(a.event).localeCompare(eventStartKey(b.event)),
+      )
+    const past = withStatus
+      .filter((row) => row.status === 'finished')
+      .sort((a, b) => eventStartKey(b.event).localeCompare(eventStartKey(a.event)))
+    const counts = { pending: 0, live: 0, rejected: 0, finished: 0 }
     ownedEvents.forEach((event) => {
-      const lifecycle = getEventLifecycle(event)
-      if (lifecycle && lifecycle in counts) {
-        counts[lifecycle] += 1
-      }
+      const status = getOrganizerStatus(event)
+      counts[status === 'now' ? 'live' : status] += 1
     })
+    return { activeEvents: active, pastEvents: past, statusCounts: counts }
+  }, [ownedEvents, userEvents])
 
-    return [
-      { key: 'pending', label: t('organizerPage.summary.pending'), value: counts.pending, tone: 'pending' },
-      { key: 'approved', label: t('organizerPage.summary.approved'), value: counts.approved, tone: 'approved' },
-      { key: 'rejected', label: t('organizerPage.summary.rejected'), value: counts.rejected, tone: 'rejected' },
-      { key: 'upcoming', label: t('organizerPage.summary.upcoming'), value: counts.upcoming, tone: 'upcoming' },
-      {
-        key: 'inProgress',
-        label: t('organizerPage.summary.inProgress'),
-        value: counts.inProgress,
-        tone: 'inProgress',
-      },
-      { key: 'finished', label: t('organizerPage.summary.finished'), value: counts.finished, tone: 'finished' },
-    ]
-  }, [ownedEvents, t])
+  const summaryChips = [
+    { key: 'pending', value: statusCounts.pending },
+    { key: 'live', value: statusCounts.live },
+    { key: 'rejected', value: statusCounts.rejected },
+    { key: 'finished', value: statusCounts.finished },
+  ].filter((chip) => chip.value > 0)
 
   async function handleCreate(formData) {
     const createdEvent = await onCreateEvent(formData)
@@ -213,22 +297,15 @@ function OrganizerPage({
         </div>
       ) : null}
 
-      <div className="organizer-events-page__status-summary">
-        {eventsLoading && ownedEvents.length === 0
-          ? Array.from({ length: 6 }, (_, index) => (
-              <div
-                key={`osk-${index}`}
-                className="organizer-events-page__status-card organizer-events-page__status-card--skeleton"
-                aria-hidden
-              />
-            ))
-          : summaryCards.map((card) => (
-              <article key={card.key} className={`organizer-events-page__status-card organizer-events-page__status-card--${card.tone}`}>
-                <span>{card.label}</span>
-                <strong>{card.value}</strong>
-              </article>
-            ))}
-      </div>
+      {summaryChips.length ? (
+        <ul className="organizer-summary" aria-label={t('organizerPage.summaryLabel')}>
+          {summaryChips.map((chip) => (
+            <li key={chip.key} className={`organizer-summary__chip organizer-summary__chip--${chip.key}`}>
+              <strong>{chip.value}</strong> {t(`organizerPage.summaryChip.${chip.key}`)}
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       {isCreateFormOpen ? (
         <Modal size="lg" onClose={handleCancelForm} labelledBy="create-event-title">
@@ -263,16 +340,40 @@ function OrganizerPage({
           ))}
         </div>
       ) : userEvents.length ? (
-        <div className="compact-events-list">
-          {userEvents.map((event) => (
-            <CompactEventCard
-              key={event.id}
-              event={event}
-              variant="admin"
-              onEdit={handleEdit}
-              onDelete={handleRequestDelete}
-            />
-          ))}
+        <div className="organizer-lists">
+          {activeEvents.length ? (
+            <div className="organizer-list">
+              {activeEvents.map(({ event, status }) => (
+                <OrganizerEventRow
+                  key={event.id}
+                  event={event}
+                  status={status}
+                  languageCode={languageCode}
+                  t={t}
+                  onEdit={handleEdit}
+                  onDelete={handleRequestDelete}
+                />
+              ))}
+            </div>
+          ) : null}
+          {pastEvents.length ? (
+            <section className="organizer-list organizer-list--past" aria-labelledby="organizer-past-title">
+              <h2 id="organizer-past-title" className="organizer-list__title">
+                {t('organizerPage.pastTitle', { count: pastEvents.length })}
+              </h2>
+              {pastEvents.map(({ event, status }) => (
+                <OrganizerEventRow
+                  key={event.id}
+                  event={event}
+                  status={status}
+                  languageCode={languageCode}
+                  t={t}
+                  onEdit={handleEdit}
+                  onDelete={handleRequestDelete}
+                />
+              ))}
+            </section>
+          ) : null}
         </div>
       ) : (
         <div className="organizer-events-empty">

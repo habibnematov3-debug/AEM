@@ -334,7 +334,15 @@ function EventDetailsPage({ currentUser, onToggleEventLike = null }) {
       </button>
 
       <article className="event-details-card">
-        <img className="event-details-cover" src={event.image} alt={event.title} />
+        <img
+          className={
+            event.image?.endsWith('/default-event.svg')
+              ? 'event-details-cover event-details-cover--placeholder'
+              : 'event-details-cover'
+          }
+          src={event.image}
+          alt={event.title}
+        />
 
         <div className="event-details-content">
           <div className="event-details-topline">
@@ -350,7 +358,7 @@ function EventDetailsPage({ currentUser, onToggleEventLike = null }) {
                   fill="currentColor"
                 />
               </svg>
-              <span>{t('eventDetails.likesCount', { count: event.likesCount })}</span>
+              <span>{t(event.likesCount === 1 ? 'eventDetails.likesCountOne' : 'eventDetails.likesCount', { count: event.likesCount })}</span>
             </span>
 
             {canLike ? (
@@ -467,11 +475,11 @@ function EventDetailsPage({ currentUser, onToggleEventLike = null }) {
             </div>
             <div className="event-details-item">
               <span>{t('common.startTime')}</span>
-              <strong>{event.startTime || t('common.tbd')}</strong>
+              <strong>{event.startTime ? event.startTime.slice(0, 5) : t('common.tbd')}</strong>
             </div>
             <div className="event-details-item">
               <span>{t('common.endTime')}</span>
-              <strong>{event.endTime || t('common.tbd')}</strong>
+              <strong>{event.endTime ? event.endTime.slice(0, 5) : t('common.tbd')}</strong>
             </div>
             <div className="event-details-item">
               <span>{t('common.location')}</span>

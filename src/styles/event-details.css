@@ -804,3 +804,14 @@
   border: 1px solid var(--border, #e8e4dc);
   background: #fff;
 }
+
+/* Events without a poster: a slim banner instead of a large empty illustration. */
+.event-details-cover--placeholder {
+  height: 160px;
+  object-fit: contain;
+  background: #eef3fb;
+}
+
+@media (max-width: 768px) {
+  .event-details-cover--placeholder { height: 120px; }
+}

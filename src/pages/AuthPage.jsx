@@ -14,7 +14,7 @@ const initialSignIn = { email: '', password: '' }
 const initialSignUp = { fullName: '', email: '', password: '', confirmPassword: '' }
 const GOOGLE_SCRIPT_ID = 'google-identity-services'
 
-function loadGoogleIdentityScript() {
+function loadGoogleIdentityScript(languageCode = 'en') {
   if (typeof window === 'undefined') {
     return Promise.reject(new Error('GOOGLE_SIGNIN_UNAVAILABLE'))
   }
@@ -38,7 +38,8 @@ function loadGoogleIdentityScript() {
   return new Promise((resolve, reject) => {
     const script = document.createElement('script')
     script.id = GOOGLE_SCRIPT_ID
-    script.src = 'https://accounts.google.com/gsi/client'
+    // hl= makes Google draw the button in the site language from the first frame.
+    script.src = `https://accounts.google.com/gsi/client?hl=${encodeURIComponent(languageCode)}`
     script.async = true
     script.defer = true
     script.onload = () => resolve(window.google)
@@ -234,7 +235,7 @@ function AuthPage({ onSignIn, onGoogleSignIn, onSignUp }) {
 
     let cancelled = false
 
-    loadGoogleIdentityScript()
+    loadGoogleIdentityScript(languageCode || 'en')
       .then((googleApi) => {
         if (cancelled || !googleApi?.accounts?.id) {
           return
@@ -601,6 +602,7 @@ function AuthPage({ onSignIn, onGoogleSignIn, onSignUp }) {
               </label>
 
               <div className="auth-password-meta">
+                {signUpData.password ? (
                 <div className="auth-strength">
                   <div className="auth-strength__bars" aria-hidden="true">
                     <span
@@ -631,6 +633,7 @@ function AuthPage({ onSignIn, onGoogleSignIn, onSignUp }) {
                     {t(`auth.passwordStrength${passwordStrength[0].toUpperCase()}${passwordStrength.slice(1)}`)}
                   </span>
                 </div>
+                ) : null}
 
                 <ul className="auth-password-rules">
                   {passwordRules.map((rule) => (

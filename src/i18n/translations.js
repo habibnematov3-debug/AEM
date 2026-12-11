@@ -1499,3 +1499,18 @@ translations.uz.adminPage.overview = {
   newUsers: 'Yangi talabalar',
   latestSignups: 'Oxirgi yozilishlar',
 }
+
+// Singular like count ("1 like")
+for (const [lang, one, many] of [
+  ['en', '{count} like', '{count} likes'],
+  ['ru', 'Нравится: {count}', 'Нравится: {count}'],
+  ['uz', '{count} ta yoqtirish', '{count} ta yoqtirish'],
+]) {
+  for (const section of ['eventCard', 'eventDetails']) {
+    translations[lang][section] = {
+      likesCount: many,
+      ...(translations[lang][section] || {}),
+      likesCountOne: one,
+    }
+  }
+}

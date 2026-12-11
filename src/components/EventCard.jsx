@@ -129,7 +129,7 @@ function EventCard({
                         fill="currentColor"
                       />
                     </svg>
-                    <span>{t('eventCard.likesCount', { count: event.likesCount })}</span>
+                    <span>{t(event.likesCount === 1 ? 'eventCard.likesCountOne' : 'eventCard.likesCount', { count: event.likesCount })}</span>
                   </button>
                 ) : (
                   <span
@@ -145,7 +145,7 @@ function EventCard({
                         fill="currentColor"
                       />
                     </svg>
-                    <span>{t('eventCard.likesCount', { count: event.likesCount })}</span>
+                    <span>{t(event.likesCount === 1 ? 'eventCard.likesCountOne' : 'eventCard.likesCount', { count: event.likesCount })}</span>
                   </span>
                 )
               ) : null}

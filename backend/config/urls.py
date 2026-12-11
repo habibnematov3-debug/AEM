@@ -28,8 +28,12 @@ from accounts.views import (
     RecommendedEventsAPIView,
 )
 
+from accounts.cron_views import process_scheduled_broadcasts_cron, send_event_reminders_cron
+
 urlpatterns = [
     path('api/health/', HealthCheckAPIView.as_view(), name='health-check'),
+    path('api/cron/event-reminders/', send_event_reminders_cron, name='cron-event-reminders'),
+    path('api/cron/scheduled-broadcasts/', process_scheduled_broadcasts_cron, name='cron-scheduled-broadcasts'),
     path('api/auth/', include('accounts.urls')),
     path('api/events/', EventListCreateAPIView.as_view(), name='events-list-create'),
     path('api/events/recommended/', RecommendedEventsAPIView.as_view(), name='events-recommended'),

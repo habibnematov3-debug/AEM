@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "event-reminders": {
+      "schedule": "0 * * * *",
+      "timezone": "Asia/Tashkent",
+      "path": "/api/cron/event-reminders/",
+      "requestMethod": "GET"
+    },
+    "scheduled-broadcasts": {
+      "schedule": "*/5 * * * *",
+      "timezone": "Asia/Tashkent",
+      "path": "/api/cron/scheduled-broadcasts/",
+      "requestMethod": "GET"
+    }
+  }
+}

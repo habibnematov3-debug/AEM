@@ -1,0 +1,9 @@
+.venv
+.env
+.env.*
+!.env.example
+__pycache__
+*.pyc
+final_test.py
+test_event.py
+test_event_creation_fixed.py

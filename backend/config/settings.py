@@ -50,16 +50,35 @@ def get_str_env(name, default):
 load_env_file(BASE_DIR / '.env')
 
 
-SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', 'django-insecure-aem-dev-key')
-DEBUG = get_bool_env('DJANGO_DEBUG', True)
+# Hosted environments (Vercel sets VERCEL=1, Render sets RENDER=true).
+ON_VERCEL = bool(os.getenv('VERCEL'))
+ON_RENDER = bool(os.getenv('RENDER'))
+IS_HOSTED = ON_VERCEL or ON_RENDER
+
+SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', '')
+if not SECRET_KEY:
+    if IS_HOSTED:
+        from django.core.exceptions import ImproperlyConfigured
+
+        raise ImproperlyConfigured('DJANGO_SECRET_KEY must be set in hosted environments.')
+    SECRET_KEY = 'django-insecure-aem-dev-key'
+
+DEBUG = get_bool_env('DJANGO_DEBUG', not IS_HOSTED)
 ALLOWED_HOSTS = get_list_env(
     'DJANGO_ALLOWED_HOSTS',
     ['127.0.0.1', 'localhost', 'testserver', 'api.eventajou.uz', 'eventajou.uz', 'www.eventajou.uz'],
 )
-RENDER_EXTERNAL_HOSTNAME = os.getenv('RENDER_EXTERNAL_HOSTNAME')
 
-if RENDER_EXTERNAL_HOSTNAME:
-    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
+# Platform-provided hostnames (deployment URL, branch URL, production URL).
+for _host_env in (
+    'RENDER_EXTERNAL_HOSTNAME',
+    'VERCEL_URL',
+    'VERCEL_BRANCH_URL',
+    'VERCEL_PROJECT_PRODUCTION_URL',
+):
+    _host = os.getenv(_host_env)
+    if _host and _host not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(_host)
 
 # Proxy support for production
 USE_X_FORWARDED_HOST = True
@@ -113,10 +132,20 @@ if DATABASE_URL:
     DATABASES = {
         'default': dj_database_url.parse(
             DATABASE_URL,
-            conn_max_age=600,
-            ssl_require=False,
+            # Serverless instances come and go, so on Vercel connections are not
+            # kept open between requests by default (use a pooler such as
+            # Supabase's transaction pooler on port 6543).
+            conn_max_age=int(get_str_env('AEM_DB_CONN_MAX_AGE', '0' if ON_VERCEL else '600')),
+            conn_health_checks=True,
+            ssl_require=get_bool_env('AEM_DB_SSL_REQUIRE', ON_VERCEL),
         ),
     }
+    # Transaction-mode poolers (PgBouncer / Supavisor) do not support
+    # server-side cursors.
+    DATABASES['default']['DISABLE_SERVER_SIDE_CURSORS'] = get_bool_env(
+        'AEM_DB_DISABLE_SERVER_SIDE_CURSORS',
+        ON_VERCEL,
+    )
 else:
     DATABASES = {
         'default': {
@@ -236,23 +265,35 @@ SESSION_COOKIE_NAME = 'aem_sessionid'
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = get_str_env(
     'AEM_SESSION_COOKIE_SAMESITE',
-    'None' if os.getenv('RENDER') else 'Lax',
+    'None' if IS_HOSTED else 'Lax',
 )
-SESSION_COOKIE_SECURE = get_bool_env('AEM_SESSION_COOKIE_SECURE', bool(os.getenv('RENDER')))
+SESSION_COOKIE_SECURE = get_bool_env('AEM_SESSION_COOKIE_SECURE', IS_HOSTED)
 CSRF_COOKIE_SAMESITE = get_str_env(
     'AEM_CSRF_COOKIE_SAMESITE',
-    'None' if os.getenv('RENDER') else 'Lax',
+    'None' if IS_HOSTED else 'Lax',
 )
-CSRF_COOKIE_SECURE = get_bool_env('AEM_CSRF_COOKIE_SECURE', bool(os.getenv('RENDER')))
+CSRF_COOKIE_SECURE = get_bool_env('AEM_CSRF_COOKIE_SECURE', IS_HOSTED)
 
-# Channel layers for WebSocket support
-CHANNEL_LAYERS = {
-    'default': {
-        'BACKEND': 'channels.layers.InMemoryChannelLayer' if DEBUG else 'channels_redis.core.RedisChannelLayer',
-        'CONFIG': {
-            'hosts': [('127.0.0.1', 6379)] if not DEBUG else [],
+# Channel layers for WebSocket support.
+# Redis is required to deliver real-time events across server instances
+# (set REDIS_URL, e.g. from Upstash). Without it, an in-memory layer is used:
+# fine for local development; in production the frontend still receives
+# notifications through its regular polling.
+REDIS_URL = os.getenv('REDIS_URL')
+if REDIS_URL:
+    CHANNEL_LAYERS = {
+        'default': {
+            'BACKEND': 'channels_redis.core.RedisChannelLayer',
+            'CONFIG': {'hosts': [REDIS_URL]},
         },
-    },
-}
+    }
+else:
+    CHANNEL_LAYERS = {
+        'default': {'BACKEND': 'channels.layers.InMemoryChannelLayer'},
+    }
+
+# Shared secret Vercel Schedules sends as "Authorization: Bearer <CRON_SECRET>".
+CRON_SECRET = os.getenv('CRON_SECRET', '')
+
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 USE_X_FORWARDED_HOST = True

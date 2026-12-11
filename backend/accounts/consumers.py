@@ -57,6 +57,6 @@ class NotificationConsumer(AsyncWebsocketConsumer):
     def get_unread_notifications_count(self):
         """Get unread notifications count for user"""
         return Notification.objects.filter(
-            user=self.user,
+            user_id=self.user.id,
             read_at__isnull=True
         ).count()

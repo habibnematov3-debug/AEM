@@ -570,3 +570,85 @@ class AuthProvidersAPIViewTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.json()['google']['enabled'])
+
+
+@override_settings(CRON_SECRET='test-cron-secret-1234567890')
+class CronEndpointTests(TestCase):
+    def test_rejects_missing_or_wrong_secret(self):
+        for url in ('/api/cron/event-reminders/', '/api/cron/scheduled-broadcasts/'):
+            self.assertEqual(self.client.get(url).status_code, 401)
+            response = self.client.get(url, HTTP_AUTHORIZATION='Bearer wrong')
+            self.assertEqual(response.status_code, 401)
+
+    @override_settings(CRON_SECRET='')
+    def test_rejects_when_secret_not_configured(self):
+        response = self.client.get('/api/cron/event-reminders/', HTTP_AUTHORIZATION='Bearer ')
+        self.assertEqual(response.status_code, 401)
+
+    @patch('accounts.cron_views.dispatch_due_event_reminders', return_value=3)
+    def test_event_reminders_runs_with_valid_secret(self, mocked):
+        response = self.client.get(
+            '/api/cron/event-reminders/',
+            HTTP_AUTHORIZATION='Bearer test-cron-secret-1234567890',
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {'sent_count': 3})
+        mocked.assert_called_once_with(hours_ahead=24)
+
+    @patch('accounts.cron_views.process_due_scheduled_broadcasts', return_value=2)
+    def test_scheduled_broadcasts_runs_with_valid_secret(self, mocked):
+        response = self.client.post(
+            '/api/cron/scheduled-broadcasts/',
+            HTTP_AUTHORIZATION='Bearer test-cron-secret-1234567890',
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {'processed': 2})
+        mocked.assert_called_once_with()
+
+
+class WebSocketTokenAuthTests(UnmanagedModelTablesMixin, TestCase):
+    required_models = (AEMUser,)
+
+    def test_valid_token_resolves_user(self):
+        from .ws_auth import resolve_token_user
+
+        now = timezone.now()
+        user = AEMUser.objects.create(
+            full_name='Socket User',
+            email='socket@example.com',
+            password_hash='not-used',
+            role=AEMUser.Roles.STUDENT,
+            is_active=True,
+            last_seen_at=now,
+            created_at=now,
+            updated_at=now,
+        )
+        resolved = resolve_token_user(issue_auth_token(user))
+        self.assertFalse(resolved.is_anonymous)
+        self.assertEqual(resolved.id, user.id)
+
+    def test_invalid_token_is_anonymous(self):
+        from .ws_auth import resolve_token_user
+
+        self.assertTrue(resolve_token_user('garbage').is_anonymous)
+
+    def test_middleware_reads_token_from_query_string(self):
+        from asgiref.sync import async_to_sync
+
+        from . import ws_auth
+
+        captured = {}
+
+        async def inner(scope, receive, send):
+            captured['user'] = scope['user']
+
+        async def fake_get_user(token):
+            return f'user-for-{token}'
+
+        with patch.object(ws_auth, '_get_user', fake_get_user):
+            middleware = ws_auth.TokenAuthMiddleware(inner)
+            async_to_sync(middleware)({'type': 'websocket', 'query_string': b'token=abc'}, None, None)
+            self.assertEqual(captured['user'], 'user-for-abc')
+
+            async_to_sync(middleware)({'type': 'websocket', 'query_string': b''}, None, None)
+            self.assertTrue(captured['user'].is_anonymous)

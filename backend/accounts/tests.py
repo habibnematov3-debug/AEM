@@ -855,3 +855,61 @@ class UniversityEmailSignUpTests(UnmanagedModelTablesMixin, TestCase):
         owner.refresh_from_db()
         self.assertEqual(owner.role, AEMUser.Roles.ADMIN)
         self.assertTrue(owner.is_active)
+
+
+@override_settings(
+    AEM_SUPABASE_URL='https://example.supabase.co',
+    AEM_SUPABASE_SERVICE_KEY='test-service-key',
+    AEM_STORAGE_BUCKET='event-images',
+)
+class ImageUploadAPIViewTests(UnmanagedModelTablesMixin, TestCase):
+    def setUp(self):
+        self.client = Client()
+        now = timezone.now()
+        self.user = AEMUser.objects.create(
+            full_name='Uploader',
+            email='uploader@ajou.uz',
+            password_hash='not-used',
+            role=AEMUser.Roles.STUDENT,
+            is_active=True,
+            last_seen_at=now,
+            created_at=now,
+            updated_at=now,
+        )
+
+    def post(self, data, authed=True):
+        headers = {'HTTP_AUTHORIZATION': f'Bearer {issue_auth_token(self.user)}'} if authed else {}
+        return self.client.post(
+            reverse('image-upload'),
+            data=json.dumps(data),
+            content_type='application/json',
+            **headers,
+        )
+
+    def test_requires_sign_in(self):
+        response = self.post({'kind': 'event', 'content_type': 'image/png', 'size': 100}, authed=False)
+        self.assertEqual(response.status_code, 401)
+
+    def test_rejects_non_image_and_large_files(self):
+        self.assertEqual(self.post({'kind': 'event', 'content_type': 'application/pdf', 'size': 100}).status_code, 400)
+        self.assertEqual(self.post({'kind': 'event', 'content_type': 'image/png', 'size': 6 * 1024 * 1024}).status_code, 400)
+        self.assertEqual(self.post({'kind': 'other', 'content_type': 'image/png', 'size': 100}).status_code, 400)
+
+    @override_settings(AEM_SUPABASE_SERVICE_KEY='')
+    def test_reports_unconfigured_storage(self):
+        response = self.post({'kind': 'event', 'content_type': 'image/png', 'size': 100})
+        self.assertEqual(response.status_code, 503)
+
+    @patch('accounts.image_uploads._request_signed_upload')
+    def test_returns_signed_and_public_urls(self, mock_sign):
+        mock_sign.return_value = 'https://example.supabase.co/storage/v1/object/upload/sign/event-images/x?token=t'
+        response = self.post({'kind': 'event', 'content_type': 'image/jpeg', 'size': 2048})
+        self.assertEqual(response.status_code, 200)
+        body = response.json()
+        self.assertEqual(body['upload_url'], mock_sign.return_value)
+        self.assertTrue(body['public_url'].startswith(
+            f'https://example.supabase.co/storage/v1/object/public/event-images/event/{self.user.id}/'
+        ))
+        self.assertTrue(body['public_url'].endswith('.jpg'))
+        object_path = mock_sign.call_args.args[0]
+        self.assertTrue(object_path.startswith(f'event/{self.user.id}/'))

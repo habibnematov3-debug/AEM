@@ -10,7 +10,6 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.100.1",
     "@vercel/functions": "^4.0.0",
     "ai": "^7.0.157",
     "qrcode": "^1.5.4",

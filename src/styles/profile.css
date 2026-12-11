@@ -35,7 +35,7 @@
   color: #fff;
   font-size: 22px;
   font-weight: 700;
-  font-family: var(--font-display, 'Cormorant Garamond', Georgia, serif);
+  font-family: var(--font-display, 'DM Serif Display', Georgia, serif);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -59,7 +59,7 @@
 }
 
 .profile-page__copy h1 {
-  font-family: var(--font-display, 'Cormorant Garamond', Georgia, serif);
+  font-family: var(--font-display, 'DM Serif Display', Georgia, serif);
   font-size: 28px;
   font-weight: 600;
   color: #fff;
@@ -101,7 +101,7 @@
   font-size: 18px;
   font-weight: 700;
   color: #fff;
-  font-family: var(--font-display, 'Cormorant Garamond', Georgia, serif);
+  font-family: var(--font-display, 'DM Serif Display', Georgia, serif);
 }
 
 /* Grid */
@@ -144,7 +144,7 @@
 }
 
 .profile-card__header h2 {
-  font-family: var(--font-display, 'Cormorant Garamond', Georgia, serif);
+  font-family: var(--font-display, 'DM Serif Display', Georgia, serif);
   font-size: 22px;
   font-weight: 600;
   color: var(--navy, #0f172a);
@@ -305,7 +305,7 @@
 
 /* Info card */
 .profile-card--info h2 {
-  font-family: var(--font-display, 'Cormorant Garamond', Georgia, serif);
+  font-family: var(--font-display, 'DM Serif Display', Georgia, serif);
   font-size: 20px;
   font-weight: 600;
   color: var(--navy, #0f172a);
@@ -353,4 +353,12 @@
 @media (max-width: 480px) {
   .profile-page { padding: 20px 16px 48px; }
   .profile-page__meta { grid-template-columns: repeat(2, 1fr); }
+}
+
+.profile-form__link-option > summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2, #57534e);
+  margin-bottom: 8px;
 }

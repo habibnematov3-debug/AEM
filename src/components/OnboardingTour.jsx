@@ -24,6 +24,12 @@ function getDialogLayout(targetRect) {
     return { placement: 'bottom', style: undefined }
   }
 
+  // A target taller than most of the screen leaves no room beside it:
+  // use the fixed corner position so the dialog is always visible.
+  if (targetRect.height > window.innerHeight * 0.6 || targetRect.top > window.innerHeight) {
+    return { placement: 'floating', style: undefined }
+  }
+
   const gap = 18 // Reduced from 22 for tighter spacing
   const dialogWidth = Math.min(380, window.innerWidth - 48) // Reduced from 420
   const dialogHeight = 300 // Reduced from 330
@@ -38,7 +44,7 @@ function getDialogLayout(targetRect) {
       placement: 'bottom',
       style: {
         width: `${dialogWidth}px`,
-        top: `${Math.min(targetRect.top + targetRect.height + gap, window.innerHeight - dialogHeight - 24)}px`,
+        top: `${clamp(targetRect.top + targetRect.height + gap, 24, Math.max(24, window.innerHeight - dialogHeight - 24))}px`,
         left: `${preferredLeft}px`,
       },
     }
@@ -81,7 +87,7 @@ function getDialogLayout(targetRect) {
     placement: 'top',
     style: {
       width: `${dialogWidth}px`,
-      top: `${Math.max(24, targetRect.top - dialogHeight - gap)}px`,
+      top: `${clamp(targetRect.top - dialogHeight - gap, 24, Math.max(24, window.innerHeight - dialogHeight - 24))}px`,
       left: `${preferredLeft}px`,
     },
   }

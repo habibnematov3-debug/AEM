@@ -133,7 +133,7 @@
 
 .admin-broadcast__error {
   margin: 12px 0 0;
-  color: #f26262;
+  color: #dc2626;
   font-size: 14px;
 }
 
@@ -228,13 +228,13 @@
 
 .admin-broadcast__pill--sent {
   background: rgba(52, 211, 153, 0.15);
-  color: #34d399;
+  color: #047857;
   border: 1px solid rgba(52, 211, 153, 0.3);
 }
 
 .admin-broadcast__pill--scheduled {
   background: rgba(79, 158, 255, 0.15);
-  color: #4f9eff;
+  color: #2563eb;
   border: 1px solid rgba(79, 158, 255, 0.3);
 }
 
@@ -246,7 +246,7 @@
 
 .admin-broadcast__pill--failed {
   background: rgba(242, 98, 98, 0.15);
-  color: #f26262;
+  color: #dc2626;
   border: 1px solid rgba(242, 98, 98, 0.3);
 }
 

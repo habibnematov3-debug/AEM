@@ -29,6 +29,22 @@ const TIMELINE_PADDING_X = 40
 const TIMELINE_PADDING_TOP = 20
 const TIMELINE_PADDING_BOTTOM = 46
 
+function formatShortDate(value, languageCode) {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) {
+    return ''
+  }
+  return date.toLocaleDateString(getLanguageLocale(languageCode), {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+}
+
+function eventSortKey(event) {
+  return `${event.eventDate || '9999-12-31'}T${event.startTime || '23:59'}`
+}
+
 function formatEventDate(eventDate, fallback, languageCode) {
   if (!eventDate) {
     return fallback
@@ -136,8 +152,13 @@ function describeSemiCirclePath(cx, cy, radius) {
 function DonutChart({ segments, totalValue, totalLabel }) {
   const radius = (DONUT_SIZE - DONUT_STROKE) / 2
   const circumference = 2 * Math.PI * radius
-  const drawableSegments = segments.filter((segment) => segment.value > 0)
-  let currentOffset = 0
+  const drawableSegments = segments
+    .filter((segment) => segment.value > 0)
+    .reduce((placed, segment) => {
+      const offset = placed.length ? placed[placed.length - 1].offset + placed[placed.length - 1].length : 0
+      const length = circumference * (segment.value / Math.max(totalValue, 1))
+      return [...placed, { ...segment, offset, length }]
+    }, [])
 
   return (
     <div className="admin-page__donut-visual">
@@ -149,25 +170,18 @@ function DonutChart({ segments, totalValue, totalLabel }) {
             r={radius}
             className="admin-page__donut-track"
           />
-          {drawableSegments.map((segment) => {
-            const segmentLength = circumference * (segment.value / Math.max(totalValue, 1))
-            const dasharray = `${segmentLength} ${circumference - segmentLength}`
-            const circle = (
-              <circle
-                key={segment.key}
-                cx={DONUT_SIZE / 2}
-                cy={DONUT_SIZE / 2}
-                r={radius}
-                className="admin-page__donut-segment"
-                stroke={segment.color}
-                strokeDasharray={dasharray}
-                strokeDashoffset={-currentOffset}
-              />
-            )
-
-            currentOffset += segmentLength
-            return circle
-          })}
+          {drawableSegments.map((segment) => (
+            <circle
+              key={segment.key}
+              cx={DONUT_SIZE / 2}
+              cy={DONUT_SIZE / 2}
+              r={radius}
+              className="admin-page__donut-segment"
+              stroke={segment.color}
+              strokeDasharray={`${segment.length} ${circumference - segment.length}`}
+              strokeDashoffset={-segment.offset}
+            />
+          ))}
         </g>
       </svg>
 
@@ -348,8 +362,21 @@ function AdminPage({ currentUser, onModerateEvent, onLoadStats }) {
   const [rejectionEventTitle, setRejectionEventTitle] = useState('')
   const [participantModalOpen, setParticipantModalOpen] = useState(false)
   const [participantModalEvent, setParticipantModalEvent] = useState(null)
+  const [isComposerOpen, setIsComposerOpen] = useState(false)
   const pendingCount = stats?.pending ?? 0
   const selectedCount = selectedEventIds.size
+  // Pending events are reviewed soonest-first, so nothing starts before it is approved.
+  const sortedEvents = useMemo(
+    () =>
+      statusFilter === 'pending'
+        ? [...events].sort((a, b) => eventSortKey(a).localeCompare(eventSortKey(b)))
+        : events,
+    [events, statusFilter],
+  )
+  const selectedPendingIds = events
+    .filter((event) => selectedEventIds.has(event.id) && event.moderationStatus === 'pending')
+    .map((event) => event.id)
+  const selectedPendingCount = selectedPendingIds.length
   const allEventsSelected = events.length > 0 && events.every((event) => selectedEventIds.has(event.id))
   const pendingBadgeLabel = pendingCount > 99 ? '99+' : String(pendingCount)
 
@@ -362,7 +389,7 @@ function AdminPage({ currentUser, onModerateEvent, onLoadStats }) {
     } catch (error) {
       setFeedback({
         type: 'error',
-        message: error.message || t('adminPage.broadcast.loadError'),
+        message: `${t('adminPage.broadcast.loadError')} ${error.message || ''}`.trim(),
       })
     } finally {
       setBroadcastsLoading(false)
@@ -439,7 +466,7 @@ function AdminPage({ currentUser, onModerateEvent, onLoadStats }) {
 
         setFeedback({
           type: 'error',
-          message: error.message || t('adminPage.loadError'),
+          message: `${t('adminPage.loadError')} ${error.message || ''}`.trim(),
         })
       } finally {
         if (isMounted) {
@@ -480,7 +507,7 @@ function AdminPage({ currentUser, onModerateEvent, onLoadStats }) {
 
         setFeedback({
           type: 'error',
-          message: error.message || t('adminPage.loadError'),
+          message: `${t('adminPage.loadError')} ${error.message || ''}`.trim(),
         })
       } finally {
         if (isMounted) {
@@ -675,38 +702,6 @@ function AdminPage({ currentUser, onModerateEvent, onLoadStats }) {
     [stats, t],
   )
 
-  const lifecycleSegments = useMemo(
-    () =>
-      stats
-        ? [
-            {
-              key: 'active',
-              label: t('adminPage.lifecycleActive'),
-              value: stats.upcoming,
-              color: '#4c9cff',
-            },
-            {
-              key: 'finished',
-              label: t('adminPage.lifecycleFinished'),
-              value: stats.finished,
-              color: '#8b7cf6',
-            },
-            {
-              key: 'inProgress',
-              label: t('adminPage.lifecycleInProgress'),
-              value: stats.inProgress,
-              color: '#d18b1f',
-            },
-          ]
-        : [],
-    [stats, t],
-  )
-
-  const lifecycleMax = Math.max(
-    1,
-    lifecycleSegments.reduce((sum, segment) => sum + segment.value, 0),
-  )
-  const lifecycleTicks = Array.from({ length: 6 }, (_, index) => Math.round((lifecycleMax / 5) * (5 - index)))
   const funnelMax = Math.max(1, ...participationSummary.map((item) => item.value))
   const totalStatusCount = statusBreakdown.reduce((sum, segment) => sum + segment.value, 0)
   const totalLifecycleCount = lifecycleBreakdown.reduce((sum, segment) => sum + segment.value, 0)
@@ -896,6 +891,39 @@ function AdminPage({ currentUser, onModerateEvent, onLoadStats }) {
     })
   }
 
+  async function handleBulkApprove() {
+    const ids = selectedPendingIds
+    if (!ids.length) {
+      return
+    }
+
+    setModeratingEventId('bulk')
+    setFeedback({ type: '', message: '' })
+    let approved = 0
+
+    try {
+      for (const eventId of ids) {
+        const result = await onModerateEvent(eventId, 'approved', '')
+        approved += 1
+        setStats(result.stats)
+        setEvents((currentEvents) =>
+          statusFilter === 'pending'
+            ? currentEvents.filter((event) => event.id !== eventId)
+            : currentEvents.map((event) => (event.id === result.event.id ? result.event : event)),
+        )
+      }
+      setSelectedEventIds(new Set())
+      setFeedback({ type: 'success', message: t('adminPage.approveSelectedSuccess', { count: approved }) })
+    } catch (error) {
+      setFeedback({
+        type: 'error',
+        message: `${t('adminPage.moderationError')} ${error.message || ''}`.trim(),
+      })
+    } finally {
+      setModeratingEventId('')
+    }
+  }
+
   async function handleBulkDelete() {
     if (!selectedCount) {
       return
@@ -982,37 +1010,215 @@ function AdminPage({ currentUser, onModerateEvent, onLoadStats }) {
         </div>
       ) : null}
 
-      <div className="admin-broadcast" data-tour="admin-broadcast">
-        <div className="admin-broadcast__header">
-          <p className="admin-page__section-label">{t('adminPage.broadcast.sectionEyebrow')}</p>
-          <h2>{t('adminPage.broadcast.sectionTitle')}</h2>
-          <p>{t('adminPage.broadcast.sectionSubtitle')}</p>
-        </div>
-        <div className="admin-broadcast__layout">
-          <MessageComposer
-            t={t}
-            onSent={async () => {
-              setFeedback({ type: 'success', message: t('adminPage.broadcast.sentSuccess') })
-              await loadBroadcasts()
-            }}
-          />
-          <div className="admin-broadcast__side">
-            <MessageHistory
-              t={t}
-              broadcasts={broadcasts}
-              selectedId={selectedBroadcastId}
-              onSelect={(id) => setSelectedBroadcastId(String(id))}
-              isLoading={broadcastsLoading}
-            />
-            <MessageAnalytics
-              t={t}
-              detail={broadcastAnalytics.broadcast}
-              analytics={broadcastAnalytics.analytics}
-              isLoading={analyticsLoading}
-              errorMessage={analyticsError}
-            />
+      <div className="admin-page__panel">
+        <div className="admin-page__panel-top" data-tour="admin-moderation">
+          <div>
+            <p className="admin-page__section-label">{t('adminPage.moderationEyebrow')}</p>
+            <div className="admin-page__panel-heading">
+              <h2>{t('adminPage.moderationTitle')}</h2>
+              {pendingCount > 0 ? (
+                <span className="admin-page__pending-pill">
+                  {t('adminPage.pendingAlert', { count: pendingBadgeLabel })}
+                </span>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="admin-page__controls">
+            <label className="admin-page__search">
+              <span className="sr-only">{t('common.search')}</span>
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder={t('adminPage.searchPlaceholder')}
+              />
+            </label>
+
+            <div className="admin-page__filters">
+              {['pending', 'approved', 'rejected', 'all'].map((filterValue) => (
+                <button
+                  key={filterValue}
+                  type="button"
+                  className={
+                    filterValue === statusFilter
+                      ? 'admin-page__filter admin-page__filter--active'
+                      : 'admin-page__filter'
+                  }
+                  onClick={() => setStatusFilter(filterValue)}
+                >
+                  <span>{t(`adminPage.filters.${filterValue}`)}</span>
+                  {filterValue === 'pending' && pendingCount > 0 ? (
+                    <span className="admin-page__filter-badge">{pendingBadgeLabel}</span>
+                  ) : null}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
+
+        {events.length ? (
+          <div className="admin-page__bulk-actions">
+            <label className="admin-page__bulk-select">
+              <input
+                type="checkbox"
+                checked={allEventsSelected}
+                onChange={handleToggleSelectAll}
+              />
+              <span>{t('adminPage.selectAll')}</span>
+            </label>
+
+            {selectedPendingCount > 0 ? (
+              <button
+                type="button"
+                className="admin-page__approve-button"
+                disabled={moderatingEventId === 'bulk'}
+                onClick={handleBulkApprove}
+              >
+                {moderatingEventId === 'bulk'
+                  ? t('adminPage.moderating')
+                  : t('adminPage.approveSelected', { count: selectedPendingCount })}
+              </button>
+            ) : null}
+
+            <button
+              type="button"
+              className="admin-page__delete-selected-button"
+              disabled={selectedCount === 0 || deletingEventId === 'bulk'}
+              onClick={handleBulkDelete}
+            >
+              {deletingEventId === 'bulk'
+                ? t('adminPage.deleting')
+                : t('adminPage.deleteSelected', { count: selectedCount })}
+            </button>
+          </div>
+        ) : null}
+
+        {areEventsLoading ? (
+          <div className="admin-page__empty">
+            <h3>{t('adminPage.loadingTitle')}</h3>
+            <p>{t('adminPage.loadingDescription')}</p>
+          </div>
+        ) : events.length ? (
+          <div className="admin-page__events">
+            {sortedEvents.map((event) => (
+              <article
+                key={event.id}
+                className={`admin-page__event-card ${selectedEventIds.has(event.id) ? 'admin-page__event-card--selected' : ''}`}
+              >
+                <div className="admin-page__event-media">
+                  <img src={event.image} alt={event.title} />
+                </div>
+
+                <div className="admin-page__event-content">
+                  <div className="admin-page__event-topline">
+                    <label className="admin-page__event-select">
+                      <input
+                        type="checkbox"
+                        checked={selectedEventIds.has(event.id)}
+                        onChange={() => handleToggleEventSelection(event.id)}
+                      />
+                      <span>{t('adminPage.selectEvent')}</span>
+                    </label>
+                    <span className="admin-page__event-category">{event.category}</span>
+                    <span className={`admin-page__event-status admin-page__event-status--${event.moderationStatus}`}>
+                      {t(`adminPage.statuses.${event.moderationStatus}`)}
+                    </span>
+                  </div>
+
+                  <h3>{event.title}</h3>
+                  <p className="admin-page__event-description">{event.description}</p>
+
+                  <dl className="admin-page__event-meta">
+                    <div>
+                      <dt>{t('common.organizer')}</dt>
+                      <dd>{event.creatorName}</dd>
+                    </div>
+                    <div>
+                      <dt>{t('common.date')}</dt>
+                      <dd>
+                        {formatEventDate(event.eventDate, event.date, languageCode)}
+                        {event.startTime ? `, ${event.startTime.slice(0, 5)}` : ''}
+                      </dd>
+                    </div>
+                    {event.capacity ? (
+                      <div>
+                        <dt>{t('adminPage.capacityLabel')}</dt>
+                        <dd>{event.capacity}</dd>
+                      </div>
+                    ) : null}
+                    <div>
+                      <dt>{t('common.location')}</dt>
+                      <dd>{event.location}</dd>
+                    </div>
+                  </dl>
+
+                  <div className="admin-page__event-actions">
+                    <Link to={`/events/${event.id}`} className="admin-page__view-button">
+                      {t('eventCard.view')}
+                    </Link>
+
+                    <button
+                      type="button"
+                      className="admin-page__approve-button"
+                      disabled={
+                        moderatingEventId === event.id ||
+                        deletingEventId === event.id ||
+                        event.moderationStatus === 'approved'
+                      }
+                      onClick={() => handleModeration(event.id, 'approved')}
+                    >
+                      {moderatingEventId === event.id
+                        ? t('adminPage.moderating')
+                        : t('adminPage.approve')}
+                    </button>
+
+                    <button
+                      type="button"
+                      className="admin-page__reject-button"
+                      disabled={
+                        moderatingEventId === event.id ||
+                        deletingEventId === event.id ||
+                        event.moderationStatus === 'rejected'
+                      }
+                      onClick={() => handleModeration(event.id, 'rejected')}
+                    >
+                      {moderatingEventId === event.id
+                        ? t('adminPage.moderating')
+                        : t('adminPage.reject')}
+                    </button>
+
+                    {event.moderationStatus === 'approved' ? (
+                      <button
+                        type="button"
+                        className="admin-page__participants-button"
+                        onClick={() => handleOpenParticipantModal(event)}
+                      >
+                        {t('adminPage.participants')}
+                      </button>
+                    ) : null}
+
+                    <button
+                      type="button"
+                      className="admin-page__delete-button"
+                      disabled={moderatingEventId === event.id || deletingEventId === event.id}
+                      onClick={() => handleDeleteEvent(event.id)}
+                    >
+                      {deletingEventId === event.id
+                        ? t('adminPage.deleting')
+                        : t('adminPage.delete')}
+                    </button>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="admin-page__empty">
+            <h3>{t('adminPage.emptyTitle')}</h3>
+            <p>{t('adminPage.emptyDescription')}</p>
+          </div>
+        )}
       </div>
 
       {isDashboardLoading && !stats ? (
@@ -1133,6 +1339,12 @@ function AdminPage({ currentUser, onModerateEvent, onLoadStats }) {
                 />
               </div>
             </article>
+            <article className="admin-page__viz-card">
+              <div className="admin-page__viz-card-top">
+                <h3>{t('adminPage.attendanceRateTitle')}</h3>
+              </div>
+              <GaugeChart value={attendanceRate} subtitle={t('adminPage.attendanceRateSubtitle')} />
+            </article>
           </div>
 
           <article className="admin-page__viz-card admin-page__viz-card--timeline">
@@ -1146,57 +1358,6 @@ function AdminPage({ currentUser, onModerateEvent, onLoadStats }) {
               checkInsLabel={t('adminPage.timelineCheckIns')}
             />
           </article>
-
-          <div className="admin-page__visual-grid admin-page__visual-grid--compact">
-            <article className="admin-page__viz-card">
-              <div className="admin-page__viz-card-top">
-                <h3>{t('adminPage.attendanceRateTitle')}</h3>
-              </div>
-              <GaugeChart value={attendanceRate} subtitle={t('adminPage.attendanceRateSubtitle')} />
-            </article>
-
-            <article className="admin-page__viz-card">
-              <div className="admin-page__viz-card-top">
-                <h3>{t('adminPage.lifecycleTitle')}</h3>
-              </div>
-
-              <div className="admin-page__legend">
-                {lifecycleSegments.map((segment) => (
-                  <span key={segment.key} className="admin-page__legend-item">
-                    <span className="admin-page__legend-swatch" style={{ backgroundColor: segment.color }} />
-                    {segment.label}
-                  </span>
-                ))}
-              </div>
-
-              <div className="admin-page__lifecycle-chart">
-                <div className="admin-page__lifecycle-axis">
-                  {lifecycleTicks.map((tick) => (
-                    <span key={tick}>{tick}</span>
-                  ))}
-                </div>
-                <div className="admin-page__lifecycle-plot">
-                  <div className="admin-page__lifecycle-grid">
-                    {lifecycleTicks.map((tick) => (
-                      <span key={tick} />
-                    ))}
-                  </div>
-                  <div className="admin-page__lifecycle-bar">
-                    {lifecycleSegments.map((segment) => (
-                      <span
-                        key={segment.key}
-                        style={{
-                          height: `${(segment.value / lifecycleMax) * 100}%`,
-                          backgroundColor: segment.color,
-                        }}
-                      />
-                    ))}
-                  </div>
-                  <div className="admin-page__lifecycle-label">{t('common.events')}</div>
-                </div>
-              </div>
-            </article>
-          </div>
 
           <div className="admin-page__highlights">
             <article className="admin-page__highlight-card">
@@ -1253,9 +1414,7 @@ function AdminPage({ currentUser, onModerateEvent, onLoadStats }) {
                         <strong>{participation.userName}</strong>
                         <span>{participation.eventTitle}</span>
                       </div>
-                      <span>
-                        {new Date(participation.joinedAt).toLocaleDateString(getLanguageLocale(languageCode))}
-                      </span>
+                      <span>{formatShortDate(participation.joinedAt, languageCode)}</span>
                     </li>
                   ))}
                 </ul>
@@ -1267,191 +1426,50 @@ function AdminPage({ currentUser, onModerateEvent, onLoadStats }) {
         </div>
       ) : null}
 
-      <div className="admin-page__panel">
-        <div className="admin-page__panel-top" data-tour="admin-moderation">
+      <div className="admin-broadcast" data-tour="admin-broadcast">
+        <div className="admin-broadcast__header admin-broadcast__header--row">
           <div>
-            <p className="admin-page__section-label">{t('adminPage.moderationEyebrow')}</p>
-            <div className="admin-page__panel-heading">
-              <h2>{t('adminPage.moderationTitle')}</h2>
-              {pendingCount > 0 ? (
-                <span className="admin-page__pending-pill">
-                  {t('adminPage.pendingAlert', { count: pendingBadgeLabel })}
-                </span>
-              ) : null}
-            </div>
+            <p className="admin-page__section-label">{t('adminPage.broadcast.sectionEyebrow')}</p>
+            <h2>{t('adminPage.broadcast.sectionTitle')}</h2>
+            <p>{t('adminPage.broadcast.sectionSubtitle')}</p>
           </div>
-
-          <div className="admin-page__controls">
-            <label className="admin-page__search">
-              <span className="sr-only">{t('common.search')}</span>
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder={t('adminPage.searchPlaceholder')}
-              />
-            </label>
-
-            <div className="admin-page__filters">
-              {['pending', 'approved', 'rejected', 'all'].map((filterValue) => (
-                <button
-                  key={filterValue}
-                  type="button"
-                  className={
-                    filterValue === statusFilter
-                      ? 'admin-page__filter admin-page__filter--active'
-                      : 'admin-page__filter'
-                  }
-                  onClick={() => setStatusFilter(filterValue)}
-                >
-                  <span>{t(`adminPage.filters.${filterValue}`)}</span>
-                  {filterValue === 'pending' && pendingCount > 0 ? (
-                    <span className="admin-page__filter-badge">{pendingBadgeLabel}</span>
-                  ) : null}
-                </button>
-              ))}
-            </div>
+          <button
+            type="button"
+            className="admin-page__action-button"
+            aria-expanded={isComposerOpen}
+            onClick={() => setIsComposerOpen((open) => !open)}
+          >
+            {isComposerOpen ? t('adminPage.broadcast.hideComposer') : t('adminPage.broadcast.newAnnouncement')}
+          </button>
+        </div>
+        <div className="admin-broadcast__layout">
+          {isComposerOpen ? (
+            <MessageComposer
+              t={t}
+              onSent={async () => {
+                setFeedback({ type: 'success', message: t('adminPage.broadcast.sentSuccess') })
+                setIsComposerOpen(false)
+                await loadBroadcasts()
+              }}
+            />
+          ) : null}
+          <div className="admin-broadcast__side">
+            <MessageHistory
+              t={t}
+              broadcasts={broadcasts}
+              selectedId={selectedBroadcastId}
+              onSelect={(id) => setSelectedBroadcastId(String(id))}
+              isLoading={broadcastsLoading}
+            />
+            <MessageAnalytics
+              t={t}
+              detail={broadcastAnalytics.broadcast}
+              analytics={broadcastAnalytics.analytics}
+              isLoading={analyticsLoading}
+              errorMessage={analyticsError}
+            />
           </div>
         </div>
-
-        {events.length ? (
-          <div className="admin-page__bulk-actions">
-            <label className="admin-page__bulk-select">
-              <input
-                type="checkbox"
-                checked={allEventsSelected}
-                onChange={handleToggleSelectAll}
-              />
-              <span>{t('adminPage.selectAll')}</span>
-            </label>
-
-            <button
-              type="button"
-              className="admin-page__delete-selected-button"
-              disabled={selectedCount === 0 || deletingEventId === 'bulk'}
-              onClick={handleBulkDelete}
-            >
-              {deletingEventId === 'bulk'
-                ? t('adminPage.deleting')
-                : t('adminPage.deleteSelected', { count: selectedCount })}
-            </button>
-          </div>
-        ) : null}
-
-        {areEventsLoading ? (
-          <div className="admin-page__empty">
-            <h3>{t('adminPage.loadingTitle')}</h3>
-            <p>{t('adminPage.loadingDescription')}</p>
-          </div>
-        ) : events.length ? (
-          <div className="admin-page__events">
-            {events.map((event) => (
-              <article
-                key={event.id}
-                className={`admin-page__event-card ${selectedEventIds.has(event.id) ? 'admin-page__event-card--selected' : ''}`}
-              >
-                <div className="admin-page__event-media">
-                  <img src={event.image} alt={event.title} />
-                </div>
-
-                <div className="admin-page__event-content">
-                  <div className="admin-page__event-topline">
-                    <label className="admin-page__event-select">
-                      <input
-                        type="checkbox"
-                        checked={selectedEventIds.has(event.id)}
-                        onChange={() => handleToggleEventSelection(event.id)}
-                      />
-                      <span>{t('adminPage.selectEvent')}</span>
-                    </label>
-                    <span className="admin-page__event-category">{event.category}</span>
-                    <span className={`admin-page__event-status admin-page__event-status--${event.moderationStatus}`}>
-                      {t(`adminPage.statuses.${event.moderationStatus}`)}
-                    </span>
-                  </div>
-
-                  <h3>{event.title}</h3>
-                  <p className="admin-page__event-description">{event.description}</p>
-
-                  <dl className="admin-page__event-meta">
-                    <div>
-                      <dt>{t('common.organizer')}</dt>
-                      <dd>{event.creatorName}</dd>
-                    </div>
-                    <div>
-                      <dt>{t('common.date')}</dt>
-                      <dd>{formatEventDate(event.eventDate, event.date, languageCode)}</dd>
-                    </div>
-                    <div>
-                      <dt>{t('common.location')}</dt>
-                      <dd>{event.location}</dd>
-                    </div>
-                  </dl>
-
-                  <div className="admin-page__event-actions">
-                    <Link to={`/events/${event.id}`} className="admin-page__view-button">
-                      {t('eventCard.view')}
-                    </Link>
-
-                    <button
-                      type="button"
-                      className="admin-page__approve-button"
-                      disabled={
-                        moderatingEventId === event.id ||
-                        deletingEventId === event.id ||
-                        event.moderationStatus === 'approved'
-                      }
-                      onClick={() => handleModeration(event.id, 'approved')}
-                    >
-                      {moderatingEventId === event.id
-                        ? t('adminPage.moderating')
-                        : t('adminPage.approve')}
-                    </button>
-
-                    <button
-                      type="button"
-                      className="admin-page__reject-button"
-                      disabled={
-                        moderatingEventId === event.id ||
-                        deletingEventId === event.id ||
-                        event.moderationStatus === 'rejected'
-                      }
-                      onClick={() => handleModeration(event.id, 'rejected')}
-                    >
-                      {moderatingEventId === event.id
-                        ? t('adminPage.moderating')
-                        : t('adminPage.reject')}
-                    </button>
-
-                    <button
-                      type="button"
-                      className="admin-page__participants-button"
-                      onClick={() => handleOpenParticipantModal(event)}
-                    >
-                      👥 Participants
-                    </button>
-
-                    <button
-                      type="button"
-                      className="admin-page__delete-button"
-                      disabled={moderatingEventId === event.id || deletingEventId === event.id}
-                      onClick={() => handleDeleteEvent(event.id)}
-                    >
-                      {deletingEventId === event.id
-                        ? t('adminPage.deleting')
-                        : t('adminPage.delete')}
-                    </button>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        ) : (
-          <div className="admin-page__empty">
-            <h3>{t('adminPage.emptyTitle')}</h3>
-            <p>{t('adminPage.emptyDescription')}</p>
-          </div>
-        )}
       </div>
 
       <RejectionModal

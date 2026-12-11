@@ -253,16 +253,6 @@ function ProfilePage({ currentUser, onUpdateProfile, onLogout }) {
               <input type="email" value={currentUser?.email ?? ''} disabled />
             </label>
 
-            <label>
-              {t('common.profileImageUrl')}
-              <input
-                type="url"
-                placeholder={t('profile.photoUrlPlaceholder')}
-                value={formData.profileImageUrl}
-                onChange={(event) => updateField('profileImageUrl', event.target.value)}
-                disabled={isSaving || isUploadingPhoto}
-              />
-            </label>
 
             <div className="profile-form__photo-tools">
               <input
@@ -296,6 +286,20 @@ function ProfilePage({ currentUser, onUpdateProfile, onLogout }) {
                 ? t('profile.photoHintConfigured')
                 : t('profile.photoHintFallback')}
             </p>
+
+            <details className="profile-form__link-option">
+              <summary>{t('profile.useImageLink')}</summary>
+              <label>
+                <span className="sr-only">{t('common.profileImageUrl')}</span>
+                <input
+                  type="url"
+                  placeholder={t('profile.photoUrlPlaceholder')}
+                  value={formData.profileImageUrl}
+                  onChange={(event) => updateField('profileImageUrl', event.target.value)}
+                  disabled={isSaving || isUploadingPhoto}
+                />
+              </label>
+            </details>
 
             <label>
               {t('common.theme')}

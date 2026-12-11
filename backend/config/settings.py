@@ -237,6 +237,12 @@ AEM_OWNER_EMAILS = tuple(
     for email in get_list_env('AEM_OWNER_EMAILS', ['habibnematov3@gmail.com'])
     if email.strip()
 )
+# Image uploads (event posters, profile photos) go to Supabase Storage through
+# short-lived signed URLs; the secret key never leaves the server.
+AEM_SUPABASE_URL = get_str_env('AEM_SUPABASE_URL', 'https://fhsxccuuvgwttzuaqcpt.supabase.co')
+AEM_SUPABASE_SERVICE_KEY = get_str_env('AEM_SUPABASE_SERVICE_KEY', '')
+AEM_STORAGE_BUCKET = get_str_env('AEM_STORAGE_BUCKET', 'event-images')
+
 # New accounts must use one of these email domains (subdomains included).
 # Set AEM_ALLOWED_EMAIL_DOMAINS="*" to allow any email address.
 AEM_ALLOWED_EMAIL_DOMAINS = tuple(

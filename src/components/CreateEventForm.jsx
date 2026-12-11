@@ -215,7 +215,6 @@ function CreateEventForm({
   const [submitError, setSubmitError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isUploadingImage, setIsUploadingImage] = useState(false)
-  const [showAdvanced, setShowAdvanced] = useState(false)
   const fileInputRef = useRef(null)
 
   const isEditMode = mode === 'edit'
@@ -237,14 +236,7 @@ function CreateEventForm({
     setSubmitError('')
     setIsSubmitting(false)
     setIsUploadingImage(false)
-    setShowAdvanced(Boolean(initialValues?.endTime || initialValues?.capacity != null))
   }, [initialValues, mode])
-
-  useEffect(() => {
-    if (errors.endTime || errors.capacity) {
-      setShowAdvanced(true)
-    }
-  }, [errors.capacity, errors.endTime])
 
   function updateField(field, value) {
     setFormData((current) => ({ ...current, [field]: value }))
@@ -343,7 +335,7 @@ function CreateEventForm({
 
         <div className="create-event-panel__body">
           <label className="create-event-form__full">
-            Event Title <span className="create-event-form__required">*</span>
+            <span className="create-event-form__label-text">Event Title <span className="create-event-form__required">*</span></span>
             <input
               type="text"
               value={formData.title}
@@ -356,7 +348,7 @@ function CreateEventForm({
 
           <div className="create-event-form__full create-event-form__row">
             <label>
-              Date <span className="create-event-form__required">*</span>
+              <span className="create-event-form__label-text">Date <span className="create-event-form__required">*</span></span>
               <input
                 type="date"
                 lang="en"
@@ -368,7 +360,7 @@ function CreateEventForm({
             </label>
 
             <label>
-              Start Time <span className="create-event-form__required">*</span>
+              <span className="create-event-form__label-text">Start Time <span className="create-event-form__required">*</span></span>
               <input
                 type="time"
                 lang="en"
@@ -384,7 +376,7 @@ function CreateEventForm({
           </div>
 
           <label className="create-event-form__full">
-            Location <span className="create-event-form__required">*</span>
+            <span className="create-event-form__label-text">Location <span className="create-event-form__required">*</span></span>
             <input
               type="text"
               value={formData.location}
@@ -410,7 +402,7 @@ function CreateEventForm({
           <div className="create-event-form__full create-event-form__image-group">
             <div className="create-event-form__image-header">
               <label>
-                Cover Image <span className="create-event-form__optional">(Optional)</span>
+                <span className="create-event-form__label-text">Cover Image <span className="create-event-form__optional">(Optional)</span></span>
               </label>
               <div className="create-event-form__image-buttons">
                 <input
@@ -463,7 +455,7 @@ function CreateEventForm({
           </div>
 
           <label className="create-event-form__full">
-            Description <span className="create-event-form__required">*</span>
+            <span className="create-event-form__label-text">Description <span className="create-event-form__required">*</span></span>
             <textarea
               value={formData.description}
               onChange={(event) => updateField('description', event.target.value)}
@@ -476,57 +468,36 @@ function CreateEventForm({
             ) : null}
           </label>
 
-          <div className="create-event-form__full create-event-form__advanced-toggle-wrap">
-            <button
-              type="button"
-              className="create-event-form__advanced-toggle"
-              onClick={() => setShowAdvanced(!showAdvanced)}
-              aria-expanded={showAdvanced}
-            >
-              <svg
-                viewBox="0 0 24 24"
-                width="16"
-                height="16"
-                className={showAdvanced ? 'is-open' : ''}
-              >
-                <path d="M7 10l5 5 5-5z" />
-              </svg>
-              {showAdvanced ? 'Hide advanced settings' : 'Show advanced settings'}
-            </button>
+          <div className="create-event-form__advanced-grid create-event-form__full">
+            <label>
+              <span className="create-event-form__label-text">End Time <span className="create-event-form__optional">(Optional)</span></span>
+              <input
+                type="time"
+                lang="en"
+                value={formData.endTime}
+                onChange={(event) => updateField('endTime', event.target.value)}
+                disabled={isSubmitting || isUploadingImage}
+              />
+              {errors.endTime ? (
+                <span className="create-event-form__error">{errors.endTime}</span>
+              ) : null}
+            </label>
+
+            <label>
+              <span className="create-event-form__label-text">Capacity <span className="create-event-form__optional">(Optional)</span></span>
+              <input
+                type="number"
+                min="1"
+                value={formData.capacity}
+                onChange={(event) => updateField('capacity', event.target.value)}
+                placeholder="Number of seats"
+                disabled={isSubmitting || isUploadingImage}
+              />
+              {errors.capacity ? (
+                <span className="create-event-form__error">{errors.capacity}</span>
+              ) : null}
+            </label>
           </div>
-
-          {showAdvanced ? (
-            <div className="create-event-form__advanced-grid create-event-form__full">
-              <label>
-                End Time <span className="create-event-form__optional">(Optional)</span>
-                <input
-                  type="time"
-                  lang="en"
-                  value={formData.endTime}
-                  onChange={(event) => updateField('endTime', event.target.value)}
-                  disabled={isSubmitting || isUploadingImage}
-                />
-                {errors.endTime ? (
-                  <span className="create-event-form__error">{errors.endTime}</span>
-                ) : null}
-              </label>
-
-              <label>
-                Capacity <span className="create-event-form__optional">(Optional)</span>
-                <input
-                  type="number"
-                  min="1"
-                  value={formData.capacity}
-                  onChange={(event) => updateField('capacity', event.target.value)}
-                  placeholder="Number of seats"
-                  disabled={isSubmitting || isUploadingImage}
-                />
-                {errors.capacity ? (
-                  <span className="create-event-form__error">{errors.capacity}</span>
-                ) : null}
-              </label>
-            </div>
-          ) : null}
         </div>
 
         {submitError ? (

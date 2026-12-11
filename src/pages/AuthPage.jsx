@@ -60,7 +60,7 @@ function estimatePasswordStrength(password) {
 }
 
 function AuthPage({ onSignIn, onGoogleSignIn, onSignUp }) {
-  const { t } = useI18n()
+  const { t, languageCode } = useI18n()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   // After signing in, return to the page that sent the visitor here
@@ -258,6 +258,8 @@ function AuthPage({ onSignIn, onGoogleSignIn, onSignUp }) {
           text: mode === 'signup' ? 'signup_with' : 'signin_with',
           width: Math.min(googleButtonNode.offsetWidth || 360, 360),
           logo_alignment: 'left',
+          // Match the site language instead of the browser language.
+          locale: languageCode || 'en',
         })
         setGoogleStatus('ready')
       })
@@ -271,7 +273,7 @@ function AuthPage({ onSignIn, onGoogleSignIn, onSignUp }) {
       cancelled = true
       googleButtonNode.innerHTML = ''
     }
-  }, [googleClientId, googleEnabled, mode])
+  }, [googleClientId, googleEnabled, languageCode, mode])
 
   function switchMode(nextMode) {
     setMode(nextMode)

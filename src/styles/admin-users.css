@@ -27,7 +27,7 @@
 }
 
 .admin-users-page__intro h1 {
-  font-family: var(--font-display, 'Cormorant Garamond', Georgia, serif);
+  font-family: var(--font-display, 'DM Serif Display', Georgia, serif);
   font-size: 34px;
   font-weight: 600;
   color: var(--navy, #0f172a);
@@ -156,7 +156,7 @@
 }
 
 .admin-users-page__empty h3 {
-  font-family: var(--font-display, 'Cormorant Garamond', Georgia, serif);
+  font-family: var(--font-display, 'DM Serif Display', Georgia, serif);
   font-size: 22px;
   font-weight: 600;
   color: var(--navy, #0f172a);

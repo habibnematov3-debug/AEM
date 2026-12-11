@@ -421,16 +421,16 @@ const translations = {
       uploadPhotoError: 'Could not upload the profile photo.',
       updateProfileError: 'Could not update the profile.',
       aboutNote:
-        'Uploaded photos are stored outside your database. Only the final public URL is saved.',
+        'Your photo is visible to other students on events you join or create.',
       itemName: 'Update your full name',
-      itemPhoto: 'Set a profile photo from a direct image URL or Supabase upload',
+      itemPhoto: 'Add a profile photo from your phone or computer',
       itemTheme: 'Switch between light and dark mode',
       itemLanguage: 'Choose your preferred interface language',
       itemNotifications: 'Control whether notifications are enabled',
       photoHintConfigured:
-        'You can paste a direct image URL or upload a photo from your device to Supabase Storage.',
+        'JPG, PNG or WEBP, up to 5 MB. Click Save Changes after uploading.',
       photoHintFallback:
-        'Supabase upload is not configured yet. You can still use a direct image URL.',
+        'Photo upload is temporarily unavailable. You can paste an image link instead.',
       uploadFromDevice: 'Upload from Device',
       uploading: 'Uploading...',
       light: 'Light',
@@ -827,20 +827,20 @@ const translations = {
       profileSettings: 'Настройки профиля',
       whatYouCanDo: 'Что можно сделать здесь',
       profileUpdated: 'Профиль успешно обновлен.',
-      photoUploaded: 'Фото загружено. Нажмите Save Changes, чтобы обновить профиль.',
+      photoUploaded: 'Фото загружено. Нажмите «Сохранить», чтобы обновить профиль.',
       uploadPhotoError: 'Не удалось загрузить фото профиля.',
       updateProfileError: 'Не удалось обновить профиль.',
       aboutNote:
-        'Загруженные фото хранятся вне базы данных. В базе сохраняется только итоговая публичная ссылка.',
+        'Ваше фото видят другие студенты в событиях, которые вы создаёте или посещаете.',
       itemName: 'Обновить полное имя',
-      itemPhoto: 'Установить фото профиля по ссылке или через Supabase upload',
+      itemPhoto: 'Добавить фото профиля с телефона или компьютера',
       itemTheme: 'Переключать светлую и тёмную тему',
       itemLanguage: 'Выбрать язык интерфейса',
       itemNotifications: 'Управлять email-уведомлениями',
       photoHintConfigured:
-        'Можно вставить прямую ссылку на изображение или загрузить фото с устройства в Supabase Storage.',
+        'JPG, PNG или WEBP, до 5 МБ. После загрузки нажмите «Сохранить».',
       photoHintFallback:
-        'Supabase upload пока не настроен. Пока можно использовать прямую ссылку на изображение.',
+        'Загрузка фото временно недоступна. Можно вставить ссылку на изображение.',
       uploadFromDevice: 'Загрузить с устройства',
       uploading: 'Загрузка...',
       light: 'Светлая',
@@ -1073,20 +1073,20 @@ const translations = {
       profileSettings: 'Profil sozlamalari',
       whatYouCanDo: 'Bu yerda nimalar qilish mumkin',
       profileUpdated: 'Profil muvaffaqiyatli yangilandi.',
-      photoUploaded: 'Rasm yuklandi. Profilni yangilash uchun Save Changes ni bosing.',
+      photoUploaded: 'Rasm yuklandi. Profilni yangilash uchun «Saqlash» ni bosing.',
       uploadPhotoError: 'Profil rasmini yuklab bo‘lmadi.',
       updateProfileError: 'Profilni yangilab bo‘lmadi.',
       aboutNote:
-        'Yuklangan rasmlar ma’lumotlar bazasidan tashqarida saqlanadi. Bazada faqat yakuniy public URL saqlanadi.',
+        'Rasmingizni siz yaratgan yoki qatnashgan tadbirlarda boshqa talabalar ko‘radi.',
       itemName: 'To‘liq ismingizni yangilash',
-      itemPhoto: 'Profil rasmini URL yoki Supabase upload orqali o‘rnatish',
+      itemPhoto: 'Telefon yoki kompyuterdan profil rasmini qo‘shish',
       itemTheme: 'Yorug‘ va qorong‘i mavzuni almashtirish',
       itemLanguage: 'Interfeys tilini tanlash',
       itemNotifications: 'Email bildirishnomalarini boshqarish',
       photoHintConfigured:
-        'To‘g‘ridan-to‘g‘ri rasm havolasini kiriting yoki qurilmangizdan Supabase Storage ga yuklang.',
+        'JPG, PNG yoki WEBP, 5 MB gacha. Yuklagandan keyin «Saqlash» ni bosing.',
       photoHintFallback:
-        'Supabase upload hali sozlanmagan. Hozircha to‘g‘ridan-to‘g‘ri rasm havolasidan foydalanishingiz mumkin.',
+        'Rasm yuklash vaqtincha ishlamayapti. Rasm havolasini kiritishingiz mumkin.',
       uploadFromDevice: 'Qurilmadan yuklash',
       uploading: 'Yuklanmoqda...',
       light: 'Yorug‘',
@@ -1403,3 +1403,25 @@ export function getLanguageLocale(languageCode) {
       return 'en-US'
   }
 }
+
+// Admin panel redesign
+translations.en.adminPage.approveSelected = 'Approve selected ({count})'
+translations.en.adminPage.approveSelectedSuccess = '{count} event(s) approved.'
+translations.en.adminPage.participants = 'Participants'
+translations.en.adminPage.capacityLabel = 'Capacity'
+translations.en.adminPage.broadcast = { ...(translations.en.adminPage.broadcast || {}), newAnnouncement: 'New announcement', hideComposer: 'Close' }
+translations.ru.adminPage.approveSelected = 'Одобрить выбранные ({count})'
+translations.ru.adminPage.approveSelectedSuccess = 'Одобрено событий: {count}.'
+translations.ru.adminPage.participants = 'Участники'
+translations.ru.adminPage.capacityLabel = 'Мест'
+translations.ru.adminPage.broadcast = { ...(translations.ru.adminPage.broadcast || {}), newAnnouncement: 'Новое объявление', hideComposer: 'Закрыть' }
+translations.uz.adminPage.approveSelected = 'Tanlanganlarni tasdiqlash ({count})'
+translations.uz.adminPage.approveSelectedSuccess = '{count} ta tadbir tasdiqlandi.'
+translations.uz.adminPage.participants = 'Qatnashchilar'
+translations.uz.adminPage.capacityLabel = 'Joylar'
+translations.uz.adminPage.broadcast = { ...(translations.uz.adminPage.broadcast || {}), newAnnouncement: 'Yangi e‘lon', hideComposer: 'Yopish' }
+
+// Profile photo: plain-language link option
+translations.en.profile.useImageLink = 'Use an image link instead'
+translations.ru.profile.useImageLink = 'Указать ссылку на изображение'
+translations.uz.profile.useImageLink = 'Rasm havolasini kiritish'

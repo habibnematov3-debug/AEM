@@ -114,7 +114,7 @@
 
 /* Title */
 .event-details-card h1 {
-  font-family: var(--font-display, 'Cormorant Garamond', Georgia, serif);
+  font-family: var(--font-display, 'DM Serif Display', Georgia, serif);
   font-size: 32px;
   font-weight: 600;
   color: var(--navy, #0f172a);
@@ -352,7 +352,7 @@
   font-weight: 700;
   color: var(--navy, #0f172a);
   margin: 0 0 4px;
-  font-family: var(--font-display, 'Cormorant Garamond', Georgia, serif);
+  font-family: var(--font-display, 'DM Serif Display', Georgia, serif);
 }
 
 .event-details-participants__top p {
@@ -520,7 +520,7 @@
 }
 
 .event-details-empty h1 {
-  font-family: var(--font-display, 'Cormorant Garamond', Georgia, serif);
+  font-family: var(--font-display, 'DM Serif Display', Georgia, serif);
   font-size: 26px;
   font-weight: 600;
   color: var(--navy, #0f172a);

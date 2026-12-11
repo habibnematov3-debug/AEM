@@ -56,7 +56,7 @@
 }
 
 .auth-card__brand-copy strong {
-  font-family: var(--font-display, 'Cormorant Garamond', Georgia, serif);
+  font-family: var(--font-display, 'DM Serif Display', Georgia, serif);
   font-size: 18px;
   font-weight: 600;
   color: var(--navy, #0f172a);
@@ -82,7 +82,7 @@
 }
 
 .auth-card__header h2 {
-  font-family: var(--font-display, 'Cormorant Garamond', Georgia, serif);
+  font-family: var(--font-display, 'DM Serif Display', Georgia, serif);
   font-size: 26px;
   font-weight: 600;
   color: var(--navy, #0f172a);

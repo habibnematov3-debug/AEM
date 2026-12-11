@@ -21,6 +21,7 @@ from accounts.views import (
     EventParticipateAPIView,
     EventTokenCheckInAPIView,
     HealthCheckAPIView,
+    ImageUploadAPIView,
     MyParticipationListAPIView,
     MyNotificationListAPIView,
     NotificationReadAllAPIView,
@@ -32,6 +33,7 @@ from accounts.cron_views import process_scheduled_broadcasts_cron, send_event_re
 
 urlpatterns = [
     path('api/health/', HealthCheckAPIView.as_view(), name='health-check'),
+    path('api/uploads/image/', ImageUploadAPIView.as_view(), name='image-upload'),
     path('api/cron/event-reminders/', send_event_reminders_cron, name='cron-event-reminders'),
     path('api/cron/scheduled-broadcasts/', process_scheduled_broadcasts_cron, name='cron-scheduled-broadcasts'),
     path('api/auth/', include('accounts.urls')),

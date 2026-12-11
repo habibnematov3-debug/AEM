@@ -1,6 +1,6 @@
 /* AEM Design System - global.css */
 
-@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display:ital@0;1&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display:ital@0;1&display=swap');
 
 /* Light mode tokens */
 :root {
@@ -72,7 +72,7 @@
   --space-12: 48px;
 
   /* Typography */
-  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-display: 'DM Serif Display', Georgia, serif;
   --font-sans: 'DM Sans', system-ui, sans-serif;
   --font-body: 'DM Sans', system-ui, sans-serif;
   --font-mono: 'Fira Code', 'Cascadia Code', Consolas, monospace;
@@ -155,6 +155,10 @@ html {
 }
 
 body {
+  /* Standard-height digits everywhere (no old-style 1/0 that read as ı/o). */
+  font-variant-numeric: lining-nums;
+  /* Never fake a bold weight the heading font does not have. */
+  font-synthesis-weight: none;
   margin: 0;
   font-family: var(--font-body);
   font-size: 16px;

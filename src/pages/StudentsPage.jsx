@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useI18n } from '../i18n/LanguageContext'
 import { fetchRecommendedEvents } from '../api/aemApi'
 import PageSEO from '../components/PageSEO'
 
@@ -92,7 +91,8 @@ function EventCard({ event, currentUser, onParticipate, onToggleLike, isParticip
     await onParticipate?.(event)
   }
 
-  const dateStr = formatShortDate(event.eventDate)
+  const timeStr = event.startTime ? event.startTime.slice(0, 5) : ''
+  const dateStr = [formatShortDate(event.eventDate), timeStr].filter(Boolean).join(', ')
 
   return (
     <article className="sp-event-card">
@@ -139,9 +139,6 @@ function EventCard({ event, currentUser, onParticipate, onToggleLike, isParticip
         </div>
       </div>
 
-      {isFinished && (
-        <div className="sp-finished-badge">Finished</div>
-      )}
       <div className={`sp-event-action ${isFinished ? 'sp-event-action--dim' : ''}`}>
         {isCreator ? (
           <span className="sp-action-mine">Your event</span>
@@ -155,12 +152,7 @@ function EventCard({ event, currentUser, onParticipate, onToggleLike, isParticip
         ) : waitlisted ? (
           <span className="sp-action-wait">Waitlisted</span>
         ) : isFinished ? (
-          <span className="sp-action-finished">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <path d="M12 2v20M2 12h20"/>
-            </svg>
-            Finished
-          </span>
+          <span className="sp-action-finished">Finished</span>
         ) : canJoin ? (
           <button
             className="sp-action-join"
@@ -267,7 +259,6 @@ function StudentsPage({
   onToggleEventLike = null,
   onParticipateEvent = null,
 }) {
-  const { t } = useI18n()
   const [activeCategory, setActiveCategory] = useState('all')
   const [participatingId, setParticipatingId] = useState('')
   const [recommendedIds, setRecommendedIds] = useState([])
@@ -304,17 +295,29 @@ function StudentsPage({
 
   // Sort recommended first
   const recMap = useMemo(() => new Map(recommendedIds.map((id, i) => [id, i])), [recommendedIds])
+  const eventKey = (e) => `${e.eventDate || '9999-12-31'}T${e.startTime || '23:59'}`
+  // Upcoming events first (recommended, then soonest); finished events go to their own section.
   const sortedEvents = useMemo(() =>
-    [...filtered].sort((a, b) => {
-      const ra = recMap.get(a.id) ?? 9999
-      const rb = recMap.get(b.id) ?? 9999
-      return ra - rb
-    }), [filtered, recMap])
+    filtered
+      .filter(e => getEventLifecycle(e, now) !== 'finished')
+      .sort((a, b) => {
+        const ra = recMap.get(a.id) ?? 9999
+        const rb = recMap.get(b.id) ?? 9999
+        return ra - rb || eventKey(a).localeCompare(eventKey(b))
+      }), [filtered, recMap, now])
+  const pastEvents = useMemo(() =>
+    filtered
+      .filter(e => getEventLifecycle(e, now) === 'finished')
+      .sort((a, b) => eventKey(b).localeCompare(eventKey(a))),
+  [filtered, now])
 
   // Trending = most liked
   const trending = useMemo(() =>
-    [...activeEvents].sort((a, b) => (b.likesCount ?? 0) - (a.likesCount ?? 0)).slice(0, 4),
-  [activeEvents])
+    activeEvents
+      .filter(e => getEventLifecycle(e, now) !== 'finished')
+      .sort((a, b) => (b.likesCount ?? 0) - (a.likesCount ?? 0))
+      .slice(0, 4),
+  [activeEvents, now])
 
   // Summary stats
   const stats = useMemo(() => ({
@@ -516,6 +519,24 @@ function StudentsPage({
               ))}
             </div>
           )}
+
+          {!eventsLoading && pastEvents.length > 0 && (
+            <details className="sp-past-events">
+              <summary>Past events ({pastEvents.length})</summary>
+              <div className="sp-event-list">
+                {pastEvents.map(event => (
+                  <EventCard
+                    key={event.id}
+                    event={event}
+                    currentUser={currentUser}
+                    onParticipate={handleParticipate}
+                    onToggleLike={onToggleEventLike}
+                    isParticipating={false}
+                  />
+                ))}
+              </div>
+            </details>
+          )}
         </div>
       </main>
 
@@ -597,7 +618,7 @@ const CSS = `
   padding: 24px 20px;
   min-height: calc(100vh - 70px);
   background: var(--background, #f8f7f4);
-  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-family: var(--font-sans);
   align-items: start;
 }
 
@@ -737,7 +758,7 @@ const CSS = `
   font-weight: 500; letter-spacing: -.02em;
 }
 .sp-headline {
-  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-family: var(--font-sans);
   font-size: 2.8rem; font-weight: 800; letter-spacing: -.03em;
   color: var(--color-text-primary); margin: 0 0 8px; line-height: 1.1;
 }
@@ -1077,6 +1098,23 @@ const CSS = `
 
 .sp-event-action--dim {
   opacity: 0.78;
+}
+
+.sp-past-events {
+  margin-top: 28px;
+}
+
+.sp-past-events > summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--color-text-secondary);
+  padding: 10px 0;
+  list-style-position: inside;
+}
+
+.sp-past-events[open] > summary {
+  margin-bottom: 12px;
 }
 
 .sp-action-join {

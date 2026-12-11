@@ -501,3 +501,19 @@
 @media (max-width: 420px) {
   .site-header__search { max-width: 120px; }
 }
+
+/* Sign-in button for visitors who are not signed in */
+.site-header__signin {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #111827;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.site-header__signin:hover { background: #e5e7eb; }

@@ -23,6 +23,7 @@ from .checkin_tokens import make_checkin_token, parse_checkin_token
 from .core_schema import ensure_core_schema
 from .email_policy import allowed_email_domains, is_allowed_signup_email, signup_email_error_message
 from .google_auth import GoogleTokenVerificationError, verify_google_id_token
+from .image_uploads import ImageUploadError, create_signed_image_upload, image_uploads_configured
 from .broadcast_ops import execute_broadcast_send
 from .broadcast_schema import ensure_broadcast_schema
 from .event_ops import apply_post_edit_rules, notify_event_cancelled, snapshot_event
@@ -682,12 +683,34 @@ class AuthProvidersAPIView(APIView):
                     'enabled': bool(getattr(settings, 'AEM_GOOGLE_CLIENT_IDS', ())),
                 },
                 'allowed_email_domains': list(allowed_email_domains()),
+                'image_uploads': image_uploads_configured(),
             },
             status=status.HTTP_200_OK,
         )
 
 
 @method_decorator(csrf_exempt, name='dispatch')
+class ImageUploadAPIView(APIView):
+    """Give a signed-in user a one-time URL to upload one image."""
+
+    def post(self, request):
+        current_user = get_session_user(request)
+        if current_user is None:
+            return auth_required_response(request)
+
+        try:
+            result = create_signed_image_upload(
+                current_user,
+                kind=request.data.get('kind'),
+                content_type=request.data.get('content_type'),
+                size=request.data.get('size'),
+            )
+        except ImageUploadError as exc:
+            return Response({'detail': str(exc)}, status=exc.status_code)
+
+        return Response(result, status=status.HTTP_200_OK)
+
+
 class LogoutAPIView(APIView):
     authentication_classes = []
     permission_classes = []

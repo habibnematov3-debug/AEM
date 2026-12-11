@@ -57,8 +57,12 @@ function Header({
     variant === 'students'
       ? [
           { to: '/students', label: t('common.events') },
-          ...(currentUser?.id ? [{ to: '/joined-events', label: t('common.joinedEvents') }] : []),
-          { to: '/organizer', label: t('common.myEvents') },
+          ...(currentUser?.id
+            ? [
+                { to: '/joined-events', label: t('common.joinedEvents') },
+                { to: '/organizer', label: t('common.myEvents') },
+              ]
+            : []),
           ...(isAdmin
             ? [
                 {
@@ -488,7 +492,16 @@ function Header({
             </div>
           ) : null}
 
-          {variant === 'students' ? (
+          {variant === 'students' && !currentUser?.id ? (
+            <Link
+              to={`/?redirect=${encodeURIComponent(`${location.pathname}${location.search}`)}`}
+              className="site-header__signin"
+            >
+              {t('auth.signupFooterAction')}
+            </Link>
+          ) : null}
+
+          {variant === 'students' && currentUser?.id ? (
             <NavLink
               to="/profile"
               className={

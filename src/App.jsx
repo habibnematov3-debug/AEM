@@ -148,20 +148,11 @@ function App() {
   const isAuthPage = location.pathname === '/'
   const isProfilePage = location.pathname === '/profile'
   const isStudentsPage = location.pathname === '/students'
-  const isJoinedEventsPage = location.pathname === '/joined-events'
   const isOrganizerPage = location.pathname === '/organizer'
-  const isAdminPage = location.pathname === '/admin'
   const shouldLoadEventList = isStudentsPage || isOrganizerPage
   const [eventsLoading, setEventsLoading] = useState(
     () => location.pathname === '/students' || location.pathname === '/organizer',
   )
-  const isDashboardPage =
-    isStudentsPage ||
-    isJoinedEventsPage ||
-    isOrganizerPage ||
-    isAdminPage ||
-    location.pathname.startsWith('/events/') ||
-    isProfilePage
   const onboardingRole = currentUser?.role === 'admin' ? 'admin' : 'student'
   const onboardingStartPath = currentUser ? getDefaultRouteForRole(currentUser.role) : '/students'
 
@@ -574,7 +565,7 @@ function App() {
         <SkipToMain />
         {!isAuthPage && (
         <Header
-          variant={isDashboardPage ? 'students' : 'default'}
+          variant="students"
           currentUser={currentUser}
           adminPendingCount={adminPendingCount}
           showSearch={!isProfilePage}

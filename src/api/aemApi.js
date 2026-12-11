@@ -1,9 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
-
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8000'
-const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL ?? ''
-const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY ?? ''
-const SUPABASE_STORAGE_BUCKET = import.meta.env.VITE_SUPABASE_STORAGE_BUCKET ?? 'profile-images'
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? ''
 const CURRENT_USER_STORAGE_KEY = 'aem-current-user'
 const AUTH_TOKEN_STORAGE_KEY = 'aem-auth-token'
@@ -12,7 +7,6 @@ const API_TIMEOUT_MS = 35000
 const AUTH_API_TIMEOUT_MS = 65000
 const SAFE_REQUEST_RETRIES = 1
 const SAFE_REQUEST_RETRY_DELAY_MS = 1800
-let supabaseClient = null
 
 function normalizeRole(value) {
   return value === 'admin' ? 'admin' : 'student'
@@ -60,25 +54,10 @@ function canUseStorage() {
   return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined'
 }
 
-function getSupabaseClient() {
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
-    return null
-  }
-
-  if (!supabaseClient) {
-    supabaseClient = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false,
-      },
-    })
-  }
-
-  return supabaseClient
-}
-
+// Uploads go through the API: it checks the file and returns a one-time
+// signed URL, so the browser never needs a storage key.
 export function isSupabaseUploadConfigured() {
-  return Boolean(getSupabaseClient())
+  return Boolean(API_BASE_URL)
 }
 
 export function getGoogleClientId() {
@@ -426,7 +405,13 @@ async function apiRequest(path, options = {}) {
       const defaultErrorMessage =
         response.status === 401
           ? 'Your sign-in has expired. Please sign in again.'
-          : 'Request failed.'
+          : response.status === 403
+            ? 'You do not have permission to do this.'
+            : response.status === 404
+              ? 'This item was not found. It may have been removed.'
+              : response.status >= 500
+                ? `The server had a problem (error ${response.status}). Please try again in a minute.`
+                : `Something went wrong (error ${response.status}). Please try again.`
       const payloadSummary =
         typeof payload === 'object' && payload !== null ? Object.values(payload).flat().join(' ') : ''
       const message =
@@ -455,7 +440,7 @@ async function apiRequest(path, options = {}) {
     return payload
   }
 
-  throw new Error('Request failed.')
+  throw new Error('Could not reach the server. Check your connection and try again.')
 }
 
 export function getStoredCurrentUser() {
@@ -636,26 +621,17 @@ export async function sendAdminReminderBatch({ hoursAhead = 24, force = false } 
   }
 }
 
-export async function uploadProfileImageToSupabase(file, userId) {
-  return uploadImageToSupabase(file, {
-    folder: 'profile-images',
-    ownerId: userId,
-  })
+// The second argument (user id) is kept for existing callers; the server
+// decides the storage path from the signed-in user.
+export async function uploadProfileImageToSupabase(file) {
+  return uploadImageToSupabase(file, { kind: 'profile' })
 }
 
-export async function uploadEventImageToSupabase(file, userId) {
-  return uploadImageToSupabase(file, {
-    folder: 'event-images',
-    ownerId: userId,
-  })
+export async function uploadEventImageToSupabase(file) {
+  return uploadImageToSupabase(file, { kind: 'event' })
 }
 
-async function uploadImageToSupabase(file, { folder, ownerId }) {
-  const client = getSupabaseClient()
-  if (!client) {
-    throw new Error('Supabase upload is not configured yet.')
-  }
-
+async function uploadImageToSupabase(file, { kind }) {
   if (!(file instanceof File)) {
     throw new Error('Please choose an image file.')
   }
@@ -668,27 +644,24 @@ async function uploadImageToSupabase(file, { folder, ownerId }) {
     throw new Error('Please upload an image smaller than 5 MB.')
   }
 
-  const safeUserId = ownerId ? String(ownerId) : 'guest'
-  const extension = file.name.includes('.') ? file.name.split('.').pop()?.toLowerCase() : 'jpg'
-  const safeFolder = folder ?? 'uploads'
-  const filePath = `${safeFolder}/${safeUserId}/${Date.now()}-${crypto.randomUUID()}.${extension || 'jpg'}`
+  const signed = await apiRequest('/api/uploads/image/', {
+    method: 'POST',
+    body: JSON.stringify({ kind, content_type: file.type, size: file.size }),
+  })
 
-  const { error: uploadError } = await client.storage
-    .from(SUPABASE_STORAGE_BUCKET)
-    .upload(filePath, file, {
-      cacheControl: '3600',
-      upsert: false,
-      contentType: file.type,
-    })
+  const uploadResponse = await fetch(signed.upload_url, {
+    method: 'PUT',
+    headers: { 'Content-Type': file.type, 'x-upsert': 'false' },
+    body: file,
+  })
 
-  if (uploadError) {
-    throw new Error(uploadError.message || 'Could not upload the image to Supabase.')
+  if (!uploadResponse.ok) {
+    throw new Error('Could not upload the image. Please try again.')
   }
 
-  const { data } = client.storage.from(SUPABASE_STORAGE_BUCKET).getPublicUrl(filePath)
-  const publicUrl = sanitizeImageUrl(data?.publicUrl)
+  const publicUrl = sanitizeImageUrl(signed.public_url)
   if (!publicUrl) {
-    throw new Error('Supabase did not return a valid public image URL.')
+    throw new Error('The upload finished but no image link came back. Please try again.')
   }
 
   return publicUrl

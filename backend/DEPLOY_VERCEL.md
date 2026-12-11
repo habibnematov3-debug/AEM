@@ -68,7 +68,7 @@ qoladi.
 | Nomi | Qachon | Nima qiladi |
 |---|---|---|
 | `event-reminders` | har soatda | 24 soat ichida boshlanadigan tadbirlar uchun eslatma |
-| `scheduled-broadcasts` | har 5 daqiqada | vaqti kelgan admin xabarlarini yuborish |
+| `scheduled-broadcasts` | har 15 daqiqada | vaqti kelgan admin xabarlarini yuborish |
 
 Ikkalasi ham `CRON_SECRET` bilan himoyalangan. Agar tarifingiz bunday tez-tez
 ishga tushirishga ruxsat bermasa, Vercel deploy paytida xato beradi: unda

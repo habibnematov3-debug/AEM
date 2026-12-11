@@ -8,9 +8,8 @@
       "requestMethod": "GET"
     },
     "scheduled-broadcasts": {
-      "schedule": "*/5 * * * *",
+      "schedule": "*/15 * * * *",
       "timezone": "Asia/Tashkent",
-      "jitter": 2,
       "path": "/api/cron/scheduled-broadcasts/",
       "requestMethod": "GET"
     }

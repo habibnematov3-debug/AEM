@@ -7,13 +7,14 @@ from django.db import ProgrammingError
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
 from .auth_tokens import issue_auth_token
 from .core_schema import ensure_core_schema
 from .google_auth import GoogleTokenVerificationError
 from .models import AEMUser, Event, EventLike, Notification, Participation, UserSettings
 from .participation_ops import calculate_no_show_count
-from .serializers import EventSerializer
+from .serializers import AdminUserUpdateSerializer, EventSerializer
 
 
 class AttendanceMetricsTests(TestCase):
@@ -494,7 +495,7 @@ class GoogleAuthAPIViewTests(UnmanagedModelTablesMixin, TestCase):
     def test_google_auth_creates_user_and_settings(self, mock_verify_google_id_token):
         mock_verify_google_id_token.return_value = {
             'sub': 'google-sub-123',
-            'email': 'google.user@example.com',
+            'email': 'google.user@ajou.uz',
             'full_name': 'Google User',
             'profile_image_url': 'https://example.com/avatar.png',
         }
@@ -506,12 +507,12 @@ class GoogleAuthAPIViewTests(UnmanagedModelTablesMixin, TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        created_user = AEMUser.objects.get(email='google.user@example.com')
+        created_user = AEMUser.objects.get(email='google.user@ajou.uz')
         self.assertEqual(created_user.google_sub, 'google-sub-123')
         self.assertTrue(created_user.password_hash)
         settings_row = UserSettings.objects.get(user=created_user)
         self.assertEqual(settings_row.profile_image_url, 'https://example.com/avatar.png')
-        self.assertEqual(response.json()['user']['email'], 'google.user@example.com')
+        self.assertEqual(response.json()['user']['email'], 'google.user@ajou.uz')
 
     @patch('accounts.views.verify_google_id_token')
     def test_google_auth_links_existing_email_account(self, mock_verify_google_id_token):
@@ -754,3 +755,103 @@ class EventLifecycleRulesTests(UnmanagedModelTablesMixin, TestCase):
         cancelled = Notification.objects.filter(notification_type=Notification.Types.EVENT_CANCELLED)
         self.assertEqual(cancelled.count(), 2)
         self.assertTrue(all(n.event_id is None for n in cancelled))
+
+
+@override_settings(
+    AEM_ALLOWED_EMAIL_DOMAINS=('ajou.uz',),
+    AEM_OWNER_EMAILS=('owner@ajou.uz', 'owner@gmail.com'),
+)
+class UniversityEmailSignUpTests(UnmanagedModelTablesMixin, TestCase):
+    required_models = (AEMUser, UserSettings, Event, Participation, EventLike, Notification)
+
+    def setUp(self):
+        self.client = Client()
+
+    def sign_up(self, email):
+        return self.client.post(
+            reverse('signup'),
+            data=json.dumps({'full_name': 'New Student', 'email': email, 'password': 'StrongPass123'}),
+            content_type='application/json',
+        )
+
+    def test_university_email_can_sign_up(self):
+        response = self.sign_up('202300001@ajou.uz')
+        self.assertIn(response.status_code, (200, 201))
+        self.assertTrue(AEMUser.objects.filter(email='202300001@ajou.uz').exists())
+
+    def test_other_email_is_rejected(self):
+        response = self.sign_up('someone@gmail.com')
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('@ajou.uz', json.dumps(response.json()))
+        self.assertFalse(AEMUser.objects.filter(email='someone@gmail.com').exists())
+
+    def test_lookalike_domain_is_rejected(self):
+        self.assertEqual(self.sign_up('someone@notajou.uz').status_code, 400)
+
+    def test_owner_email_is_always_allowed_and_becomes_admin(self):
+        response = self.sign_up('owner@gmail.com')
+        self.assertIn(response.status_code, (200, 201))
+        self.assertEqual(AEMUser.objects.get(email='owner@gmail.com').role, AEMUser.Roles.ADMIN)
+
+    @patch('accounts.views.verify_google_id_token')
+    def test_google_sign_up_with_other_email_is_rejected(self, mock_verify):
+        mock_verify.return_value = {
+            'sub': 'google-sub-gmail',
+            'email': 'someone@gmail.com',
+            'full_name': 'Someone',
+            'profile_image_url': None,
+        }
+        response = self.client.post(
+            reverse('google-auth'),
+            data=json.dumps({'credential': 'token'}),
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(AEMUser.objects.filter(email='someone@gmail.com').exists())
+
+    @patch('accounts.views.verify_google_id_token')
+    def test_existing_non_university_account_can_still_sign_in_with_google(self, mock_verify):
+        now = timezone.now()
+        AEMUser.objects.create(
+            full_name='Early User',
+            email='early@gmail.com',
+            password_hash='not-used',
+            role=AEMUser.Roles.STUDENT,
+            is_active=True,
+            last_seen_at=now,
+            created_at=now,
+            updated_at=now,
+        )
+        mock_verify.return_value = {
+            'sub': 'google-sub-early',
+            'email': 'early@gmail.com',
+            'full_name': 'Early User',
+            'profile_image_url': None,
+        }
+        response = self.client.post(
+            reverse('google-auth'),
+            data=json.dumps({'credential': 'token'}),
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 200)
+
+    def test_providers_endpoint_reports_allowed_domains(self):
+        response = self.client.get(reverse('auth-providers'))
+        self.assertEqual(response.json()['allowed_email_domains'], ['ajou.uz'])
+
+    def test_owner_cannot_be_demoted_or_deactivated_by_another_admin(self):
+        now = timezone.now()
+        common = dict(password_hash='not-used', is_active=True, last_seen_at=now, created_at=now, updated_at=now)
+        owner = AEMUser.objects.create(full_name='Owner', email='owner@ajou.uz', role=AEMUser.Roles.STUDENT, **common)
+        other_admin = AEMUser.objects.create(full_name='Admin', email='admin@ajou.uz', role=AEMUser.Roles.ADMIN, **common)
+        owner.refresh_from_db()
+        self.assertEqual(owner.role, AEMUser.Roles.ADMIN)
+
+        for change in ({'role': AEMUser.Roles.STUDENT}, {'is_active': False}):
+            serializer = AdminUserUpdateSerializer(instance=owner, data=change, context={'current_user': other_admin})
+            self.assertTrue(serializer.is_valid(), serializer.errors)
+            with self.assertRaises(ValidationError):
+                serializer.save()
+        owner.refresh_from_db()
+        self.assertEqual(owner.role, AEMUser.Roles.ADMIN)
+        self.assertTrue(owner.is_active)

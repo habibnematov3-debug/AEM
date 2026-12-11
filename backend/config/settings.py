@@ -237,6 +237,13 @@ AEM_OWNER_EMAILS = tuple(
     for email in get_list_env('AEM_OWNER_EMAILS', ['habibnematov3@gmail.com'])
     if email.strip()
 )
+# New accounts must use one of these email domains (subdomains included).
+# Set AEM_ALLOWED_EMAIL_DOMAINS="*" to allow any email address.
+AEM_ALLOWED_EMAIL_DOMAINS = tuple(
+    domain.strip().lower().lstrip('@')
+    for domain in get_list_env('AEM_ALLOWED_EMAIL_DOMAINS', ['ajou.uz'])
+    if domain.strip() and domain.strip() != '*'
+)
 
 CORS_ALLOWED_ORIGINS = merge_list_env(
     'AEM_CORS_ALLOWED_ORIGINS',

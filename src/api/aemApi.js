@@ -553,6 +553,9 @@ export async function fetchAuthProviders() {
     google: {
       backendEnabled: Boolean(payload.google?.enabled),
     },
+    allowedEmailDomains: Array.isArray(payload.allowed_email_domains)
+      ? payload.allowed_email_domains
+      : ['ajou.uz'],
   }
 }
 

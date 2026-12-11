@@ -78,6 +78,9 @@ function AuthPage({ onSignIn, onGoogleSignIn, onSignUp }) {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [feedback, setFeedback] = useState({ type: '', message: '' })
   const [authProvidersStatus, setAuthProvidersStatus] = useState('loading')
+  // New accounts need a university email; the server sends the allowed domains.
+  const [allowedEmailDomains, setAllowedEmailDomains] = useState(['ajou.uz'])
+  const allowedDomainsText = allowedEmailDomains.map((domain) => `@${domain}`).join(', ')
   const [googleBackendEnabled, setGoogleBackendEnabled] = useState(false)
   const [googleStatus, setGoogleStatus] = useState('idle')
   const googleClientId = getGoogleClientId()
@@ -148,6 +151,7 @@ function AuthPage({ onSignIn, onGoogleSignIn, onSignUp }) {
         }
 
         setGoogleBackendEnabled(Boolean(providers.google?.backendEnabled))
+        setAllowedEmailDomains(providers.allowedEmailDomains)
         setAuthProvidersStatus('ready')
       } catch {
         if (!cancelled) {
@@ -328,6 +332,18 @@ function AuthPage({ onSignIn, onGoogleSignIn, onSignUp }) {
 
     if (!normalizedData.fullName) {
       setFeedback({ type: 'error', message: t('auth.fullNameRequired') })
+      return
+    }
+
+    const emailDomain = normalizedData.email.split('@')[1] || ''
+    const hasUniversityEmail =
+      allowedEmailDomains.length === 0 ||
+      allowedEmailDomains.some((domain) => emailDomain === domain || emailDomain.endsWith(`.${domain}`))
+    if (!hasUniversityEmail) {
+      setFeedback({
+        type: 'error',
+        message: t('auth.universityEmailRequired', { domains: allowedDomainsText }),
+      })
       return
     }
 
@@ -544,8 +560,14 @@ function AuthPage({ onSignIn, onGoogleSignIn, onSignUp }) {
                   onChange={(event) => updateSignUpField('email', event.target.value)}
                   onBlur={(event) => updateSignUpField('email', normalizeEmail(event.target.value))}
                   placeholder={t('auth.emailPlaceholder')}
+                  aria-describedby="signup-email-hint"
                   required
                 />
+                {allowedEmailDomains.length > 0 ? (
+                  <small id="signup-email-hint" className="auth-field-hint">
+                    {t('auth.universityEmailHint', { domains: allowedDomainsText })}
+                  </small>
+                ) : null}
               </label>
 
               <label>

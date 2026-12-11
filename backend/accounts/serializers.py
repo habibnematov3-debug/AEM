@@ -8,6 +8,7 @@ from django.utils import timezone
 from django.utils.html import strip_tags
 from rest_framework import serializers
 
+from .email_policy import is_allowed_signup_email, signup_email_error_message
 from .models import AEMUser, BroadcastMessage, Event, EventLike, Notification, Participation, UserSettings
 from .participation_ops import calculate_no_show_count, count_joined_for_event
 
@@ -165,6 +166,8 @@ class SignUpSerializer(serializers.Serializer):
 
     def validate_email(self, value):
         email = value.strip().lower()
+        if not is_allowed_signup_email(email):
+            raise serializers.ValidationError(signup_email_error_message())
         if AEMUser.objects.filter(email__iexact=email).exists():
             raise serializers.ValidationError('A user with this email already exists.')
         return email

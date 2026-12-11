@@ -21,6 +21,7 @@ from rest_framework.views import APIView
 from .auth_tokens import AuthTokenError, issue_auth_token, read_auth_token
 from .checkin_tokens import make_checkin_token, parse_checkin_token
 from .core_schema import ensure_core_schema
+from .email_policy import allowed_email_domains, is_allowed_signup_email, signup_email_error_message
 from .google_auth import GoogleTokenVerificationError, verify_google_id_token
 from .broadcast_ops import execute_broadcast_send
 from .broadcast_schema import ensure_broadcast_schema
@@ -222,6 +223,8 @@ def get_or_create_google_user(google_profile):
             user.updated_at = now
             user.save(update_fields=['google_sub', 'last_seen_at', 'updated_at'])
         else:
+            if not is_allowed_signup_email(email):
+                raise GoogleTokenVerificationError(signup_email_error_message())
             user = AEMUser(
                 full_name=full_name,
                 email=email,
@@ -678,6 +681,7 @@ class AuthProvidersAPIView(APIView):
                 'google': {
                     'enabled': bool(getattr(settings, 'AEM_GOOGLE_CLIENT_IDS', ())),
                 },
+                'allowed_email_domains': list(allowed_email_domains()),
             },
             status=status.HTTP_200_OK,
         )

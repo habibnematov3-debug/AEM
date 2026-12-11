@@ -10,6 +10,7 @@
     "scheduled-broadcasts": {
       "schedule": "*/5 * * * *",
       "timezone": "Asia/Tashkent",
+      "jitter": 2,
       "path": "/api/cron/scheduled-broadcasts/",
       "requestMethod": "GET"
     }

@@ -821,8 +821,26 @@ class UniversityEmailSignUpTests(UnmanagedModelTablesMixin, TestCase):
     def test_lookalike_domain_is_rejected(self):
         self.assertEqual(self.sign_up('someone@notajou.uz').status_code, 400)
 
-    def test_owner_email_is_always_allowed_and_becomes_admin(self):
-        response = self.sign_up('owner@gmail.com')
+    def test_owner_email_cannot_sign_up_with_password(self):
+        for email in ('owner@gmail.com', 'OWNER@ajou.uz'):
+            response = self.sign_up(email)
+            self.assertEqual(response.status_code, 400)
+            self.assertIn('Google', json.dumps(response.json()))
+        self.assertFalse(AEMUser.objects.filter(email__in=('owner@gmail.com', 'owner@ajou.uz')).exists())
+
+    @patch('accounts.views.verify_google_id_token')
+    def test_owner_email_signs_up_with_google_and_becomes_admin(self, mock_verify):
+        mock_verify.return_value = {
+            'sub': 'google-sub-owner',
+            'email': 'owner@gmail.com',
+            'full_name': 'Owner',
+            'profile_image_url': None,
+        }
+        response = self.client.post(
+            reverse('google-auth'),
+            data=json.dumps({'credential': 'token'}),
+            content_type='application/json',
+        )
         self.assertIn(response.status_code, (200, 201))
         self.assertEqual(AEMUser.objects.get(email='owner@gmail.com').role, AEMUser.Roles.ADMIN)
 

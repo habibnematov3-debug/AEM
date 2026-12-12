@@ -1,6 +1,7 @@
 import logging
 from datetime import date, datetime, time, timedelta
 
+from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.db import DatabaseError
 from django.db import transaction
@@ -168,6 +169,12 @@ class SignUpSerializer(serializers.Serializer):
         email = value.strip().lower()
         if not is_allowed_signup_email(email):
             raise serializers.ValidationError(signup_email_error_message())
+        # Owner emails get permanent admin rights, and a password sign-up does not
+        # prove the person owns the mailbox. Google does, so owners must use it.
+        if email in {owner.strip().lower() for owner in getattr(settings, 'AEM_OWNER_EMAILS', ())}:
+            raise serializers.ValidationError(
+                'This email can only be registered with "Sign in with Google".'
+            )
         if AEMUser.objects.filter(email__iexact=email).exists():
             raise serializers.ValidationError('A user with this email already exists.')
         return email

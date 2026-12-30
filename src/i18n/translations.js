@@ -1,3 +1,5 @@
+import { siteText } from './siteText'
+
 const translations = {
   en: {
     common: {
@@ -1375,7 +1377,14 @@ export function getStoredLanguageCode() {
     return 'en'
   }
 
-  return normalizeLanguageCode(window.localStorage.getItem(LANGUAGE_STORAGE_KEY) ?? 'en')
+  // Links such as /students?lang=uz open in that language.
+  const linkLanguage = new URLSearchParams(window.location.search).get('lang')
+  if (supportedLanguages.includes(linkLanguage)) {
+    return linkLanguage
+  }
+
+  const browserLanguage = window.navigator.language?.slice(0, 2)
+  return normalizeLanguageCode(window.localStorage.getItem(LANGUAGE_STORAGE_KEY) ?? browserLanguage)
 }
 
 export function storeLanguageCode(value) {
@@ -1901,4 +1910,10 @@ const eventFormText = {
 }
 for (const [lang, text] of Object.entries(eventFormText)) {
   translations[lang].eventForm = { ...(translations[lang].eventForm || {}), ...text }
+}
+
+for (const [lang, sections] of Object.entries(siteText)) {
+  for (const [section, text] of Object.entries(sections)) {
+    translations[lang][section] = { ...(translations[lang][section] || {}), ...text }
+  }
 }

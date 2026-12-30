@@ -5,6 +5,8 @@ import { HelmetProvider } from 'react-helmet-async'
 
 import App from './App'
 import AppErrorBoundary from './components/AppErrorBoundary'
+import '@fontsource-variable/sofia-sans'
+import '@fontsource-variable/sofia-sans-extra-condensed'
 import './styles/global.css'
 
 createRoot(document.getElementById('root')).render(

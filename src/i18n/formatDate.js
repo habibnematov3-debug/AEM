@@ -22,3 +22,36 @@ export function formatDisplayDate(value, languageCode, options) {
   if (options.weekday) text = `${UZ_WEEKDAYS[date.getDay()]}, ${text}`
   return text
 }
+
+/** Day number and short month for the date block on posters and tickets. */
+export function getDayAndMonth(isoDate, languageCode) {
+  const date = new Date(`${isoDate}T00:00:00`)
+  if (Number.isNaN(date.getTime())) {
+    return { day: '', month: '' }
+  }
+  const month =
+    languageCode === 'uz'
+      ? UZ_MONTHS[date.getMonth()].slice(0, 3)
+      : date.toLocaleDateString(getLanguageLocale(languageCode), { month: 'short' }).replace('.', '')
+  return { day: String(date.getDate()), month }
+}
+
+/** "March 2027", "март 2027", "Mart 2027" for the calendar heading. */
+export function formatMonthTitle(date, languageCode) {
+  const month =
+    languageCode === 'uz'
+      ? UZ_MONTHS[date.getMonth()]
+      : date.toLocaleDateString(getLanguageLocale(languageCode), { month: 'long' })
+  return `${month.charAt(0).toUpperCase()}${month.slice(1)} ${date.getFullYear()}`
+}
+
+/** Short weekday names, Monday first. */
+export function getWeekdayNames(languageCode) {
+  return Array.from({ length: 7 }, (_, index) => {
+    // 4 January 2027 is a Monday.
+    const date = new Date(2027, 0, 4 + index)
+    return languageCode === 'uz'
+      ? UZ_WEEKDAYS[date.getDay()]
+      : date.toLocaleDateString(getLanguageLocale(languageCode), { weekday: 'short' })
+  })
+}

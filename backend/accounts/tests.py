@@ -890,6 +890,33 @@ class UniversityEmailSignUpTests(UnmanagedModelTablesMixin, TestCase):
         response = self.client.get(reverse('auth-providers'))
         self.assertEqual(response.json()['allowed_email_domains'], ['ajou.uz'])
 
+    @override_settings(AEM_ALLOWED_EMAIL_DOMAINS=('gmail.com', 'ajou.uz'))
+    def test_gmail_and_university_addresses_can_sign_up_when_both_are_allowed(self):
+        for email in ('someone@gmail.com', '202300002@ajou.uz'):
+            self.assertIn(self.sign_up(email).status_code, (200, 201), email)
+        for email in ('someone@mail.example', 'someone@notgmail.com'):
+            response = self.sign_up(email)
+            self.assertEqual(response.status_code, 400, email)
+            self.assertIn('@gmail.com or @ajou.uz', json.dumps(response.json()))
+
+    @override_settings(AEM_ALLOWED_EMAIL_DOMAINS=('gmail.com', 'ajou.uz'))
+    @patch('accounts.views.verify_google_id_token')
+    def test_new_gmail_account_can_sign_in_with_google(self, mock_verify):
+        mock_verify.return_value = {
+            'sub': 'google-sub-new-gmail',
+            'email': 'new.student@gmail.com',
+            'full_name': 'New Student',
+            'profile_image_url': None,
+        }
+        response = self.client.post(
+            reverse('google-auth'),
+            data=json.dumps({'credential': 'token'}),
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 200)
+        user = AEMUser.objects.get(email='new.student@gmail.com')
+        self.assertEqual(user.role, AEMUser.Roles.STUDENT)
+
     def test_owner_cannot_be_demoted_or_deactivated_by_another_admin(self):
         now = timezone.now()
         common = dict(password_hash='not-used', is_active=True, last_seen_at=now, created_at=now, updated_at=now)

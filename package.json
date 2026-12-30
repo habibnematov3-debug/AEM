@@ -10,6 +10,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/sofia-sans": "^6.0.0",
+    "@fontsource-variable/sofia-sans-extra-condensed": "^6.0.0",
     "@vercel/functions": "^4.0.0",
     "ai": "^7.0.157",
     "qrcode": "^1.5.4",

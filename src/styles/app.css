@@ -33,7 +33,7 @@
 .skip-link:focus {
   outline: none;
   transform: translateY(12px);
-  box-shadow: var(--shadow-lg), 0 0 0 3px rgba(194, 65, 12, 0.3);
+  box-shadow: var(--shadow-lg), 0 0 0 3px rgba(0, 91, 172, 0.35);
 }
 
 /* Main content focus */
@@ -43,14 +43,16 @@
 
 /* Page shell */
 .page-shell {
-  width: min(1200px, calc(100% - 32px));
+  width: min(1240px, calc(100% - 48px));
   margin: 0 auto;
   padding: 32px 0 calc(64px + env(safe-area-inset-bottom));
   flex: 1;
 }
 
-.page-shell > * {
-  animation: fadeUp var(--duration-med) var(--ease-out) both;
+/* Pages that bleed to the window edge (landing, sign-in). */
+.page-shell--full {
+  width: 100%;
+  padding: 0;
 }
 
 /* Route loading card */
@@ -78,17 +80,68 @@
   margin: 0;
 }
 
-/* Responsive */
-@media (max-width: 720px) {
-  .page-shell {
-    width: min(100%, calc(100% - 20px));
-    padding: 16px 0 calc(32px + env(safe-area-inset-bottom));
-  }
-}
+/* Bottom navigation (phones) */
+.tab-bar { display: none; }
 
-@media (max-width: 480px) {
+@media (max-width: 900px) {
   .page-shell {
-    width: 100%;
-    padding: 12px 0 calc(24px + env(safe-area-inset-bottom));
+    width: calc(100% - 32px);
+    padding: 20px 0 48px;
+  }
+
+  .page-shell--full { width: 100%; padding: 0; }
+
+  .app-shell--tabs { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
+
+  .tab-bar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 90;
+    display: flex;
+    padding-bottom: env(safe-area-inset-bottom);
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .tab-bar__item {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    padding: 10px 2px 9px;
+    color: var(--text-2);
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+
+  .tab-bar__item svg {
+    width: 25px;
+    height: 25px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+
+  .tab-bar__item--active { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
+  .tab-bar__item--active svg { fill: var(--blue-light); }
+
+  .tab-bar__badge {
+    position: absolute;
+    top: 5px;
+    left: calc(50% + 7px);
+    min-width: 18px;
+    padding: 2px 5px;
+    border-radius: 9px;
+    background: var(--red);
+    color: #fff;
+    font-size: 0.7rem;
+    text-align: center;
   }
 }

@@ -244,10 +244,11 @@ AEM_SUPABASE_SERVICE_KEY = get_str_env('AEM_SUPABASE_SERVICE_KEY', '')
 AEM_STORAGE_BUCKET = get_str_env('AEM_STORAGE_BUCKET', 'event-images')
 
 # New accounts must use one of these email domains (subdomains included).
+# Any Gmail address works, and so does a university address.
 # Set AEM_ALLOWED_EMAIL_DOMAINS="*" to allow any email address.
 AEM_ALLOWED_EMAIL_DOMAINS = tuple(
     domain.strip().lower().lstrip('@')
-    for domain in get_list_env('AEM_ALLOWED_EMAIL_DOMAINS', ['ajou.uz'])
+    for domain in get_list_env('AEM_ALLOWED_EMAIL_DOMAINS', ['gmail.com', 'ajou.uz'])
     if domain.strip() and domain.strip() != '*'
 )
 

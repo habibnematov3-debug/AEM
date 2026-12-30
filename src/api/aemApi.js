@@ -454,15 +454,6 @@ export function getStoredCurrentUser() {
 }
 
 export async function signInUser(credentials) {
-  console.log('🔍 Login Request Debug:', {
-    url: `${API_BASE_URL}/api/auth/login/`,
-    method: 'POST',
-    payload: {
-      email: credentials.email,
-      password: credentials.password,
-    },
-  })
-
   const payload = await apiRequest('/api/auth/login/', {
     method: 'POST',
     timeoutMs: AUTH_API_TIMEOUT_MS,
@@ -472,10 +463,7 @@ export async function signInUser(credentials) {
     }),
   })
 
-  console.log('🔍 Login Response Debug:', payload)
-  
   if (!payload.auth_token || !payload.user) {
-    console.error('🔍 Login Error - Invalid Response:', payload)
     throw new Error(payload.detail || payload.message || 'Login failed. Please check your credentials.')
   }
 
@@ -541,7 +529,7 @@ export async function fetchAuthProviders() {
     },
     allowedEmailDomains: Array.isArray(payload.allowed_email_domains)
       ? payload.allowed_email_domains
-      : ['ajou.uz'],
+      : [],
   }
 }
 

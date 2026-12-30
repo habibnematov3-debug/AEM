@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useState } from 'react'
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
 
 import {
   createEvent,
@@ -10,6 +10,7 @@ import {
   fetchMyNotifications,
   fetchOrganizerEvents,
   getDefaultRouteForRole,
+  getStoredCurrentUser,
   likeEvent,
   logoutUser,
   markAllNotificationsRead,
@@ -25,12 +26,16 @@ import {
   warmUpBackend,
 } from './api/aemApi'
 import Header from './components/Header'
+import TabBar from './components/TabBar'
 import { LanguageProvider, useI18n } from './i18n/LanguageContext'
 import { getStoredLanguageCode } from './i18n/translations'
+import { signInPath } from './utils/joinIntent'
 import './styles/app.css'
 import './styles/pages.css'
 
 const ONBOARDING_STORAGE_KEY_PREFIX = 'aem-onboarding-v1'
+const NEW_ACCOUNT_WINDOW_MS = 5 * 60 * 1000
+const LandingPage = lazy(() => import('./pages/LandingPage'))
 const AuthPage = lazy(() => import('./pages/AuthPage'))
 const StudentsPage = lazy(() => import('./pages/StudentsPage'))
 const JoinedEventsPage = lazy(() => import('./pages/JoinedEventsPage'))
@@ -68,8 +73,52 @@ function markOnboardingSeen(user) {
   window.localStorage.setItem(getOnboardingStorageKey(user), 'done')
 }
 
+function LoadingCard() {
+  const { t } = useI18n()
+
+  return (
+    <div className="route-card" role="status">
+      <h2>{t('common.loadingPage')}</h2>
+    </div>
+  )
+}
+
+// New pages open at the top; Back returns to where the reader was.
+function ScrollToTop() {
+  const { pathname } = useLocation()
+  const navigationType = useNavigationType()
+
+  useEffect(() => {
+    if (navigationType !== 'POP') {
+      window.scrollTo({ top: 0, behavior: 'instant' })
+    }
+  }, [navigationType, pathname])
+
+  return null
+}
+
+function HomeRoute({ currentUser, authReady, children }) {
+  const location = useLocation()
+  const redirect = new URLSearchParams(location.search).get('redirect')
+
+  if (currentUser) {
+    return <Navigate to={getDefaultRouteForRole(currentUser.role)} replace />
+  }
+  // Older links open the sign-in form at "/?redirect=...".
+  if (redirect) {
+    return <Navigate to={signInPath(redirect)} replace />
+  }
+  // Someone with a saved session should not see the visitor page flash by.
+  if (!authReady && getStoredCurrentUser()) {
+    return <LoadingCard />
+  }
+
+  return children
+}
+
 function RequireAuth({ currentUser, authReady, children }) {
   const { t } = useI18n()
+  const location = useLocation()
 
   if (!authReady) {
     return (
@@ -83,7 +132,7 @@ function RequireAuth({ currentUser, authReady, children }) {
   }
 
   if (!currentUser) {
-    return <Navigate to="/" replace />
+    return <Navigate to={signInPath(`${location.pathname}${location.search}`)} replace />
   }
 
   return children
@@ -91,6 +140,7 @@ function RequireAuth({ currentUser, authReady, children }) {
 
 function RequireRole({ currentUser, authReady, allowedRoles, children }) {
   const { t } = useI18n()
+  const location = useLocation()
 
   if (!authReady) {
     return (
@@ -104,7 +154,7 @@ function RequireRole({ currentUser, authReady, allowedRoles, children }) {
   }
 
   if (!currentUser) {
-    return <Navigate to="/" replace />
+    return <Navigate to={signInPath(`${location.pathname}${location.search}`)} replace />
   }
 
   if (!allowedRoles.includes(currentUser.role)) {
@@ -145,14 +195,19 @@ function App() {
   const [notificationsLoading, setNotificationsLoading] = useState(false)
   const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0)
   const location = useLocation()
-  const isAuthPage = location.pathname === '/'
-  const isProfilePage = location.pathname === '/profile'
-  const isStudentsPage = location.pathname === '/students'
-  const isOrganizerPage = location.pathname === '/organizer'
-  const shouldLoadEventList = isStudentsPage || isOrganizerPage
-  const [eventsLoading, setEventsLoading] = useState(
-    () => location.pathname === '/students' || location.pathname === '/organizer',
-  )
+  const isFullWidthPage = location.pathname === '/' || location.pathname === '/auth'
+  const isPublicListPage =
+    location.pathname === '/' ||
+    location.pathname === '/students' ||
+    /^\/events\/[^/]+$/.test(location.pathname)
+  // Which list the current page needs: everyone's events or the organizer's own.
+  const eventsScope = location.pathname === '/organizer' ? 'organizer' : isPublicListPage ? 'public' : ''
+  const [loadedScope, setLoadedScope] = useState('')
+  const [eventsFailed, setEventsFailed] = useState(false)
+  const [eventsReloadKey, setEventsReloadKey] = useState(0)
+  const [guestLanguage, setGuestLanguage] = useState(getStoredLanguageCode)
+  const eventsLoading = Boolean(eventsScope) && loadedScope !== eventsScope
+  const pageEvents = eventsLoading ? [] : events
   const onboardingRole = currentUser?.role === 'admin' ? 'admin' : 'student'
   const onboardingStartPath = currentUser ? getDefaultRouteForRole(currentUser.role) : '/students'
 
@@ -254,7 +309,7 @@ function App() {
   useEffect(() => {
     function handleUnauthorized() {
       setCurrentUser(null)
-      setEvents([])
+      setLoadedScope((scope) => (scope === 'organizer' ? '' : scope))
       setAdminPendingCount(0)
       setAuthReady(true)
     }
@@ -381,34 +436,33 @@ function App() {
     }
   }, [authReady, currentUser?.role])
 
-  useEffect(() => {
-    if (!shouldLoadEventList) {
-      setEventsLoading(false)
-      return
-    }
+  const currentUserId = currentUser?.id ?? ''
 
-    if (isOrganizerPage && (!authReady || !currentUser)) {
-      setEventsLoading(false)
-      return
+  useEffect(() => {
+    if (!eventsScope || (eventsScope === 'organizer' && !currentUserId)) {
+      return undefined
     }
 
     let isMounted = true
 
-    setEventsLoading(true)
-
     async function loadEvents() {
       try {
-        const fetchedEvents = isOrganizerPage ? await fetchOrganizerEvents() : await fetchEvents()
+        const fetchedEvents = eventsScope === 'organizer' ? await fetchOrganizerEvents() : await fetchEvents()
         if (isMounted) {
           setEvents(fetchedEvents)
+          setEventsFailed(false)
+          setLoadedScope(eventsScope)
         }
       } catch {
         if (isMounted) {
-          setEvents([])
-        }
-      } finally {
-        if (isMounted) {
-          setEventsLoading(false)
+          // A list that is already on screen stays there if a refresh fails.
+          setLoadedScope((scope) => {
+            if (scope !== eventsScope) {
+              setEvents([])
+              setEventsFailed(true)
+            }
+            return eventsScope
+          })
         }
       }
     }
@@ -417,12 +471,55 @@ function App() {
     return () => {
       isMounted = false
     }
-  }, [authReady, currentUser, isOrganizerPage, shouldLoadEventList])
+  }, [currentUserId, eventsReloadKey, eventsScope])
+
+  function handleRetryEvents() {
+    setLoadedScope('')
+    setEventsFailed(false)
+    setEventsReloadKey((key) => key + 1)
+  }
+
+  // New accounts start in English on the server; keep the language the person
+  // was already reading the site in.
+  function withVisitorLanguage(user) {
+    const isNewAccount = user.createdAt && Date.now() - new Date(user.createdAt).getTime() < NEW_ACCOUNT_WINDOW_MS
+    if (!isNewAccount || user.settings.languageCode === guestLanguage) {
+      return user
+    }
+    saveLanguage(user, guestLanguage).catch(() => {})
+    return { ...user, settings: { ...user.settings, languageCode: guestLanguage } }
+  }
+
+  function saveLanguage(user, languageCode) {
+    return updateCurrentUserProfile({
+      fullName: user.name,
+      theme: user.settings.theme,
+      notificationsEnabled: user.settings.notificationsEnabled,
+      profileImageUrl: user.profileImageUrl,
+      languageCode,
+    })
+  }
+
+  async function handleChangeLanguage(languageCode) {
+    setGuestLanguage(languageCode)
+    if (!currentUser) {
+      return
+    }
+
+    const previousUser = currentUser
+    setCurrentUser({ ...currentUser, settings: { ...currentUser.settings, languageCode } })
+    try {
+      const result = await saveLanguage(previousUser, languageCode)
+      setCurrentUser(result.user)
+    } catch {
+      setCurrentUser(previousUser)
+    }
+  }
 
   async function handleSignIn(credentials) {
     try {
       const result = await signInUser(credentials)
-      setCurrentUser(result.user)
+      setCurrentUser(withVisitorLanguage(result.user))
       return result
     } catch (error) {
       return {
@@ -435,7 +532,7 @@ function App() {
   async function handleGoogleSignIn(credential) {
     try {
       const result = await signInWithGoogleCredential(credential)
-      setCurrentUser(result.user)
+      setCurrentUser(withVisitorLanguage(result.user))
       return result
     } catch (error) {
       return {
@@ -448,7 +545,7 @@ function App() {
   async function handleSignUp(payload) {
     try {
       const result = await signUpUser(payload)
-      setCurrentUser(result.user)
+      setCurrentUser(withVisitorLanguage(result.user))
       return result
     } catch (error) {
       return {
@@ -558,43 +655,45 @@ function App() {
     }
   }
 
-  const activeLanguageCode = currentUser?.settings?.languageCode ?? getStoredLanguageCode()
+  const activeLanguageCode = currentUser?.settings?.languageCode ?? guestLanguage
 
   return (
     <LanguageProvider languageCode={activeLanguageCode}>
-      <div className="app-shell">
+      <div className={currentUser ? 'app-shell app-shell--tabs' : 'app-shell'}>
         <SkipToMain />
-        {!isAuthPage && (
+        <ScrollToTop />
         <Header
-          variant="students"
           currentUser={currentUser}
           adminPendingCount={adminPendingCount}
-          showSearch={!isProfilePage}
           searchValue={studentSearch}
           onSearchChange={setStudentSearch}
+          onChangeLanguage={handleChangeLanguage}
           notifications={notifications}
           notificationsLoading={notificationsLoading}
           unreadNotificationsCount={unreadNotificationsCount}
           onMarkNotificationRead={handleMarkNotificationRead}
-            onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
-          />
-        )}
-        <main id="main-content" className="page-shell" tabIndex={-1}>
-          <Suspense
-            fallback={
-              <section className="page">
-                <div className="route-card">
-                  <h2>Loading page</h2>
-                  <p>Please wait while we load the page.</p>
-                </div>
-              </section>
-            }
-          >
+          onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
+        />
+        <main
+          id="main-content"
+          className={isFullWidthPage ? 'page-shell page-shell--full' : 'page-shell'}
+          tabIndex={-1}
+        >
+          <Suspense fallback={<LoadingCard />}>
             <Routes>
               <Route
                 path="/"
                 element={
+                  <HomeRoute currentUser={currentUser} authReady={authReady}>
+                    <LandingPage events={pageEvents} eventsLoading={eventsLoading} />
+                  </HomeRoute>
+                }
+              />
+              <Route
+                path="/auth"
+                element={
                   <AuthPage
+                    currentUser={currentUser}
                     onSignIn={handleSignIn}
                     onGoogleSignIn={handleGoogleSignIn}
                     onSignUp={handleSignUp}
@@ -606,8 +705,10 @@ function App() {
                 element={
                   <StudentsPage
                     currentUser={currentUser}
-                    events={events}
+                    events={pageEvents}
                     eventsLoading={eventsLoading}
+                    eventsFailed={eventsFailed}
+                    onRetry={handleRetryEvents}
                     searchValue={studentSearch}
                     onClearSearch={() => setStudentSearch('')}
                     onToggleEventLike={handleToggleEventLike}
@@ -632,7 +733,7 @@ function App() {
                   <RequireAuth currentUser={currentUser} authReady={authReady}>
                     <OrganizerPage
                       currentUser={currentUser}
-                      events={events}
+                      events={pageEvents}
                       eventsLoading={eventsLoading}
                       searchValue={studentSearch}
                       onCreateEvent={handleCreateEvent}
@@ -684,6 +785,9 @@ function App() {
                 element={
                   <EventDetailsPage
                     currentUser={currentUser}
+                    authReady={authReady}
+                    events={pageEvents}
+                    onEventChange={applyEventUpdate}
                     onToggleEventLike={handleToggleEventLike}
                   />
                 }
@@ -705,6 +809,7 @@ function App() {
             </Routes>
           </Suspense>
         </main>
+        {currentUser ? <TabBar currentUser={currentUser} adminPendingCount={adminPendingCount} /> : null}
         {isOnboardingOpen ? (
           <Suspense fallback={null}>
             <OnboardingTour

@@ -1,57 +1,56 @@
 /* AEM Design System - global.css */
 
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display:ital@0;1&display=swap');
-
 /* Light mode tokens */
 :root {
-  /* Brand */
-  --accent: #c2410c;
-  --accent-light: #ea580c;
-  --accent-dark: #9a3412;
-  --navy: #0f172a;
-  --navy-mid: #1e293b;
+  /* Brand: the blue and gold of the Ajou University in Tashkent emblem. */
+  --accent: #005bac;
+  --accent-light: #2b86d9;
+  --accent-dark: #00407a;
+  --navy: #0a1f3d;
+  --navy-mid: #0b2a55;
+  --gold: #f2b437;
 
   /* Surfaces */
-  --bg: #f9f7f3;
-  --bg-subtle: #f4f1eb;
+  --bg: #eaf1f8;
+  --bg-subtle: #f3f7fb;
   --surface: #ffffff;
-  --surface-strong: #faf9f6;
+  --surface-strong: #f5f8fc;
   --surface-raised: #ffffff;
 
   /* Borders */
-  --border: #e4dfd6;
-  --border-strong: #ccc6bc;
-  --border-subtle: #ede9e2;
+  --border: #cbd9e8;
+  --border-strong: #9fb5cc;
+  --border-subtle: #dfe8f2;
 
   /* Text */
-  --text: #1c1917;
-  --text-2: #57534e;
-  --text-3: #a8a29e;
-  --muted: #78716c;
+  --text: #0a1f3d;
+  --text-2: #435a78;
+  --text-3: #66809e;
+  --muted: #566d8a;
 
   /* Semantic */
-  --blue: #2563eb;
-  --blue-light: #dbeafe;
-  --green: #15803d;
-  --green-light: #dcfce7;
-  --amber: #d97706;
-  --amber-light: #fef3c7;
-  --red: #dc2626;
-  --red-light: #fee2e2;
+  --blue: #005bac;
+  --blue-light: #d8e9f9;
+  --green: #0a7558;
+  --green-light: #d3f0e6;
+  --amber: #9a5b00;
+  --amber-light: #fdeec9;
+  --red: #b3203f;
+  --red-light: #fbe0e6;
 
   /* Shadows */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.04);
-  --shadow: 0 2px 8px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.05);
-  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.1), 0 4px 12px rgba(0, 0, 0, 0.06);
-  --shadow-xl: 0 20px 60px rgba(0, 0, 0, 0.12), 0 8px 24px rgba(0, 0, 0, 0.07);
+  --shadow-sm: 0 1px 2px rgba(10, 31, 61, 0.08);
+  --shadow: 0 2px 6px rgba(10, 31, 61, 0.08);
+  --shadow-md: 0 6px 18px rgba(10, 31, 61, 0.12);
+  --shadow-lg: 0 12px 32px rgba(10, 31, 61, 0.16);
+  --shadow-xl: 0 24px 60px rgba(10, 31, 61, 0.24);
 
   /* Radii */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
-  --radius-xl: 22px;
-  --radius-2xl: 32px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-2xl: 12px;
   --radius-pill: 999px;
 
   /* r- aliases for backward compatibility */
@@ -72,9 +71,9 @@
   --space-12: 48px;
 
   /* Typography */
-  --font-display: 'DM Serif Display', Georgia, serif;
-  --font-sans: 'DM Sans', system-ui, sans-serif;
-  --font-body: 'DM Sans', system-ui, sans-serif;
+  --font-display: 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif;
+  --font-sans: 'Sofia Sans Variable', system-ui, sans-serif;
+  --font-body: 'Sofia Sans Variable', system-ui, sans-serif;
   --font-mono: 'Fira Code', 'Cascadia Code', Consolas, monospace;
 
   /* Animation */
@@ -85,7 +84,7 @@
   --ease: cubic-bezier(0.4, 0, 0.2, 1);
 
   /* Focus ring */
-  --focus-ring: 0 0 0 3px rgba(194, 65, 12, 0.22);
+  --focus-ring: 0 0 0 3px rgba(0, 91, 172, 0.3);
 
   /* Compatibility aliases used across existing styles */
   --bg-alt: var(--surface);
@@ -94,7 +93,6 @@
   --muted-strong: var(--text);
   --accent-soft: var(--accent-light);
   --accent-hover: var(--accent-dark);
-  --gold: var(--amber);
   --danger: var(--red);
   --danger-soft: rgba(220, 38, 38, 0.1);
   --success: var(--green);
@@ -161,9 +159,9 @@ body {
   font-synthesis-weight: none;
   margin: 0;
   font-family: var(--font-body);
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 400;
-  line-height: 1.6;
+  line-height: 1.5;
   color: var(--text);
   background-color: var(--bg);
   -webkit-font-smoothing: antialiased;
@@ -187,10 +185,10 @@ p, h1, h2, h3, h4, h5, h6 {
 
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-display);
-  font-weight: 400;
-  line-height: 1.12;
-  letter-spacing: -0.02em;
+  font-weight: 800;
+  line-height: 1;
   color: var(--text);
+  text-wrap: balance;
 }
 
 a {
@@ -242,7 +240,7 @@ textarea:focus-visible {
 
 /* Selection */
 ::selection {
-  background: rgba(194, 65, 12, 0.15);
+  background: rgba(242, 180, 55, 0.5);
   color: var(--text);
 }
 
@@ -345,4 +343,65 @@ textarea:focus-visible {
     opacity: 1;
     transform: scale(1);
   }
+}
+
+/* Buttons and links shared by the public pages */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 0 22px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-md);
+  font-family: var(--font-sans);
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color var(--duration-fast), color var(--duration-fast), transform var(--duration-fast);
+}
+
+.button:active { transform: scale(0.97); }
+.button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.button--primary { background: var(--accent); color: #fff; }
+.button--primary:hover:not(:disabled) { background: var(--accent-dark); }
+
+.button--gold { background: var(--gold); color: var(--navy); }
+.button--gold:hover:not(:disabled) { background: #ffc95a; }
+
+.button--outline { border-color: currentColor; background: transparent; color: var(--accent); }
+.button--outline:hover:not(:disabled) { background: var(--blue-light); }
+
+.button--on-blue { border-color: rgba(255, 255, 255, 0.55); background: transparent; color: #fff; }
+.button--on-blue:hover:not(:disabled) { border-color: #fff; background: rgba(255, 255, 255, 0.12); }
+
+.button--small { min-height: 42px; padding: 0 16px; font-size: 0.98rem; }
+
+.countdown {
+  display: inline-flex;
+  gap: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.countdown__part {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  overflow: hidden;
+}
+
+.countdown__part b {
+  font-family: var(--font-display);
+  font-size: 1.9em;
+  font-weight: 850;
+  line-height: 1;
+  animation: countRoll 320ms var(--ease-out);
+}
+
+@keyframes countRoll {
+  from { transform: translateY(70%); opacity: 0; }
 }

@@ -48,7 +48,7 @@ class CabinetError(Exception):
 
 # --- Reading what was sent ---------------------------------------------------
 
-def _text(data, name, limit, *, required=False):
+def clean_text(data, name, limit, *, required=False):
     value = data.get(name) or ''
     if not isinstance(value, str):
         raise CabinetError('invalid', f'{name} must be text.')
@@ -60,7 +60,7 @@ def _text(data, name, limit, *, required=False):
     return value
 
 
-def _date(value, code='date_required'):
+def clean_date(value, code='date_required'):
     try:
         return date.fromisoformat(value)
     except (TypeError, ValueError):
@@ -174,7 +174,7 @@ def _clean_files(user, data, post=None):
         if item.get('id') in existing:
             kept.add(item['id'])
             continue
-        name = _text(item, 'name', 200, required=True)
+        name = clean_text(item, 'name', 200, required=True)
         path = str(item.get('path') or '')
         if not cabinet_files.is_own_path(user, path) or not cabinet_files.get_extension(name):
             raise CabinetError('invalid', 'This file was not uploaded here.')
@@ -212,8 +212,8 @@ def _clean_change(user, data):
     """The lesson as the timetable has it, and where it goes instead."""
     timetables = load_timetables()
     today = timezone.localdate()
-    lesson_date = _date(data.get('lesson_date'))
-    subject = _text(data, 'subject', 200)
+    lesson_date = clean_date(data.get('lesson_date'))
+    subject = clean_text(data, 'subject', 200)
     change = data.get('change') if isinstance(data.get('change'), dict) else {}
     first = _number(change.get('first'))
     timetable = get_timetable_on(timetables, lesson_date)
@@ -248,13 +248,13 @@ def _clean_change(user, data):
     if result['type'] in ('room', 'moved'):
         day, new_first = lesson_date, first
         if result['type'] == 'moved':
-            day, new_first = _date(change.get('date')), _number(change.get('to_first'))
+            day, new_first = clean_date(change.get('date')), _number(change.get('to_first'))
             if not today <= day <= today + timedelta(days=CHANGE_DAYS):
                 raise CabinetError('date_passed', 'Choose a day in the next three months.')
             if (day, new_first) == (lesson_date, first):
                 raise CabinetError('same_time', 'The lesson is already at this time.')
         periods = get_timetable_on(timetables, day) or timetable
-        room = _text(change, 'room', 80, required=True)
+        room = clean_text(change, 'room', 80, required=True)
         if room not in {item['name'] for item in periods['rooms']}:
             raise CabinetError('room_required', 'Choose a room from the list.')
         if result['type'] == 'room' and lesson['rooms'] == [room]:
@@ -301,21 +301,21 @@ def save_post(user, data, post=None):
             raise CabinetError('invalid', 'Send a new change instead.')
         post = GroupPost(author=user, kind=kind, created_at=now)
         post.subject, post.lesson_date, post.change, audience = _clean_change(user, data)
-        post.body = _text(data, 'body', MAX_BODY)
+        post.body = clean_text(data, 'body', MAX_BODY)
         added, removed = [], []
         news = post.change['type']
     else:
         post = post or GroupPost(author=user, kind=kind, created_at=now)
         event = post.event if not is_new else (_clean_event(data) if kind == Kinds.MESSAGE else None)
         post.event = event
-        post.subject = '' if kind == Kinds.MESSAGE else _text(data, 'subject', 200, required=True)
-        post.title = event.title if event else _text(data, 'title', 200, required=True)
-        post.body = _text(data, 'body', MAX_BODY)
+        post.subject = '' if kind == Kinds.MESSAGE else clean_text(data, 'subject', 200, required=True)
+        post.title = event.title if event else clean_text(data, 'title', 200, required=True)
+        post.body = clean_text(data, 'body', MAX_BODY)
         audience = _clean_audience(user, data, kind, post.subject)
         added, removed, file_count = _clean_files(user, data, None if is_new else post)
         news = {Kinds.MESSAGE: 'invitation' if event else 'message'}.get(kind, kind) if is_new else ''
         if kind == Kinds.TASK:
-            due_on = _date(data.get('due_on'), 'due_required')
+            due_on = clean_date(data.get('due_on'), 'due_required')
             if due_on != post.due_on:
                 if due_on < timezone.localdate():
                     raise CabinetError('due_passed', 'The due date has already passed.')
@@ -432,7 +432,7 @@ def get_member_counts(groups):
 
 # --- Telling people ----------------------------------------------------------
 
-def _language(user):
+def get_language(user):
     try:
         return user.settings.language_code
     except UserSettings.DoesNotExist:
@@ -470,7 +470,7 @@ def _link(post):
     return f'/timetable?tab={STUDENT_TABS[post.kind]}'
 
 
-def _send_notices(notices, link_url=''):
+def send_notices(notices, link_url=''):
     """`notices`: [(user, title, message)]. One query, however many people there are."""
     now = timezone.now()
     Notification.objects.bulk_create(
@@ -488,8 +488,8 @@ def _send_notices(notices, link_url=''):
 
 
 def notify_person(user, kind, link_url='', **values):
-    title, message = get_text(kind, _language(user), **values)
-    _send_notices([(user, title, message)], link_url)
+    title, message = get_text(kind, get_language(user), **values)
+    send_notices([(user, title, message)], link_url)
 
 
 def notify_students(post, kind):
@@ -499,11 +499,11 @@ def notify_students(post, kind):
     ).exclude(id=post.author_id).select_related('settings')
     students = [user for user in students if any(item.includes(user) for item in audience)]
     texts = {}
-    for language in {_language(user) for user in students}:
+    for language in {get_language(user) for user in students}:
         texts[language] = get_text(kind, language, **_notice_values(post, language))
-    _send_notices([(user, *texts[_language(user)]) for user in students], _link(post))
+    send_notices([(user, *texts[get_language(user)]) for user in students], _link(post))
     if post.kind == Kinds.CHANGE and _is_soon(post):
-        _email_students(students, texts)
+        email_students(students, texts)
 
 
 def _is_soon(post):
@@ -514,17 +514,17 @@ def _is_soon(post):
     return min(days) <= timezone.localdate() + timedelta(days=1)
 
 
-def _email_students(students, texts):
+def email_students(students, texts):
     if not settings.AEM_EMAIL_ENABLED:
         return
     for language, (title, message) in texts.items():
-        addresses = [user.email for user in students if _language(user) == language and user_wants_notifications(user)]
+        addresses = [user.email for user in students if get_language(user) == language and user_wants_notifications(user)]
         for start in range(0, len(addresses), EMAIL_BATCH):
             batch = addresses[start:start + EMAIL_BATCH]
             try:
                 EmailMessage(title, message, settings.DEFAULT_FROM_EMAIL, to=[], bcc=batch).send()
             except Exception:
-                logger.exception('Could not email a lesson change to %s students.', len(batch))
+                logger.exception('Could not email %s students.', len(batch))
 
 
 # --- Professors and curators -------------------------------------------------

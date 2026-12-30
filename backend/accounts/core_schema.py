@@ -95,6 +95,81 @@ CABINET_SCHEMA_STATEMENTS = (
     NOTIFICATION_TYPES_STATEMENT,
 )
 
+# Surveys, who has answered them, and the answers.
+SURVEY_SCHEMA_STATEMENTS = (
+    """
+    CREATE TABLE IF NOT EXISTS surveys (
+        id BIGSERIAL PRIMARY KEY,
+        author_id BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        role VARCHAR(20) NOT NULL,
+        title VARCHAR(200) NOT NULL DEFAULT '',
+        description TEXT NOT NULL DEFAULT '',
+        questions JSONB NOT NULL DEFAULT '[]'::jsonb,
+        is_anonymous BOOLEAN NOT NULL DEFAULT FALSE,
+        is_for_all BOOLEAN NOT NULL DEFAULT FALSE,
+        show_results BOOLEAN NOT NULL DEFAULT TRUE,
+        conclusion TEXT NOT NULL DEFAULT '',
+        closes_on DATE NULL,
+        published_at TIMESTAMPTZ NULL,
+        closed_at TIMESTAMPTZ NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT chk_surveys_role CHECK (role IN ('admin', 'curator', 'teacher')),
+        CONSTRAINT chk_surveys_closes_on CHECK (published_at IS NULL OR closes_on IS NOT NULL)
+    )
+    """,
+    'CREATE INDEX IF NOT EXISTS idx_surveys_author ON surveys (author_id)',
+    'CREATE INDEX IF NOT EXISTS idx_surveys_published_at ON surveys (published_at DESC)',
+    """
+    CREATE TABLE IF NOT EXISTS survey_audience (
+        id BIGSERIAL PRIMARY KEY,
+        survey_id BIGINT NOT NULL REFERENCES surveys (id) ON DELETE CASCADE,
+        group_name VARCHAR(40) NOT NULL,
+        part VARCHAR(40) NOT NULL DEFAULT '',
+        other_parts JSONB NOT NULL DEFAULT '[]'::jsonb,
+        CONSTRAINT uq_survey_audience UNIQUE (survey_id, group_name, part)
+    )
+    """,
+    'CREATE INDEX IF NOT EXISTS idx_survey_audience_group ON survey_audience (group_name, survey_id)',
+    """
+    CREATE TABLE IF NOT EXISTS survey_participants (
+        id BIGSERIAL PRIMARY KEY,
+        survey_id BIGINT NOT NULL REFERENCES surveys (id) ON DELETE CASCADE,
+        user_id BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        group_name VARCHAR(40) NOT NULL,
+        answered_on DATE NOT NULL,
+        CONSTRAINT uq_survey_participants UNIQUE (survey_id, user_id)
+    )
+    """,
+    'CREATE INDEX IF NOT EXISTS idx_survey_participants_user ON survey_participants (user_id)',
+    """
+    CREATE TABLE IF NOT EXISTS survey_answers (
+        id UUID PRIMARY KEY,
+        survey_id BIGINT NOT NULL REFERENCES surveys (id) ON DELETE CASCADE,
+        user_id BIGINT NULL REFERENCES users (id) ON DELETE CASCADE,
+        group_name VARCHAR(40) NOT NULL,
+        answers JSONB NOT NULL
+    )
+    """,
+    'CREATE INDEX IF NOT EXISTS idx_survey_answers_survey ON survey_answers (survey_id)',
+    'CREATE INDEX IF NOT EXISTS idx_survey_answers_user ON survey_answers (user_id) WHERE user_id IS NOT NULL',
+    """
+    CREATE TABLE IF NOT EXISTS survey_reminders (
+        id BIGSERIAL PRIMARY KEY,
+        survey_id BIGINT NOT NULL REFERENCES surveys (id) ON DELETE CASCADE,
+        group_name VARCHAR(40) NOT NULL,
+        sent_on DATE NOT NULL,
+        CONSTRAINT uq_survey_reminders UNIQUE (survey_id, group_name, sent_on)
+    )
+    """,
+    # Closed on Supabase's own API, as below.
+    'ALTER TABLE surveys ENABLE ROW LEVEL SECURITY',
+    'ALTER TABLE survey_audience ENABLE ROW LEVEL SECURITY',
+    'ALTER TABLE survey_participants ENABLE ROW LEVEL SECURITY',
+    'ALTER TABLE survey_answers ENABLE ROW LEVEL SECURITY',
+    'ALTER TABLE survey_reminders ENABLE ROW LEVEL SECURITY',
+)
+
 # Email confirmation, password reset, session revocation, super admins and study
 # groups. Shared with the bootstrap_schema command. Every statement is safe to run
 # again, and code from before these columns existed keeps working on a database
@@ -190,6 +265,7 @@ def ensure_core_schema() -> bool:
         ),
         *AUTH_SCHEMA_STATEMENTS,
         *CABINET_SCHEMA_STATEMENTS,
+        *SURVEY_SCHEMA_STATEMENTS,
     )
 
     try:

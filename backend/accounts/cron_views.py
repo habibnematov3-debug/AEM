@@ -16,6 +16,7 @@ from django.views.decorators.http import require_http_methods
 
 from .broadcast_ops import process_due_scheduled_broadcasts
 from .notifications import dispatch_due_event_reminders
+from .surveys import run_daily
 
 logger = logging.getLogger(__name__)
 
@@ -46,3 +47,15 @@ def process_scheduled_broadcasts_cron(request):
     processed = process_due_scheduled_broadcasts()
     logger.info('Scheduled broadcasts processed: %s', processed)
     return JsonResponse({'processed': processed})
+
+
+@csrf_exempt
+@require_http_methods(['GET', 'POST'])
+def run_surveys_cron(request):
+    """Reminds students of surveys about to close, and ends those that are over."""
+    if not _is_authorized(request):
+        return JsonResponse({'detail': 'Unauthorized'}, status=401)
+
+    result = run_daily()
+    logger.info('Surveys: %s', result)
+    return JsonResponse(result)

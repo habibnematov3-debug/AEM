@@ -19,7 +19,7 @@ function buildFormData(currentUser) {
   }
 }
 
-function ProfilePage({ currentUser, onUpdateProfile, onChangeGroup, onWithdrawTeacher, onLogout }) {
+function ProfilePage({ currentUser, waitingSurveysCount, onUpdateProfile, onChangeGroup, onWithdrawTeacher, onLogout }) {
   const { t } = useI18n()
   const navigate = useNavigate()
   const [formData, setFormData] = useState(() => buildFormData(currentUser))
@@ -311,6 +311,10 @@ function ProfilePage({ currentUser, onUpdateProfile, onChangeGroup, onWithdrawTe
                 <span>{t('header.cabinet')}</span>
               </Link>
             ) : null}
+            <Link to="/surveys">
+              <span>{t('surveys.title')}</span>
+              <strong>{waitingSurveysCount}</strong>
+            </Link>
             <Link to="/joined-events">
               <span>{t('profile.shortcutJoined')}</span>
               <strong>{currentUser?.joinedEventsCount ?? 0}</strong>

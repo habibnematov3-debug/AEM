@@ -43,7 +43,17 @@ from accounts.cabinet_views import (
     CuratorGroupMemberAPIView,
     GroupFeedAPIView,
 )
-from accounts.cron_views import process_scheduled_broadcasts_cron, send_event_reminders_cron
+from accounts.cron_views import process_scheduled_broadcasts_cron, run_surveys_cron, send_event_reminders_cron
+from accounts.survey_views import (
+    StaffSurveyAPIView,
+    StaffSurveyCloseAPIView,
+    StaffSurveyListAPIView,
+    StaffSurveyPeopleAPIView,
+    StaffSurveyRemindAPIView,
+    StaffSurveyResultsAPIView,
+    SurveyAPIView,
+    SurveyListAPIView,
+)
 
 urlpatterns = [
     path('api/health/', HealthCheckAPIView.as_view(), name='health-check'),
@@ -51,6 +61,7 @@ urlpatterns = [
     path('api/uploads/image/', ImageUploadAPIView.as_view(), name='image-upload'),
     path('api/cron/event-reminders/', send_event_reminders_cron, name='cron-event-reminders'),
     path('api/cron/scheduled-broadcasts/', process_scheduled_broadcasts_cron, name='cron-scheduled-broadcasts'),
+    path('api/cron/surveys/', run_surveys_cron, name='cron-surveys'),
     path('api/auth/', include('accounts.urls')),
     path('api/events/', EventListCreateAPIView.as_view(), name='events-list-create'),
     path('api/events/recommended/', RecommendedEventsAPIView.as_view(), name='events-recommended'),
@@ -98,6 +109,14 @@ urlpatterns = [
         name='notifications-read',
     ),
     path('api/participations/me/', MyParticipationListAPIView.as_view(), name='participations-me'),
+    path('api/surveys/', SurveyListAPIView.as_view(), name='surveys'),
+    path('api/surveys/<int:survey_id>/', SurveyAPIView.as_view(), name='survey'),
+    path('api/surveys/staff/', StaffSurveyListAPIView.as_view(), name='staff-surveys'),
+    path('api/surveys/staff/<int:survey_id>/', StaffSurveyAPIView.as_view(), name='staff-survey'),
+    path('api/surveys/staff/<int:survey_id>/close/', StaffSurveyCloseAPIView.as_view(), name='staff-survey-close'),
+    path('api/surveys/staff/<int:survey_id>/remind/', StaffSurveyRemindAPIView.as_view(), name='staff-survey-remind'),
+    path('api/surveys/staff/<int:survey_id>/people/', StaffSurveyPeopleAPIView.as_view(), name='staff-survey-people'),
+    path('api/surveys/staff/<int:survey_id>/results/', StaffSurveyResultsAPIView.as_view(), name='staff-survey-results'),
     path('api/cabinet/', CabinetHomeAPIView.as_view(), name='cabinet'),
     path('api/cabinet/teacher/', CabinetTeacherAPIView.as_view(), name='cabinet-teacher'),
     path('api/cabinet/posts/', CabinetPostListAPIView.as_view(), name='cabinet-posts'),

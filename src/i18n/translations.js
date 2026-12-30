@@ -2,6 +2,7 @@ import { adminText } from './adminText'
 import { cabinetText } from './cabinetText'
 import { eventText } from './eventText'
 import { siteText } from './siteText'
+import { surveyText } from './surveyText'
 import { timetableText } from './timetableText'
 
 const translations = {
@@ -1521,7 +1522,7 @@ for (const source of [adminText, eventText, siteText]) {
   }
 }
 
-for (const source of [timetableText, cabinetText]) {
+for (const source of [timetableText, cabinetText, surveyText]) {
   for (const [lang, { admin, ...sections }] of Object.entries(source)) {
     for (const [section, text] of Object.entries(sections)) {
       translations[lang][section] = { ...(translations[lang][section] || {}), ...text }

@@ -78,7 +78,43 @@ _TEXTS = {
         'ru': ('Вы теперь куратор', 'Ваши группы: {groups}.'),
         'uz': ('Siz kurator bo‘ldingiz', 'Guruhlaringiz: {groups}.'),
     },
+    'survey_new': {
+        'en': ('New survey: {title}', '{author}. {questions}, open until {due}.'),
+        'ru': ('Новый опрос: {title}', '{author}. {questions}, открыт до {due}.'),
+        'uz': ('Yangi so‘rovnoma: {title}', '{author}. {questions}, muddati: {due}.'),
+    },
+    'survey_reminder': {
+        'en': ('Your answer is still needed: {title}', '{author}. {questions}, open until {due}.'),
+        'ru': ('Ждём ваш ответ: {title}', '{author}. {questions}, открыт до {due}.'),
+        'uz': ('Javobingiz kutilmoqda: {title}', '{author}. {questions}, muddati: {due}.'),
+    },
+    'survey_last_day': {
+        'en': ('Last day to answer: {title}', '{author}. {questions}.'),
+        'ru': ('Последний день опроса: {title}', '{author}. {questions}.'),
+        'uz': ('So‘rovnomaning oxirgi kuni: {title}', '{author}. {questions}.'),
+    },
+    'survey_closed': {
+        'en': ('The survey has ended: {title}', 'Answers: {count}. See the results and tell students what comes next.'),
+        'ru': ('Опрос завершён: {title}', 'Ответов: {count}. Посмотрите итоги и расскажите студентам, что дальше.'),
+        'uz': ('So‘rovnoma tugadi: {title}', 'Javoblar: {count}. Natijani ko‘ring va talabalarga nima o‘zgarishini yozing.'),
+    },
+    'survey_conclusion': {
+        'en': ('What your answers changed: {title}', '{conclusion}'),
+        'ru': ('Что изменили ваши ответы: {title}', '{conclusion}'),
+        'uz': ('Javoblaringizdan keyin: {title}', '{conclusion}'),
+    },
 }
+
+
+def format_questions(count, language):
+    if language == 'uz':
+        return f'{count} ta savol'
+    if language == 'en':
+        return f'{count} question' + ('' if count == 1 else 's')
+    tens, ones = count % 100, count % 10
+    if ones == 1 and tens != 11:
+        return f'{count} вопрос'
+    return f'{count} вопроса' if 2 <= ones <= 4 and not 12 <= tens <= 14 else f'{count} вопросов'
 
 
 def format_day(day, language):

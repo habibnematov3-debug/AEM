@@ -12,6 +12,12 @@
       "timezone": "Asia/Tashkent",
       "path": "/api/cron/scheduled-broadcasts/",
       "requestMethod": "GET"
+    },
+    "surveys": {
+      "schedule": "0 10 * * *",
+      "timezone": "Asia/Tashkent",
+      "path": "/api/cron/surveys/",
+      "requestMethod": "GET"
     }
   }
 }

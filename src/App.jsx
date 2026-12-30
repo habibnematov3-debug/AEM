@@ -30,6 +30,8 @@ import Header from './components/Header'
 import TabBar from './components/TabBar'
 import { LanguageProvider, useI18n } from './i18n/LanguageContext'
 import { getStoredLanguageCode } from './i18n/translations'
+import SurveyBand from './surveys/SurveyBand'
+import { useMySurveys } from './surveys/useMySurveys'
 import { hasCabinet } from './utils/cabinet'
 import { signInPath } from './utils/joinIntent'
 import { adminSiteUrl, isAdminSite } from './utils/site'
@@ -52,6 +54,8 @@ const EventCheckInScanPage = lazy(() => import('./pages/EventCheckInScanPage'))
 const EventCheckInResultPage = lazy(() => import('./pages/EventCheckInResultPage'))
 const EventDetailsPage = lazy(() => import('./pages/EventDetailsPage'))
 const ProfilePage = lazy(() => import('./pages/ProfilePage'))
+const SurveysPage = lazy(() => import('./pages/SurveysPage'))
+const SurveyPage = lazy(() => import('./pages/SurveyPage'))
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
 
 function LoadingCard() {
@@ -299,6 +303,7 @@ function App() {
 
   const currentUserId = currentUser?.id ?? ''
   const { studyGroup, studyParts } = currentUser ?? {}
+  const mySurveys = useMySurveys(isAdminSite || !authReady ? '' : currentUserId, groupVersion)
 
   // The account's group wins over the one this browser remembers.
   useEffect(() => {
@@ -580,6 +585,7 @@ function App() {
           className={isFullWidthPage ? 'page-shell page-shell--full' : 'page-shell'}
           tabIndex={-1}
         >
+          {['/students', '/timetable'].includes(location.pathname) ? <SurveyBand surveys={mySurveys.waiting} /> : null}
           <Suspense fallback={<LoadingCard />}>
             <Routes>
               <Route
@@ -680,10 +686,33 @@ function App() {
                   <RequireAuth currentUser={currentUser} authReady={authReady}>
                     <ProfilePage
                       currentUser={currentUser}
+                      waitingSurveysCount={mySurveys.waiting.length}
                       onUpdateProfile={handleProfileUpdate}
                       onChangeGroup={() => setIsChangingGroup(true)}
                       onWithdrawTeacher={() => requestTeacher('').then(setCurrentUser)}
                       onLogout={handleLogout}
+                    />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/surveys"
+                element={
+                  <RequireAuth currentUser={currentUser} authReady={authReady}>
+                    <SurveysPage surveys={mySurveys.surveys} hasFailed={mySurveys.hasFailed} onRetry={mySurveys.reload} />
+                  </RequireAuth>
+                }
+              />
+              <Route
+                path="/surveys/:surveyId"
+                element={
+                  <RequireAuth currentUser={currentUser} authReady={authReady}>
+                    <SurveyPage
+                      userId={currentUserId}
+                      version={groupVersion}
+                      waiting={mySurveys.waiting}
+                      onAnswered={mySurveys.reload}
+                      onChooseGroup={() => setIsChangingGroup(true)}
                     />
                   </RequireAuth>
                 }

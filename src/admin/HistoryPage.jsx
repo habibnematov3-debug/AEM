@@ -21,6 +21,8 @@ const KNOWN = [
   'teacher_removed',
   'curator_assigned',
   'curator_removed',
+  'survey_sent',
+  'survey_deleted',
 ]
 
 function describe(row, t) {

@@ -275,7 +275,7 @@ a.adm-link { color: var(--accent); }
   .adm-side__foot .adm-nav__link { width: 44px; justify-content: center; padding: 0; }
   .adm-side__foot .adm-nav__link span { display: none; }
   .adm-nav {
-    position: fixed; inset: auto 0 0; z-index: 800; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0;
+    position: fixed; inset: auto 0 0; z-index: 800; grid-auto-flow: column; grid-auto-columns: minmax(min-content, 1fr); gap: 0;
     padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--surface);
   }
   .adm-nav .adm-nav__link { flex-direction: column; justify-content: center; gap: 3px; min-height: 50px; padding: 0 2px; color: var(--text-2); font-size: 0.75rem; }

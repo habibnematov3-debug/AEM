@@ -24,6 +24,7 @@ import EventsPage from './EventsPage'
 import HistoryPage from './HistoryPage'
 import { Confirm, Icon } from './parts'
 import RoomHelp from './RoomHelp'
+import SurveysPage from './SurveysPage'
 import TodayPage from './TodayPage'
 import UsersPage from './UsersPage'
 import '../styles/header.css'
@@ -35,6 +36,7 @@ const PAGES = [
   { to: '/', key: 'today' },
   { to: '/events', key: 'events' },
   { to: '/users', key: 'users', isForSuperAdmins: true },
+  { to: '/surveys', key: 'surveys', isForSuperAdmins: true },
   { to: '/announcements', key: 'announcements', isForSuperAdmins: true },
   { to: '/history', key: 'history', isForSuperAdmins: true },
 ]
@@ -276,6 +278,7 @@ function Workspace({ currentUser, onChangeLanguage, onLogout }) {
             {currentUser.isSuperAdmin ? (
               <>
                 <Route path="/users" element={<UsersPage />} />
+                <Route path="/surveys" element={<SurveysPage />} />
                 <Route path="/announcements" element={<AnnouncementsPage />} />
                 <Route path="/history" element={<HistoryPage />} />
               </>

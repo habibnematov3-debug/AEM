@@ -63,9 +63,10 @@ function Cabinet({ teacherName, curatorGroups, events }) {
     return () => window.clearTimeout(timer)
   }, [notice])
 
-  function go(values) {
+  function go(values, { isStep = false } = {}) {
     const next = { ...(role === 'curator' && isBoth ? { as: 'curator' } : {}), ...(linkedGroup ? { group: linkedGroup } : {}), ...values }
-    setSearchParams(next, { replace: true })
+    // Opening a survey is a step the browser's Back button can undo.
+    setSearchParams(next, { replace: !isStep })
   }
 
   const renderOwnActions = (post, onEdit) => (
@@ -89,12 +90,15 @@ function Cabinet({ teacherName, curatorGroups, events }) {
     renderOwnActions,
     tab: searchParams.get('tab'),
     onChangeTab: (tab) => go({ tab }),
+    surveyId: searchParams.get('survey') ?? '',
+    onOpenSurvey: (survey) => go({ tab: 'surveys', ...(survey ? { survey } : {}) }, { isStep: true }),
   }
 
   return (
     <>
       <header className="tt-head">
-        <h1>{role === 'professor' ? teacherName : groupName}</h1>
+        {/* Surveys go to any of the curator's groups, the other sections show one. */}
+        <h1>{role === 'professor' ? teacherName : shared.tab === 'surveys' ? curatorGroups.join(', ') : groupName}</h1>
         {isBoth ? (
           <div className="segmented tt-head__actions" role="group" aria-label={t('cabinet.roles')}>
             {['professor', 'curator'].map((item) => (

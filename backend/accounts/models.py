@@ -1,3 +1,5 @@
+import uuid
+
 from django.conf import settings
 from django.contrib.auth.hashers import check_password, is_password_usable, make_password
 from django.db import models
@@ -386,6 +388,8 @@ class AdminAuditLog(models.Model):
         TEACHER_REMOVED = 'teacher_removed', 'Teacher Removed'
         CURATOR_ASSIGNED = 'curator_assigned', 'Curator Assigned'
         CURATOR_REMOVED = 'curator_removed', 'Curator Removed'
+        SURVEY_SENT = 'survey_sent', 'Survey Sent'
+        SURVEY_DELETED = 'survey_deleted', 'Survey Deleted'
 
     id = models.BigAutoField(primary_key=True)
     admin = models.ForeignKey(
@@ -464,8 +468,24 @@ class GroupPost(models.Model):
         managed = False
 
 
-class GroupPostAudience(models.Model):
-    """One group, or one half of a group, that a post is for."""
+class GroupAudience(models.Model):
+    """One group, or one half of a group, that something is for."""
+
+    group_name = models.CharField(max_length=40)
+    part = models.CharField(max_length=40, blank=True, default='')
+    # The other halves: students who chose one of these are left out.
+    other_parts = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        abstract = True
+
+    def includes(self, user):
+        if user.study_group != self.group_name:
+            return False
+        return not self.part or self.part in user.study_parts or not set(self.other_parts) & set(user.study_parts)
+
+
+class GroupPostAudience(GroupAudience):
 
     id = models.BigAutoField(primary_key=True)
     post = models.ForeignKey(
@@ -474,20 +494,11 @@ class GroupPostAudience(models.Model):
         related_name='audience',
         db_column='post_id',
     )
-    group_name = models.CharField(max_length=40)
-    part = models.CharField(max_length=40, blank=True, default='')
-    # The other halves: students who chose one of these do not get the post.
-    other_parts = models.JSONField(default=list, blank=True)
 
     class Meta:
         db_table = 'group_post_audience'
         managed = False
         unique_together = (('post', 'group_name', 'part'),)
-
-    def includes(self, user):
-        if user.study_group != self.group_name:
-            return False
-        return not self.part or self.part in user.study_parts or not set(self.other_parts) & set(user.study_parts)
 
 
 class GroupPostFile(models.Model):
@@ -507,3 +518,137 @@ class GroupPostFile(models.Model):
     class Meta:
         db_table = 'group_post_files'
         managed = False
+
+
+class Survey(models.Model):
+    """Questions for students, instead of a Google Form. `surveys.py` holds the rules."""
+
+    class Roles(models.TextChoices):
+        """Who the author sent it as; one person can be a professor and a curator."""
+
+        ADMIN = 'admin', 'University'
+        CURATOR = 'curator', 'Curator'
+        TEACHER = 'teacher', 'Professor'
+
+    id = models.BigAutoField(primary_key=True)
+    author = models.ForeignKey(
+        AEMUser,
+        on_delete=models.CASCADE,
+        related_name='surveys',
+        db_column='author_id',
+    )
+    role = models.CharField(max_length=20, choices=Roles.choices)
+    title = models.CharField(max_length=200, blank=True, default='')
+    description = models.TextField(blank=True, default='')
+    questions = models.JSONField(default=list, blank=True)
+    is_anonymous = models.BooleanField(default=False)
+    # Every student of the university; otherwise `audience` says who.
+    is_for_all = models.BooleanField(default=False)
+    # Students see the numbers after it closes.
+    show_results = models.BooleanField(default=True)
+    # What the author says came out of it.
+    conclusion = models.TextField(blank=True, default='')
+    # The last day to answer.
+    closes_on = models.DateField(blank=True, null=True)
+    # Empty: still a draft.
+    published_at = models.DateTimeField(blank=True, null=True)
+    closed_at = models.DateTimeField(blank=True, null=True)
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = 'surveys'
+        managed = False
+
+    @property
+    def state(self):
+        if self.published_at is None:
+            return 'draft'
+        is_over = self.closed_at is not None or self.closes_on < timezone.localdate()
+        return 'closed' if is_over else 'open'
+
+
+class SurveyAudience(GroupAudience):
+    id = models.BigAutoField(primary_key=True)
+    survey = models.ForeignKey(
+        Survey,
+        on_delete=models.CASCADE,
+        related_name='audience',
+        db_column='survey_id',
+    )
+
+    class Meta:
+        db_table = 'survey_audience'
+        managed = False
+        unique_together = (('survey', 'group_name', 'part'),)
+
+
+class SurveyParticipant(models.Model):
+    """Who has answered. Never says what they answered, and only the day they did."""
+
+    id = models.BigAutoField(primary_key=True)
+    survey = models.ForeignKey(
+        Survey,
+        on_delete=models.CASCADE,
+        related_name='participants',
+        db_column='survey_id',
+    )
+    user = models.ForeignKey(
+        AEMUser,
+        on_delete=models.CASCADE,
+        related_name='+',
+        db_column='user_id',
+    )
+    group_name = models.CharField(max_length=40)
+    answered_on = models.DateField()
+
+    class Meta:
+        db_table = 'survey_participants'
+        managed = False
+        unique_together = (('survey', 'user'),)
+
+
+class SurveyAnswer(models.Model):
+    """One person's answers. In an anonymous survey nothing here leads to the
+    person: no user, no time, and a random id that says nothing about the order."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4)
+    survey = models.ForeignKey(
+        Survey,
+        on_delete=models.CASCADE,
+        related_name='answers',
+        db_column='survey_id',
+    )
+    user = models.ForeignKey(
+        AEMUser,
+        on_delete=models.CASCADE,
+        related_name='+',
+        db_column='user_id',
+        blank=True,
+        null=True,
+    )
+    group_name = models.CharField(max_length=40)
+    answers = models.JSONField(default=dict)
+
+    class Meta:
+        db_table = 'survey_answers'
+        managed = False
+
+
+class SurveyReminder(models.Model):
+    """A group is reminded of a survey at most once a day, whoever asks for it."""
+
+    id = models.BigAutoField(primary_key=True)
+    survey = models.ForeignKey(
+        Survey,
+        on_delete=models.CASCADE,
+        related_name='reminders',
+        db_column='survey_id',
+    )
+    group_name = models.CharField(max_length=40)
+    sent_on = models.DateField()
+
+    class Meta:
+        db_table = 'survey_reminders'
+        managed = False
+        unique_together = (('survey', 'group_name', 'sent_on'),)

@@ -1,20 +1,21 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { confirmGroupMembers, fetchGroupMembers, removeGroupMember } from '../api/cabinetApi'
 import { MessageList } from '../components/GroupPosts'
 import SectionTabs from '../components/SectionTabs'
 import { useI18n } from '../i18n/LanguageContext'
+import SurveyDesk from '../surveys/SurveyDesk'
 import { getErrorText } from '../utils/cabinet'
 import FormWindow from './FormWindow'
 import GroupEvents from './GroupEvents'
 import GroupMembers from './GroupMembers'
 import PostForm from './PostForm'
 
-const TABS = ['group', 'messages', 'events']
+const TABS = ['group', 'messages', 'surveys', 'events']
 
 /** The people, messages and events of one group. */
-function CuratorCabinet({ groups, groupName, onChangeGroup, tab: linkedTab, onChangeTab, timetables, events, cabinet, renderOwnActions, say }) {
+function CuratorCabinet({ groups, groupName, onChangeGroup, tab: linkedTab, onChangeTab, surveyId, onOpenSurvey, timetables, events, cabinet, renderOwnActions, say }) {
   const { t } = useI18n()
   const { posts, memberCounts } = cabinet.data
   const [loaded, setLoaded] = useState({ groupName: '', members: null })
@@ -36,7 +37,7 @@ function CuratorCabinet({ groups, groupName, onChangeGroup, tab: linkedTab, onCh
   useEffect(load, [load])
 
   const messages = posts.filter((post) => post.kind === 'message' && post.audience.some((item) => item.name === groupName))
-  const teaching = [{ subject: '', groups: groups.map((name) => ({ name, part: '' })) }]
+  const audience = useMemo(() => groups.map((name) => ({ name, part: '' })), [groups])
 
   async function save(post, id) {
     await cabinet.save(post, id)
@@ -53,7 +54,8 @@ function CuratorCabinet({ groups, groupName, onChangeGroup, tab: linkedTab, onCh
 
   return (
     <>
-      {groups.length > 1 ? (
+      {/* Surveys are about all of the curator's groups at once. */}
+      {groups.length > 1 && tab !== 'surveys' ? (
         <div className="cab-chips" role="group" aria-label={t('cabinet.group.pick')}>
           {groups.map((name) => (
             <button key={name} type="button" aria-pressed={name === groupName} onClick={() => onChangeGroup(name)}>
@@ -74,6 +76,12 @@ function CuratorCabinet({ groups, groupName, onChangeGroup, tab: linkedTab, onCh
           <button type="button" className="button button--primary" onClick={() => setForm({})}>
             {t('cabinet.messages.add')}
           </button>
+        ) : tab === 'surveys' ? (
+          surveyId ? null : (
+            <button type="button" className="button button--primary" onClick={() => onOpenSurvey('new')}>
+              {t('surveys.staff.add')}
+            </button>
+          )
         ) : (
           <Link to={`/timetable?${new URLSearchParams({ group: groupName })}`} className="button button--outline">
             {t('cabinet.group.timetable')}
@@ -81,7 +89,9 @@ function CuratorCabinet({ groups, groupName, onChangeGroup, tab: linkedTab, onCh
         )}
       </div>
 
-      {tab === 'messages' ? (
+      {tab === 'surveys' ? (
+        <SurveyDesk role="curator" audience={audience} memberCounts={memberCounts} openId={surveyId} onOpen={onOpenSurvey} say={say} />
+      ) : tab === 'messages' ? (
         <MessageList messages={messages} isOwn renderActions={(post) => renderOwnActions(post, post.event ? null : () => setForm({ post }))} />
       ) : hasFailed ? (
         <div className="tt-empty" role="alert">
@@ -102,7 +112,7 @@ function CuratorCabinet({ groups, groupName, onChangeGroup, tab: linkedTab, onCh
         <PostForm
           kind="message"
           post={form.post}
-          teaching={teaching}
+          teaching={[{ subject: '', groups: audience }]}
           startGroups={[groupName]}
           timetables={timetables}
           memberCounts={memberCounts}

@@ -8,11 +8,11 @@ const NEXT_LESSON_DAYS = 21
 
 export const hasCabinet = (user) => Boolean(user && (user.isTeacher || user.curatorGroups?.length))
 
-/** The words for a refusal of the cabinet API. */
+/** The words for a refusal of the cabinet or survey API. */
 export function getErrorText(t, error) {
-  const key = `cabinet.errors.${error?.payload?.code}`
-  const text = t(key)
-  return text === key ? t('cabinet.errors.failed') : text
+  const keys = ['cabinet', 'surveys'].map((section) => `${section}.errors.${error?.payload?.code}`)
+  const key = keys.find((item) => t(item) !== item)
+  return t(key ?? 'cabinet.errors.failed')
 }
 
 /** "2.4 MB", "2,4 MB": the decimal mark follows the language. */

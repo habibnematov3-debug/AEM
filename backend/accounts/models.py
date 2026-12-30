@@ -23,6 +23,12 @@ class AEMUser(models.Model):
     study_group = models.CharField(max_length=40, blank=True, null=True)
     # The halves of the group they are in, such as ["Int", "Group 1"].
     study_parts = models.JSONField(default=list, blank=True)
+    # When the group's curator said this person really is in it.
+    group_confirmed_at = models.DateTimeField(blank=True, null=True)
+    # The professor's name in the university timetable. Until a super admin
+    # confirms it, this is only what the person says about themself.
+    teacher_name = models.CharField(max_length=120, blank=True, default='')
+    teacher_confirmed_at = models.DateTimeField(blank=True, null=True)
     # When someone proved they can read this mailbox (Google, or an emailed code).
     # Empty only for password accounts made before codes existed.
     email_verified_at = models.DateTimeField(blank=True, null=True)
@@ -61,6 +67,10 @@ class AEMUser(models.Model):
     @property
     def has_full_admin_access(self):
         return self.is_owner or (self.role == self.Roles.ADMIN and self.is_super_admin)
+
+    @property
+    def is_teacher(self):
+        return bool(self.teacher_name and self.teacher_confirmed_at)
 
     def set_password(self, raw_password):
         self.password_hash = make_password(raw_password)
@@ -245,6 +255,7 @@ class Notification(models.Model):
         ADMIN_BROADCAST = 'admin_broadcast', 'Admin broadcast'
         EVENT_UPDATED = 'event_updated', 'Event updated'
         EVENT_CANCELLED = 'event_cancelled', 'Event cancelled'
+        CABINET = 'cabinet', 'From a professor, a curator or about a role'
 
     id = models.BigAutoField(primary_key=True)
     user = models.ForeignKey(
@@ -370,6 +381,11 @@ class AdminAuditLog(models.Model):
         BROADCAST_SENT = 'broadcast_sent', 'Broadcast Sent'
         BROADCAST_SCHEDULED = 'broadcast_scheduled', 'Broadcast Scheduled'
         BROADCAST_CANCELLED = 'broadcast_cancelled', 'Broadcast Cancelled'
+        TEACHER_CONFIRMED = 'teacher_confirmed', 'Teacher Confirmed'
+        TEACHER_REJECTED = 'teacher_rejected', 'Teacher Rejected'
+        TEACHER_REMOVED = 'teacher_removed', 'Teacher Removed'
+        CURATOR_ASSIGNED = 'curator_assigned', 'Curator Assigned'
+        CURATOR_REMOVED = 'curator_removed', 'Curator Removed'
 
     id = models.BigAutoField(primary_key=True)
     admin = models.ForeignKey(
@@ -387,4 +403,107 @@ class AdminAuditLog(models.Model):
 
     class Meta:
         db_table = 'admin_audit_logs'
+        managed = False
+
+
+class GroupCurator(models.Model):
+    """Who looks after a study group. A group has one curator; a curator may have several groups."""
+
+    group_name = models.CharField(max_length=40, primary_key=True)
+    user = models.ForeignKey(
+        AEMUser,
+        on_delete=models.CASCADE,
+        related_name='curated_groups',
+        db_column='user_id',
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = 'group_curators'
+        managed = False
+
+
+class GroupPost(models.Model):
+    """Anything a professor or a curator sends to study groups."""
+
+    class Kinds(models.TextChoices):
+        TASK = 'task', 'Homework'
+        MATERIAL = 'material', 'Lesson files'
+        CHANGE = 'change', 'Lesson change'
+        MESSAGE = 'message', 'Message from the curator'
+
+    id = models.BigAutoField(primary_key=True)
+    author = models.ForeignKey(
+        AEMUser,
+        on_delete=models.CASCADE,
+        related_name='group_posts',
+        db_column='author_id',
+    )
+    kind = models.CharField(max_length=20, choices=Kinds.choices)
+    subject = models.CharField(max_length=200, blank=True, default='')
+    title = models.CharField(max_length=200, blank=True, default='')
+    body = models.TextField(blank=True, default='')
+    due_on = models.DateField(blank=True, null=True)
+    # Lesson changes only: the date of the lesson, and what happens to it.
+    lesson_date = models.DateField(blank=True, null=True)
+    change = models.JSONField(blank=True, null=True)
+    # Curators' invitations only.
+    event = models.ForeignKey(
+        Event,
+        on_delete=models.CASCADE,
+        related_name='+',
+        db_column='event_id',
+        blank=True,
+        null=True,
+    )
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = 'group_posts'
+        managed = False
+
+
+class GroupPostAudience(models.Model):
+    """One group, or one half of a group, that a post is for."""
+
+    id = models.BigAutoField(primary_key=True)
+    post = models.ForeignKey(
+        GroupPost,
+        on_delete=models.CASCADE,
+        related_name='audience',
+        db_column='post_id',
+    )
+    group_name = models.CharField(max_length=40)
+    part = models.CharField(max_length=40, blank=True, default='')
+    # The other halves: students who chose one of these do not get the post.
+    other_parts = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        db_table = 'group_post_audience'
+        managed = False
+        unique_together = (('post', 'group_name', 'part'),)
+
+    def includes(self, user):
+        if user.study_group != self.group_name:
+            return False
+        return not self.part or self.part in user.study_parts or not set(self.other_parts) & set(user.study_parts)
+
+
+class GroupPostFile(models.Model):
+    id = models.BigAutoField(primary_key=True)
+    post = models.ForeignKey(
+        GroupPost,
+        on_delete=models.CASCADE,
+        related_name='files',
+        db_column='post_id',
+    )
+    name = models.CharField(max_length=200)
+    size = models.BigIntegerField()
+    # Where the file is in the private storage bucket.
+    path = models.CharField(max_length=300, unique=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = 'group_post_files'
         managed = False

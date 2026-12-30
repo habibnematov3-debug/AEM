@@ -26,6 +26,10 @@ from .models import (
     EmailCode,
     Event,
     EventLike,
+    GroupCurator,
+    GroupPost,
+    GroupPostAudience,
+    GroupPostFile,
     MessageDelivery,
     Notification,
     Participation,
@@ -42,6 +46,9 @@ class AttendanceMetricsTests(TestCase):
         self.assertEqual(calculate_no_show_count(1, 4), 0)
 
 
+CABINET_MODELS = (GroupCurator, GroupPost, GroupPostAudience, GroupPostFile)
+
+
 class UnmanagedModelTablesMixin:
     required_models = (AEMUser, UserSettings, Event, Participation, EventLike)
 
@@ -52,7 +59,8 @@ class UnmanagedModelTablesMixin:
         cls._created_models = []
 
         with connection.schema_editor() as schema_editor:
-            for model in cls.required_models:
+            # Users and events are always linked to the cabinets' tables.
+            for model in dict.fromkeys((*cls.required_models, Event, *CABINET_MODELS)):
                 if model._meta.db_table in existing_tables:
                     continue
                 schema_editor.create_model(model)

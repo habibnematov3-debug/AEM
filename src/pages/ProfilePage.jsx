@@ -6,6 +6,7 @@ import {
   uploadProfileImageToSupabase,
 } from '../api/aemApi'
 import { useI18n } from '../i18n/LanguageContext'
+import { hasCabinet } from '../utils/cabinet'
 import '../styles/profile.css'
 
 function buildFormData(currentUser) {
@@ -18,7 +19,7 @@ function buildFormData(currentUser) {
   }
 }
 
-function ProfilePage({ currentUser, onUpdateProfile, onChangeGroup, onLogout }) {
+function ProfilePage({ currentUser, onUpdateProfile, onChangeGroup, onWithdrawTeacher, onLogout }) {
   const { t } = useI18n()
   const navigate = useNavigate()
   const [formData, setFormData] = useState(() => buildFormData(currentUser))
@@ -221,6 +222,22 @@ function ProfilePage({ currentUser, onUpdateProfile, onChangeGroup, onLogout }) 
               </button>
             </div>
 
+            {currentUser?.teacherName ? (
+              <div className="profile-form__group">
+                <span>
+                  {t('profile.teacher')}
+                  <strong>
+                    {currentUser.isTeacher ? currentUser.teacherName : t('profile.teacherWaiting', { name: currentUser.teacherName })}
+                  </strong>
+                </span>
+                {currentUser.isTeacher ? null : (
+                  <button type="button" className="profile-form__ghost" onClick={() => onWithdrawTeacher().catch(() => {})}>
+                    {t('profile.teacherWithdraw')}
+                  </button>
+                )}
+              </div>
+            ) : null}
+
             <div className="profile-form__photo-tools">
               <input
                 ref={fileInputRef}
@@ -289,6 +306,11 @@ function ProfilePage({ currentUser, onUpdateProfile, onChangeGroup, onLogout }) 
         <aside className="profile-card profile-card--info">
           <h2>{t('profile.shortcutsTitle')}</h2>
           <nav className="profile-shortcuts" aria-label={t('profile.shortcutsTitle')}>
+            {hasCabinet(currentUser) ? (
+              <Link to="/cabinet">
+                <span>{t('header.cabinet')}</span>
+              </Link>
+            ) : null}
             <Link to="/joined-events">
               <span>{t('profile.shortcutJoined')}</span>
               <strong>{currentUser?.joinedEventsCount ?? 0}</strong>

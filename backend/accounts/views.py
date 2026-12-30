@@ -536,6 +536,11 @@ def _build_admin_dashboard_payload(current_user):
         ).data,
         # Plain admins do not see the list of people.
         'recent_users': AdminUserSerializer(recent_users, many=True).data if current_user.has_full_admin_access else [],
+        'teacher_requests': (
+            AEMUser.objects.filter(is_active=True, teacher_confirmed_at__isnull=True).exclude(teacher_name='').count()
+            if current_user.has_full_admin_access
+            else 0
+        ),
         'recent_participations': ParticipationActivitySerializer(
             recent_participations,
             many=True,
@@ -2241,7 +2246,7 @@ class AdminUserListAPIView(APIView):
         role_filter = request.query_params.get('role')
         search_query = request.query_params.get('q', '').strip()
         active_filter = parse_boolean_query(request.query_params.get('is_active'))
-        users = AEMUser.objects.select_related('settings')
+        users = AEMUser.objects.select_related('settings').prefetch_related('curated_groups')
 
         if role_filter == AEMUser.Roles.ADMIN:
             users = users.filter(role=AEMUser.Roles.ADMIN)

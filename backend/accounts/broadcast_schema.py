@@ -2,6 +2,8 @@ import logging
 
 from django.db import connection
 
+from .core_schema import NOTIFICATION_TYPES_STATEMENT
+
 
 logger = logging.getLogger(__name__)
 
@@ -73,38 +75,12 @@ def ensure_broadcast_schema() -> bool:
 
     CREATE INDEX IF NOT EXISTS idx_message_deliveries_broadcast
         ON message_deliveries (broadcast_message_id);
-
-    DO $$
-    BEGIN
-        IF EXISTS (
-            SELECT 1
-            FROM pg_constraint
-            WHERE conname = 'chk_notifications_type'
-        ) THEN
-            ALTER TABLE notifications DROP CONSTRAINT chk_notifications_type;
-        END IF;
-    END $$;
-
-    ALTER TABLE notifications
-    ADD CONSTRAINT chk_notifications_type CHECK (
-        notification_type IN (
-            'event_approved',
-            'event_rejected',
-            'participation_joined',
-            'participation_waitlisted',
-            'participation_cancelled',
-            'waitlist_promoted',
-            'event_reminder',
-            'admin_broadcast',
-            'event_updated',
-            'event_cancelled'
-        )
-    );
     """
 
     try:
         with connection.cursor() as cursor:
             cursor.execute(bootstrap_sql)
+            cursor.execute(NOTIFICATION_TYPES_STATEMENT)
         return True
     except Exception:
         logger.exception('Failed to auto-bootstrap broadcast schema')

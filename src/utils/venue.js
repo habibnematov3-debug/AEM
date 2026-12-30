@@ -64,6 +64,9 @@ export function getRoomBlock(room) {
   return match?.[1] ?? match?.[2] ?? ''
 }
 
+/** The campus map with this room marked. */
+export const getMapPath = (room) => `/campus?${new URLSearchParams({ room })}`
+
 export function findBlock(letter) {
   return /^[a-f]$/i.test(letter ?? '') ? VENUES[letter.toLowerCase()] : null
 }

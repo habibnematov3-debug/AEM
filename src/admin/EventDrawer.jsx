@@ -4,10 +4,11 @@ import { checkInParticipant, fetchAdminParticipants, removeAdminParticipant } fr
 import { EventArt } from '../components/EventPoster'
 import { formatDisplayDate } from '../i18n/formatDate'
 import { useI18n } from '../i18n/LanguageContext'
+import { downloadCsv } from '../utils/csv'
 import { getEventLifecycle, toDateKey } from '../utils/eventTime'
 import { publicSiteUrl } from '../utils/site'
 import { useAdmin } from './AdminContext'
-import { downloadCsv, getChecks, matchesText } from './adminEvents'
+import { getChecks, matchesText } from './adminEvents'
 import { Checks, Icon, SearchField, StatusTag } from './parts'
 import { useWhenText } from './useWhenText'
 

@@ -1,0 +1,98 @@
+"""What people read in notifications from the cabinets, in their own language."""
+
+_MONTHS = {
+    'en': ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+    'ru': ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря'],
+    'uz': ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr'],
+}
+
+# kind -> language -> (title, message)
+_TEXTS = {
+    'task': {
+        'en': ('New homework: {title}', '{subject}, {author}. Due {due}.'),
+        'ru': ('Новое задание: {title}', '{subject}, {author}. Сдать до {due}.'),
+        'uz': ('Yangi vazifa: {title}', '{subject}, {author}. Muddati: {due}.'),
+    },
+    'task_due': {
+        'en': ('New due date: {title}', '{subject}, {author}. Now due {due}.'),
+        'ru': ('Новый срок: {title}', '{subject}, {author}. Теперь сдать до {due}.'),
+        'uz': ('Vazifa muddati o‘zgardi: {title}', '{subject}, {author}. Yangi muddat: {due}.'),
+    },
+    'material': {
+        'en': ('New lesson files: {title}', '{subject}, {author}.'),
+        'ru': ('Новые материалы: {title}', '{subject}, {author}.'),
+        'uz': ('Yangi dars materiali: {title}', '{subject}, {author}.'),
+    },
+    'cancelled': {
+        'en': ('Class cancelled: {subject}', '{when}. {author}. {note}'),
+        'ru': ('Занятие отменено: {subject}', '{when}. {author}. {note}'),
+        'uz': ('Dars bekor bo‘ldi: {subject}', '{when}. {author}. {note}'),
+    },
+    'room': {
+        'en': ('Room changed: {subject}', '{when}, now in {room}. {author}. {note}'),
+        'ru': ('Другая аудитория: {subject}', '{when}, теперь {room}. {author}. {note}'),
+        'uz': ('Xona o‘zgardi: {subject}', '{when}, yangi xona: {room}. {author}. {note}'),
+    },
+    'moved': {
+        'en': ('Class moved: {subject}', 'Instead of {when}: {new_when}, {room}. {author}. {note}'),
+        'ru': ('Занятие перенесено: {subject}', 'Вместо {when}: {new_when}, {room}. {author}. {note}'),
+        'uz': ('Dars ko‘chdi: {subject}', '{when} o‘rniga {new_when}, {room}. {author}. {note}'),
+    },
+    'as_planned': {
+        'en': ('Class goes as planned: {subject}', '{when}. {author}.'),
+        'ru': ('Занятие пройдёт по расписанию: {subject}', '{when}. {author}.'),
+        'uz': ('Dars jadval bo‘yicha o‘tadi: {subject}', '{when}. {author}.'),
+    },
+    'message': {
+        'en': ('From your curator: {title}', '{body}'),
+        'ru': ('От куратора: {title}', '{body}'),
+        'uz': ('Kuratordan: {title}', '{body}'),
+    },
+    'invitation': {
+        'en': ('Your curator invites you: {title}', '{when}, {place}. {body}'),
+        'ru': ('Куратор приглашает: {title}', '{when}, {place}. {body}'),
+        'uz': ('Kurator taklif qildi: {title}', '{when}, {place}. {body}'),
+    },
+    'left_group': {
+        'en': ('Choose your group again', 'The curator of {group} removed you from the group list.'),
+        'ru': ('Выберите группу заново', 'Куратор группы {group} убрал вас из списка.'),
+        'uz': ('Guruhingizni qayta tanlang', '{group} kuratori sizni guruh ro‘yxatidan chiqardi.'),
+    },
+    'teacher_confirmed': {
+        'en': ('Your professor cabinet is open', 'You can now give homework, upload files and change lessons.'),
+        'ru': ('Кабинет профессора открыт', 'Теперь можно давать задания, загружать файлы и менять занятия.'),
+        'uz': ('Professor kabinetingiz ochildi', 'Endi vazifa berish, fayl yuklash va darsni o‘zgartirish mumkin.'),
+    },
+    'teacher_rejected': {
+        'en': ('Your professor request was declined', 'If this is a mistake, contact the administration.'),
+        'ru': ('Запрос профессора отклонён', 'Если это ошибка, обратитесь в администрацию.'),
+        'uz': ('Professorlik so‘rovingiz tasdiqlanmadi', 'Xato bo‘lsa, administratsiyaga murojaat qiling.'),
+    },
+    'teacher_removed': {
+        'en': ('Your professor cabinet is closed', 'If this is a mistake, contact the administration.'),
+        'ru': ('Кабинет профессора закрыт', 'Если это ошибка, обратитесь в администрацию.'),
+        'uz': ('Professor kabinetingiz yopildi', 'Xato bo‘lsa, administratsiyaga murojaat qiling.'),
+    },
+    'curator_assigned': {
+        'en': ('You are now a curator', 'Your groups: {groups}.'),
+        'ru': ('Вы теперь куратор', 'Ваши группы: {groups}.'),
+        'uz': ('Siz kurator bo‘ldingiz', 'Guruhlaringiz: {groups}.'),
+    },
+}
+
+
+def format_day(day, language):
+    month = _MONTHS[language][day.month - 1]
+    if language == 'uz':
+        return f'{day.day}-{month}'
+    return f'{month} {day.day}' if language == 'en' else f'{day.day} {month}'
+
+
+def format_when(day, start, end, language):
+    return f'{format_day(day, language)}, {start}–{end}'
+
+
+def get_text(kind, language, **values):
+    texts = _TEXTS[kind]
+    title, message = texts.get(language) or texts['en']
+    return title.format(**values)[:200], ' '.join(message.format(**values).split())

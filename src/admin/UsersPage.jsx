@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { fetchAdminUsers, updateAdminUser } from '../api/aemApi'
+import { saveUserCabinet } from '../api/cabinetApi'
 import { formatDisplayDate } from '../i18n/formatDate'
 import { useI18n } from '../i18n/LanguageContext'
+import { getErrorText } from '../utils/cabinet'
+import { downloadCsv } from '../utils/csv'
 import { useAdmin } from './AdminContext'
-import { downloadCsv, matchesText } from './adminEvents'
+import { matchesText } from './adminEvents'
+import CabinetWindow from './CabinetWindow'
 import { Icon, PageHead, SearchField, Tabs } from './parts'
 
 const FILTERS = {
   all: () => true,
   admins: (user) => user.role === 'admin',
+  filterStaff: (user) => user.isTeacher || user.curatorGroups.length > 0,
   blocked: (user) => !user.isActive,
 }
 const newest = (field) => (a, b) => String(b[field] ?? '').localeCompare(String(a[field] ?? ''))
@@ -30,13 +35,14 @@ const ACCESS = {
 
 function UsersPage() {
   const { languageCode, t } = useI18n()
-  const { ask, attempt, currentUser, say } = useAdmin()
+  const { ask, attempt, currentUser, reload, say, timetables } = useAdmin()
   const [users, setUsers] = useState(null)
   const [hasFailed, setHasFailed] = useState(false)
   const [filter, setFilter] = useState('all')
   const [sort, setSort] = useState('sortNew')
   const [query, setQuery] = useState('')
   const [limit, setLimit] = useState(PAGE_SIZE)
+  const [opened, setOpened] = useState(null)
 
   const load = useCallback(() => {
     fetchAdminUsers()
@@ -51,7 +57,7 @@ function UsersPage() {
   const list = useMemo(
     () =>
       (users ?? [])
-        .filter((user) => FILTERS[filter](user) && matchesText([user.name, user.email, user.studyGroup], query))
+        .filter((user) => FILTERS[filter](user) && matchesText([user.name, user.email, user.studyGroup, user.teacherName, ...user.curatorGroups], query))
         .sort(SORTS[sort]),
     [filter, query, sort, users],
   )
@@ -77,6 +83,22 @@ function UsersPage() {
     return undefined
   }
 
+  const requests = (users ?? []).filter((user) => user.teacherName && !user.isTeacher && user.isActive)
+
+  /** Groups may leave another curator, so the list is read again. */
+  async function saveCabinet(user, cabinet) {
+    await saveUserCabinet(user.id, cabinet)
+    load()
+    reload()
+    say(t('admin.users.saved', { name: user.name }))
+  }
+
+  const answerRequest = (user, teacherName) =>
+    saveCabinet(user, { teacherName }).catch((error) => {
+      say(getErrorText(t, error), true)
+      load()
+    })
+
   function handleDownload() {
     downloadCsv(`aem-users-${new Date().toISOString().slice(0, 10)}.csv`, [
       [t('admin.people.columns.name'), t('admin.people.columns.group'), t('admin.people.columns.email'), t('admin.users.role'), t('admin.users.joinedSite'), t('admin.users.lastSeen')],
@@ -99,6 +121,30 @@ function UsersPage() {
           {t('admin.downloadList')}
         </button>
       </PageHead>
+
+      {requests.length ? (
+        <section className="adm-requests">
+          <h2>{t('admin.users.requests')}</h2>
+          <ul>
+            {requests.map((user) => (
+              <li key={user.id}>
+                <div>
+                  <strong>{user.name}</strong>
+                  <p>{t('admin.users.requestText', { email: user.email, teacher: user.teacherName })}</p>
+                </div>
+                <div className="adm-requests__actions">
+                  <button type="button" className="adm-button" onClick={() => answerRequest(user, '')}>
+                    {t('admin.users.decline')}
+                  </button>
+                  <button type="button" className="adm-button adm-button--primary" onClick={() => answerRequest(user, user.teacherName)}>
+                    {t('admin.users.confirm')}
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <div className="adm-tools">
         <Tabs
@@ -157,6 +203,14 @@ function UsersPage() {
                       <div>
                         <strong>{user.name}</strong> {user.studyGroup ? <span className="adm-tag">{user.studyGroup}</span> : null}
                         <span className="adm-quiet">{user.email}</span>
+                        {user.isTeacher ? (
+                          <span className="adm-quiet">
+                            {t('admin.users.tagTeacher')}: {user.teacherName}
+                          </span>
+                        ) : null}
+                        {user.curatorGroups.length ? (
+                          <span className="adm-quiet">{t('admin.users.tagCurator', { groups: user.curatorGroups.join(', ') })}</span>
+                        ) : null}
                       </div>
                     </div>
                   </td>
@@ -195,6 +249,9 @@ function UsersPage() {
                     </span>
                   </td>
                   <td className="adm-table__actions">
+                    <button type="button" className="adm-button" disabled={!timetables} onClick={() => setOpened(user)} aria-label={t('admin.users.workspaceOf', { name: user.name })}>
+                      {t('admin.users.workspace')}
+                    </button>
                     {canChange ? (
                       <button
                         type="button"
@@ -219,6 +276,8 @@ function UsersPage() {
           {t('admin.showMore', { count: list.length - limit })}
         </button>
       ) : null}
+
+      {opened ? <CabinetWindow user={opened} users={users} timetables={timetables} onSave={saveCabinet} onClose={() => setOpened(null)} /> : null}
     </>
   )
 }

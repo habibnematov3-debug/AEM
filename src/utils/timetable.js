@@ -1,9 +1,11 @@
 // The university timetable: which lessons are on a date, for whom and where.
 import { fetchTimetables } from '../api/aemApi'
-import { shortTime } from './eventTime'
+import { formatDisplayDate } from '../i18n/formatDate'
+import { shortTime, toDateKey } from './eventTime'
 
 const KEEP_MS = 30 * 60 * 1000
 const GROUP_KEY = 'aem-my-group'
+export const WORK_DAYS = 5
 // Used for events that have no end time.
 const DEFAULT_EVENT_MINUTES = 60
 
@@ -64,6 +66,10 @@ export function getGroups(timetables) {
   return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
 
+export function getTeachers(timetables) {
+  return [...new Set(timetables.flatMap((timetable) => timetable.teachers))].sort((a, b) => a.localeCompare(b))
+}
+
 export function toMinutes(time) {
   const [hours, minutes] = String(time).split(':').map(Number)
   return hours * 60 + minutes
@@ -99,6 +105,15 @@ export function getCoverage(timetables) {
   }
 }
 
+/** Where to open: today, Monday when it is a weekend, or the last known week. */
+export function getFirstDay(timetables, now) {
+  const { from, to } = getCoverage(timetables)
+  const today = getWeekday(now) >= WORK_DAYS ? addDays(getMonday(now), 7) : now
+  const key = toDateKey(today)
+  if (key < from) return parseDateKey(from)
+  return to && toDateKey(now) > to ? getMonday(parseDateKey(to)) : today
+}
+
 function isMyPart(lesson, timetable, name, chosen) {
   const part = lesson.groups.find((group) => group.name === name)?.part
   if (!part || !chosen?.length) return true
@@ -127,6 +142,47 @@ export function getLessonsOn(timetables, dateKey, filter) {
       isExam: timetable.is_exam,
     }))
     .filter((lesson) => lesson.start && lesson.end)
+}
+
+/**
+ * Puts professors' changes (posts of the "change" kind) into the lessons of a
+ * day. A lesson that moved stays in its old place, crossed out, and also appears
+ * in the new one.
+ */
+export function applyChanges(lessons, changes, dateKey) {
+  const stay = lessons.map((lesson) => {
+    const change = changes.find(
+      (post) =>
+        post.lessonDate === dateKey &&
+        post.subject === lesson.subject &&
+        post.change.lesson.first === lesson.first &&
+        lesson.teachers.includes(post.author),
+    )
+    if (!change) return lesson
+    return { ...lesson, change, rooms: change.change.type === 'room' ? [change.change.to.room] : lesson.rooms }
+  })
+  const arrive = changes
+    .filter((post) => post.change.type === 'moved' && post.change.to.date === dateKey)
+    .map((change) => ({
+      ...change.change.to,
+      subject: change.subject,
+      teachers: [change.author],
+      rooms: [change.change.to.room],
+      groups: change.audience,
+      isMoved: true,
+      change,
+    }))
+  return [...stay, ...arrive]
+}
+
+/** The lesson does not take place at this time: cancelled or moved away. */
+export function isLessonOff(lesson) {
+  return Boolean(lesson.change) && !lesson.isMoved && lesson.change.change.type !== 'room'
+}
+
+/** "23-dekabr, 14:00" for { date, start }. */
+export function getWhenText({ date, start }, languageCode) {
+  return `${formatDisplayDate(parseDateKey(date), languageCode, { day: 'numeric', month: 'long' })}, ${shortTime(start)}`
 }
 
 function getEventMinutes(event) {

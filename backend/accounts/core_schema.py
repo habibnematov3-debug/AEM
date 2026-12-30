@@ -2,9 +2,98 @@ import logging
 
 from django.db import connection
 
+from .models import Notification
+
 
 logger = logging.getLogger(__name__)
 
+
+_NOTIFICATION_TYPES = ', '.join(f"'{value}'" for value in Notification.Types.values)
+
+# Replaces the list of allowed notification types, but only when it is out of date.
+NOTIFICATION_TYPES_STATEMENT = f"""
+    DO $$
+    BEGIN
+        IF NOT EXISTS (
+            SELECT 1 FROM pg_constraint
+            WHERE conname = 'chk_notifications_type'
+              AND conrelid = 'notifications'::regclass
+              AND position('''{Notification.Types.CABINET.value}''' IN pg_get_constraintdef(oid)) > 0
+        ) THEN
+            ALTER TABLE notifications DROP CONSTRAINT IF EXISTS chk_notifications_type;
+            ALTER TABLE notifications ADD CONSTRAINT chk_notifications_type
+                CHECK (notification_type IN ({_NOTIFICATION_TYPES}));
+        END IF;
+    END $$
+"""
+
+# Professors, curators and what they send to study groups.
+CABINET_SCHEMA_STATEMENTS = (
+    'ALTER TABLE users ADD COLUMN IF NOT EXISTS group_confirmed_at TIMESTAMPTZ NULL',
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS teacher_name VARCHAR(120) NOT NULL DEFAULT ''",
+    'ALTER TABLE users ADD COLUMN IF NOT EXISTS teacher_confirmed_at TIMESTAMPTZ NULL',
+    # Two people cannot both be the same professor.
+    (
+        'CREATE UNIQUE INDEX IF NOT EXISTS uq_users_confirmed_teacher '
+        'ON users (teacher_name) WHERE teacher_confirmed_at IS NOT NULL'
+    ),
+    'CREATE INDEX IF NOT EXISTS idx_users_study_group ON users (study_group)',
+    """
+    CREATE TABLE IF NOT EXISTS group_curators (
+        group_name VARCHAR(40) PRIMARY KEY,
+        user_id BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    'CREATE INDEX IF NOT EXISTS idx_group_curators_user ON group_curators (user_id)',
+    """
+    CREATE TABLE IF NOT EXISTS group_posts (
+        id BIGSERIAL PRIMARY KEY,
+        author_id BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        kind VARCHAR(20) NOT NULL,
+        subject VARCHAR(200) NOT NULL DEFAULT '',
+        title VARCHAR(200) NOT NULL DEFAULT '',
+        body TEXT NOT NULL DEFAULT '',
+        due_on DATE NULL,
+        lesson_date DATE NULL,
+        change JSONB NULL,
+        event_id BIGINT NULL REFERENCES events (id) ON DELETE CASCADE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT chk_group_posts_kind CHECK (kind IN ('task', 'material', 'change', 'message'))
+    )
+    """,
+    'CREATE INDEX IF NOT EXISTS idx_group_posts_author ON group_posts (author_id, created_at DESC)',
+    'CREATE INDEX IF NOT EXISTS idx_group_posts_lesson_date ON group_posts (lesson_date) WHERE lesson_date IS NOT NULL',
+    """
+    CREATE TABLE IF NOT EXISTS group_post_audience (
+        id BIGSERIAL PRIMARY KEY,
+        post_id BIGINT NOT NULL REFERENCES group_posts (id) ON DELETE CASCADE,
+        group_name VARCHAR(40) NOT NULL,
+        part VARCHAR(40) NOT NULL DEFAULT '',
+        other_parts JSONB NOT NULL DEFAULT '[]'::jsonb,
+        CONSTRAINT uq_group_post_audience UNIQUE (post_id, group_name, part)
+    )
+    """,
+    'CREATE INDEX IF NOT EXISTS idx_group_post_audience_group ON group_post_audience (group_name, post_id)',
+    """
+    CREATE TABLE IF NOT EXISTS group_post_files (
+        id BIGSERIAL PRIMARY KEY,
+        post_id BIGINT NOT NULL REFERENCES group_posts (id) ON DELETE CASCADE,
+        name VARCHAR(200) NOT NULL,
+        size BIGINT NOT NULL,
+        path VARCHAR(300) NOT NULL UNIQUE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    'CREATE INDEX IF NOT EXISTS idx_group_post_files_post ON group_post_files (post_id)',
+    # Closed on Supabase's own API, as below.
+    'ALTER TABLE group_curators ENABLE ROW LEVEL SECURITY',
+    'ALTER TABLE group_posts ENABLE ROW LEVEL SECURITY',
+    'ALTER TABLE group_post_audience ENABLE ROW LEVEL SECURITY',
+    'ALTER TABLE group_post_files ENABLE ROW LEVEL SECURITY',
+    NOTIFICATION_TYPES_STATEMENT,
+)
 
 # Email confirmation, password reset, session revocation, super admins and study
 # groups. Shared with the bootstrap_schema command. Every statement is safe to run
@@ -82,20 +171,7 @@ def ensure_core_schema() -> bool:
                 REFERENCES events (id)
                 ON DELETE CASCADE,
             CONSTRAINT chk_notifications_type
-                CHECK (
-                    notification_type IN (
-                        'event_approved',
-                        'event_rejected',
-                        'participation_joined',
-                        'participation_waitlisted',
-                        'participation_cancelled',
-                        'waitlist_promoted',
-                        'event_reminder',
-                        'admin_broadcast',
-                        'event_updated',
-                        'event_cancelled'
-                    )
-                )
+                CHECK (notification_type IN (""" + _NOTIFICATION_TYPES + """))
         )
         """,
         'ALTER TABLE notifications ADD COLUMN IF NOT EXISTS read_at TIMESTAMPTZ NULL',
@@ -113,6 +189,7 @@ def ensure_core_schema() -> bool:
             'ON participations (event_id, status, joined_at)'
         ),
         *AUTH_SCHEMA_STATEMENTS,
+        *CABINET_SCHEMA_STATEMENTS,
     )
 
     try:

@@ -4,6 +4,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useI18n } from '../i18n/LanguageContext'
 import { formatDisplayDate } from '../i18n/formatDate'
 import { useWebSocket } from '../hooks/useWebSocket'
+import { hasCabinet } from '../utils/cabinet'
 import { signInPath } from '../utils/joinIntent'
 import LanguageSelect from './LanguageSelect'
 import '../styles/header.css'
@@ -121,6 +122,7 @@ function Header({
     { to: '/students', label: t('common.events'), active: pathname === '/students' || pathname.startsWith('/events/') },
     { to: '/timetable', label: t('header.timetable') },
     { to: '/campus', label: t('header.campus') },
+    ...(hasCabinet(currentUser) ? [{ to: '/cabinet', label: t('header.cabinet') }] : []),
     ...(isSignedIn
       ? [
           { to: '/joined-events', label: t('header.tabTickets') },

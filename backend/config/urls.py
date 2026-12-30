@@ -31,6 +31,18 @@ from accounts.views import (
     TimetableAPIView,
 )
 
+from accounts.cabinet_views import (
+    AdminUserCabinetAPIView,
+    CabinetFileAPIView,
+    CabinetFileListAPIView,
+    CabinetHomeAPIView,
+    CabinetPostAPIView,
+    CabinetPostListAPIView,
+    CabinetTeacherAPIView,
+    CuratorGroupAPIView,
+    CuratorGroupMemberAPIView,
+    GroupFeedAPIView,
+)
 from accounts.cron_views import process_scheduled_broadcasts_cron, send_event_reminders_cron
 
 urlpatterns = [
@@ -86,12 +98,26 @@ urlpatterns = [
         name='notifications-read',
     ),
     path('api/participations/me/', MyParticipationListAPIView.as_view(), name='participations-me'),
+    path('api/cabinet/', CabinetHomeAPIView.as_view(), name='cabinet'),
+    path('api/cabinet/teacher/', CabinetTeacherAPIView.as_view(), name='cabinet-teacher'),
+    path('api/cabinet/posts/', CabinetPostListAPIView.as_view(), name='cabinet-posts'),
+    path('api/cabinet/posts/<int:post_id>/', CabinetPostAPIView.as_view(), name='cabinet-post'),
+    path('api/cabinet/files/', CabinetFileListAPIView.as_view(), name='cabinet-files'),
+    path('api/cabinet/files/<int:file_id>/', CabinetFileAPIView.as_view(), name='cabinet-file'),
+    path('api/cabinet/feed/', GroupFeedAPIView.as_view(), name='cabinet-feed'),
+    path('api/cabinet/groups/<str:group_name>/', CuratorGroupAPIView.as_view(), name='cabinet-group'),
+    path(
+        'api/cabinet/groups/<str:group_name>/members/<int:user_id>/',
+        CuratorGroupMemberAPIView.as_view(),
+        name='cabinet-group-member',
+    ),
     path('api/admin/dashboard/', AdminDashboardAPIView.as_view(), name='admin-dashboard'),
     path('api/admin/activity/', AdminActivityAPIView.as_view(), name='admin-activity'),
     path('api/admin/events/', AdminEventListAPIView.as_view(), name='admin-events'),
     path('api/admin/reminders/send/', AdminReminderDispatchAPIView.as_view(), name='admin-reminders-send'),
     path('api/admin/users/', AdminUserListAPIView.as_view(), name='admin-users'),
     path('api/admin/users/<int:user_id>/', AdminUserUpdateAPIView.as_view(), name='admin-users-update'),
+    path('api/admin/users/<int:user_id>/cabinet/', AdminUserCabinetAPIView.as_view(), name='admin-user-cabinet'),
     path('api/admin/broadcasts/', AdminBroadcastListCreateAPIView.as_view(), name='admin-broadcasts'),
     path(
         'api/admin/broadcasts/<int:broadcast_id>/',

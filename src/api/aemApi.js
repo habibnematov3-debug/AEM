@@ -121,6 +121,10 @@ function normalizeUser(rawUser) {
     // null: not asked yet; '': has no group.
     studyGroup: rawUser.study_group,
     studyParts: rawUser.study_parts ?? [],
+    // The professor's name in the timetable; `isTeacher` after it is confirmed.
+    teacherName: rawUser.teacher_name ?? '',
+    isTeacher: rawUser.is_teacher ?? false,
+    curatorGroups: rawUser.curator_groups ?? [],
     isActive: rawUser.is_active ?? true,
     createdAt: rawUser.created_at ?? null,
     settings: {
@@ -212,6 +216,9 @@ function normalizeAdminUser(rawUser) {
     isOwner: rawUser.is_owner ?? false,
     isSuperAdmin: rawUser.is_super_admin ?? false,
     studyGroup: rawUser.study_group ?? '',
+    teacherName: rawUser.teacher_name ?? '',
+    isTeacher: rawUser.is_teacher ?? false,
+    curatorGroups: rawUser.curator_groups ?? [],
     isActive: rawUser.is_active ?? true,
     isOnline: rawUser.is_online ?? false,
     lastSeenAt: rawUser.last_seen_at ?? null,
@@ -348,7 +355,7 @@ export async function fetchTimetables() {
   return (await response.json()).timetables
 }
 
-async function apiRequest(path, options = {}) {
+export async function apiRequest(path, options = {}) {
   const { timeoutMs = API_TIMEOUT_MS, ...requestOptions } = options
   const method = String(options.method ?? 'GET').toUpperCase()
   const canRetry = method === 'GET' || method === 'HEAD'
@@ -608,6 +615,14 @@ export async function saveStudyGroup({ studyGroup, studyParts }) {
     body: JSON.stringify({ study_group: studyGroup, study_parts: studyParts }),
   })
   storeCurrentUser(normalizeUser(payload.user))
+}
+
+/** "I am this professor"; an empty name takes the request back. */
+export async function requestTeacher(name) {
+  const payload = await apiRequest('/api/cabinet/teacher/', { method: 'PUT', body: JSON.stringify({ name }) })
+  const user = normalizeUser(payload.user)
+  storeCurrentUser(user)
+  return user
 }
 
 export async function fetchMyNotifications(limit = 20) {
@@ -886,6 +901,7 @@ export async function fetchAdminDashboard() {
     activityTimeline: (payload.activity_timeline ?? []).map(normalizeDashboardActivityPoint),
     recentEvents: (payload.recent_events ?? []).map(normalizeEvent),
     recentUsers: (payload.recent_users ?? []).map(normalizeAdminUser),
+    teacherRequests: payload.teacher_requests ?? 0,
     recentParticipations: (payload.recent_participations ?? []).map(normalizeParticipationActivity),
   }
 }

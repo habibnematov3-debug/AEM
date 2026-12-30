@@ -57,7 +57,18 @@ class UserSettingsSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class CuratorGroupsField(serializers.Field):
+    """Names of the groups a user looks after."""
+
+    def __init__(self, **kwargs):
+        super().__init__(source='curated_groups', read_only=True, **kwargs)
+
+    def to_representation(self, value):
+        return sorted(item.group_name for item in value.all())
+
+
 class CurrentUserSerializer(serializers.ModelSerializer):
+    curator_groups = CuratorGroupsField()
     settings = UserSettingsSerializer(read_only=True)
     created_events_count = serializers.SerializerMethodField()
     joined_events_count = serializers.SerializerMethodField()
@@ -89,6 +100,9 @@ class CurrentUserSerializer(serializers.ModelSerializer):
             'is_active',
             'study_group',
             'study_parts',
+            'teacher_name',
+            'is_teacher',
+            'curator_groups',
             'created_at',
             'settings',
             'created_events_count',
@@ -105,6 +119,7 @@ class CurrentUserSerializer(serializers.ModelSerializer):
 
 
 class AdminUserSerializer(serializers.ModelSerializer):
+    curator_groups = CuratorGroupsField()
     created_events_count = serializers.SerializerMethodField()
     joined_events_count = serializers.SerializerMethodField()
     profile_image_url = serializers.SerializerMethodField()
@@ -145,6 +160,9 @@ class AdminUserSerializer(serializers.ModelSerializer):
             'is_super_admin',
             'is_active',
             'study_group',
+            'teacher_name',
+            'is_teacher',
+            'curator_groups',
             'is_online',
             'last_seen_at',
             'created_at',
@@ -267,8 +285,13 @@ class ProfileUpdateSerializer(serializers.Serializer):
 
         user_fields = [name for name in ('full_name', 'study_group', 'study_parts') if name in validated_data]
         if user_fields:
+            is_new_group = validated_data.get('study_group', instance.study_group) != instance.study_group
             for name in user_fields:
                 setattr(instance, name, validated_data[name])
+            if is_new_group:
+                # The curator of the new group has not seen this person yet.
+                instance.group_confirmed_at = None
+                user_fields.append('group_confirmed_at')
             instance.updated_at = now
             instance.save(update_fields=[*user_fields, 'updated_at'])
 

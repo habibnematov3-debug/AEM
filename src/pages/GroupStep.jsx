@@ -1,24 +1,187 @@
 import { useEffect, useMemo, useState } from 'react'
 
+import { requestTeacher } from '../api/aemApi'
 import LanguageSelect from '../components/LanguageSelect'
 import PageSEO from '../components/PageSEO'
 import { useTimetables } from '../hooks/useTimetable'
 import { useI18n } from '../i18n/LanguageContext'
-import { getGroups } from '../utils/timetable'
+import { getErrorText } from '../utils/cabinet'
+import { getGroups, getTeachers } from '../utils/timetable'
 import '../styles/events-wall.css'
 import '../styles/timetable.css'
 import '../styles/group-step.css'
 
-/** Asks for the study group: once after signing up, and again from the profile. */
-function GroupStep({ group, onSave, onLater, onBack, onChangeLanguage }) {
+/**
+ * Asks for the study group: once after signing up, and again from the profile.
+ * A professor picks their own name instead and waits for an administrator.
+ */
+function GroupStep({ teacherName, onChangeLanguage, onTeacher, ...props }) {
+  const { t } = useI18n()
+  // Somebody who asked and closed the page without continuing sees the answer again.
+  const [mode, setMode] = useState(teacherName && !props.onBack ? 'sent' : 'student')
+
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [mode])
+
+  return (
+    <div className="group-step">
+      <PageSEO title={t('groupStep.title')} description={t('timetable.description')} path="/timetable" noindex />
+      <header className="group-step__head">
+        <img src="/logo.png" alt="AEM" width="44" height="44" />
+        <LanguageSelect onChange={onChangeLanguage} />
+      </header>
+
+      {mode === 'sent' ? (
+        <section className="group-step__sent">
+          <h1>{t('groupStep.teacherSent')}</h1>
+          <p>{t('groupStep.teacherSentHelp')}</p>
+          <strong>{teacherName}</strong>
+          <button type="button" className="button button--primary" onClick={() => (props.onBack ? props.onBack() : props.onSave(null))}>
+            {t('groupStep.submit')}
+          </button>
+        </section>
+      ) : (
+        <>
+          {teacherName ? null : (
+            <div className="segmented group-step__who">
+              {['student', 'teacher'].map((value) => (
+                <button key={value} type="button" aria-pressed={mode === value} onClick={() => setMode(value)}>
+                  {t(value === 'student' ? 'groupStep.iStudy' : 'groupStep.iTeach')}
+                </button>
+              ))}
+            </div>
+          )}
+          {mode === 'teacher' ? (
+            <TeacherChoice
+              onBack={props.onBack}
+              onSent={(user) => {
+                setMode('sent')
+                onTeacher(user)
+              }}
+            />
+          ) : (
+            <GroupChoice {...props} />
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
+function LoadState({ hasFailed, retry }) {
+  const { t } = useI18n()
+  if (!hasFailed) {
+    return (
+      <div className="tt-loading" role="status">
+        <span className="sr-only">{t('common.loadingPage')}</span>
+      </div>
+    )
+  }
+  return (
+    <div className="group-step__failed" role="alert">
+      <p>{t('groupStep.failed')}</p>
+      <button type="button" className="button button--outline button--small" onClick={retry}>
+        {t('common.retry')}
+      </button>
+    </div>
+  )
+}
+
+function TeacherChoice({ onSent, onBack }) {
+  const { t } = useI18n()
+  const { timetables, hasFailed, retry } = useTimetables()
+  const [query, setQuery] = useState('')
+  const [picked, setPicked] = useState('')
+  const [problem, setProblem] = useState('')
+  const [isBusy, setIsBusy] = useState(false)
+
+  const names = useMemo(() => {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+    const all = timetables ? getTeachers(timetables) : []
+    return all.filter((name) => words.every((word) => name.toLowerCase().includes(word)))
+  }, [query, timetables])
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    setIsBusy(true)
+    setProblem('')
+    try {
+      onSent(await requestTeacher(picked))
+    } catch (error) {
+      setProblem(getErrorText(t, error))
+      setIsBusy(false)
+    }
+  }
+
+  return (
+    <form className="group-step__form" onSubmit={handleSubmit}>
+      <div className="group-step__intro">
+        <h1>{t('groupStep.teacherTitle')}</h1>
+        <p>{t('groupStep.teacherHelp')}</p>
+      </div>
+      {timetables ? (
+        <>
+          <div className="tt-finder__tools">
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter') return
+                event.preventDefault()
+                if (names.length === 1) setPicked(names[0])
+              }}
+              placeholder={t('groupStep.teacherSearch')}
+              aria-label={t('groupStep.teacherSearch')}
+            />
+          </div>
+          <div className="tt-names tt-names--teacher">
+            {names.length ? null : <p className="tt-quiet">{t('timetable.nothingFound')}</p>}
+            <ul>
+              {names.map((name) => (
+                <li key={name}>
+                  <button type="button" aria-pressed={name === picked} onClick={() => setPicked(name)}>
+                    {name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </>
+      ) : (
+        <LoadState hasFailed={hasFailed} retry={retry} />
+      )}
+      <div className="group-step__bar">
+        {problem ? (
+          <p className="group-step__problem" role="alert">
+            {problem}
+          </p>
+        ) : picked ? (
+          <div className="group-step__chosen">
+            <strong>{picked}</strong>
+          </div>
+        ) : null}
+        <div className="group-step__actions">
+          {onBack ? (
+            <button type="button" className="button button--outline" onClick={onBack}>
+              {t('timetable.back')}
+            </button>
+          ) : null}
+          <button type="submit" className="button button--primary" disabled={!picked || isBusy}>
+            {t('groupStep.teacherSubmit')}
+          </button>
+        </div>
+      </div>
+    </form>
+  )
+}
+
+function GroupChoice({ group, onSave, onLater, onBack }) {
   const { t } = useI18n()
   const { timetables, hasFailed, retry } = useTimetables()
   const [query, setQuery] = useState('')
   const [picked, setPicked] = useState(group)
-
-  useEffect(() => {
-    window.scrollTo(0, 0)
-  }, [])
 
   const groups = useMemo(() => (timetables ? getGroups(timetables) : []), [timetables])
   const rows = useMemo(() => {
@@ -47,29 +210,14 @@ function GroupStep({ group, onSave, onLater, onBack, onChangeLanguage }) {
   }
 
   return (
-    <form className="group-step" onSubmit={handleSubmit}>
-      <PageSEO title={t('groupStep.title')} description={t('timetable.description')} path="/timetable" noindex />
-      <header className="group-step__head">
-        <img src="/logo.png" alt="AEM" width="44" height="44" />
-        <LanguageSelect onChange={onChangeLanguage} />
-      </header>
-
+    <form className="group-step__form" onSubmit={handleSubmit}>
       <div className="group-step__intro">
         <h1>{t('groupStep.title')}</h1>
         <p>{t('groupStep.help')}</p>
       </div>
 
-      {hasFailed ? (
-        <div className="group-step__failed" role="alert">
-          <p>{t('groupStep.failed')}</p>
-          <button type="button" className="button button--outline button--small" onClick={retry}>
-            {t('common.retry')}
-          </button>
-        </div>
-      ) : !timetables ? (
-        <div className="tt-loading" role="status">
-          <span className="sr-only">{t('common.loadingPage')}</span>
-        </div>
+      {!timetables ? (
+        <LoadState hasFailed={hasFailed} retry={retry} />
       ) : (
         <>
           <div className="tt-finder__tools">

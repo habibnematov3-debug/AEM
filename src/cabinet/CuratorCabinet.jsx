@@ -1,0 +1,165 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+
+import { confirmGroupMembers, fetchGroupMembers, removeGroupMember } from '../api/cabinetApi'
+import { MessageList } from '../components/GroupPosts'
+import SectionTabs from '../components/SectionTabs'
+import { useI18n } from '../i18n/LanguageContext'
+import { getErrorText } from '../utils/cabinet'
+import FormWindow from './FormWindow'
+import GroupEvents from './GroupEvents'
+import GroupMembers from './GroupMembers'
+import PostForm from './PostForm'
+
+const TABS = ['group', 'messages', 'events']
+
+/** The people, messages and events of one group. */
+function CuratorCabinet({ groups, groupName, onChangeGroup, tab: linkedTab, onChangeTab, timetables, events, cabinet, renderOwnActions, say }) {
+  const { t } = useI18n()
+  const { posts, memberCounts } = cabinet.data
+  const [loaded, setLoaded] = useState({ groupName: '', members: null })
+  const [hasFailed, setHasFailed] = useState(false)
+  const [form, setForm] = useState(null)
+  const [invited, setInvited] = useState(null)
+  const [leaving, setLeaving] = useState(null)
+  const tab = TABS.includes(linkedTab) ? linkedTab : 'group'
+  const members = loaded.groupName === groupName ? loaded.members : null
+
+  const load = useCallback(() => {
+    fetchGroupMembers(groupName)
+      .then((list) => {
+        setLoaded({ groupName, members: list })
+        setHasFailed(false)
+      })
+      .catch(() => setHasFailed(true))
+  }, [groupName])
+  useEffect(load, [load])
+
+  const messages = posts.filter((post) => post.kind === 'message' && post.audience.some((item) => item.name === groupName))
+  const teaching = [{ subject: '', groups: groups.map((name) => ({ name, part: '' })) }]
+
+  async function save(post, id) {
+    await cabinet.save(post, id)
+    say(t(id ? 'cabinet.saved' : 'cabinet.sent'))
+  }
+
+  async function confirm(ids) {
+    try {
+      setLoaded({ groupName, members: await confirmGroupMembers(groupName, ids) })
+    } catch (error) {
+      say(getErrorText(t, error), true)
+    }
+  }
+
+  return (
+    <>
+      {groups.length > 1 ? (
+        <div className="cab-chips" role="group" aria-label={t('cabinet.group.pick')}>
+          {groups.map((name) => (
+            <button key={name} type="button" aria-pressed={name === groupName} onClick={() => onChangeGroup(name)}>
+              {name}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      <div className="cab-bar">
+        <SectionTabs
+          label={t('cabinet.sections')}
+          value={tab}
+          onChange={onChangeTab}
+          tabs={TABS.map((value) => ({ value, label: t(`cabinet.tabs.${value}`) }))}
+        />
+        {tab === 'messages' ? (
+          <button type="button" className="button button--primary" onClick={() => setForm({})}>
+            {t('cabinet.messages.add')}
+          </button>
+        ) : (
+          <Link to={`/timetable?${new URLSearchParams({ group: groupName })}`} className="button button--outline">
+            {t('cabinet.group.timetable')}
+          </Link>
+        )}
+      </div>
+
+      {tab === 'messages' ? (
+        <MessageList messages={messages} isOwn renderActions={(post) => renderOwnActions(post, post.event ? null : () => setForm({ post }))} />
+      ) : hasFailed ? (
+        <div className="tt-empty" role="alert">
+          <p>{t('cabinet.errors.failed')}</p>
+          <button type="button" className="button button--outline button--small" onClick={load}>
+            {t('common.retry')}
+          </button>
+        </div>
+      ) : !members ? (
+        <div className="tt-loading" role="status" aria-label={t('common.loadingPage')} />
+      ) : tab === 'group' ? (
+        <GroupMembers groupName={groupName} members={members} onConfirm={confirm} onRemove={setLeaving} />
+      ) : (
+        <GroupEvents members={members} events={events} messages={messages} onInvite={setInvited} />
+      )}
+
+      {form ? (
+        <PostForm
+          kind="message"
+          post={form.post}
+          teaching={teaching}
+          startGroups={[groupName]}
+          timetables={timetables}
+          memberCounts={memberCounts}
+          onSave={save}
+          onClose={() => setForm(null)}
+        />
+      ) : null}
+      {invited ? (
+        <InvitationForm
+          event={invited}
+          groupName={groupName}
+          count={memberCounts[groupName] ?? 0}
+          onSend={(body) => save({ kind: 'message', eventId: Number(invited.id), body, audience: [{ name: groupName, part: '' }], files: [] })}
+          onClose={() => setInvited(null)}
+        />
+      ) : null}
+      {leaving ? (
+        <FormWindow
+          size="md"
+          isDanger
+          title={t('cabinet.group.removeTitle', { name: leaving.name, group: groupName })}
+          subtitle={t('cabinet.group.removeHelp')}
+          submitLabel={t('cabinet.group.remove')}
+          onSubmit={async () => {
+            await removeGroupMember(groupName, leaving.id)
+            setLoaded({ groupName, members: members.filter((member) => member.id !== leaving.id) })
+            // The number of people a message goes to has changed too.
+            cabinet.reload()
+            say(t('cabinet.group.removed', { name: leaving.name }))
+          }}
+          onClose={() => setLeaving(null)}
+        />
+      ) : null}
+    </>
+  )
+}
+
+function InvitationForm({ event, groupName, count, onSend, onClose }) {
+  const { t } = useI18n()
+  const [body, setBody] = useState('')
+  return (
+    <FormWindow
+      size="md"
+      title={t('cabinet.events.inviteTitle', { group: groupName })}
+      subtitle={event.title}
+      submitLabel={t('cabinet.events.submit')}
+      note={t('cabinet.willGet', { count })}
+      isDirty={Boolean(body)}
+      onSubmit={() => onSend(body)}
+      onClose={onClose}
+    >
+      <label className="cab-field">
+        <span className="cab-field__label">{t('cabinet.change.note')}</span>
+        <textarea value={body} rows={3} maxLength={1000} placeholder={t('cabinet.change.noteHelp')} onChange={(change) => setBody(change.target.value)} />
+      </label>
+    </FormWindow>
+  )
+}
+
+export default CuratorCabinet

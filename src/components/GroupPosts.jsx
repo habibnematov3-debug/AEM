@@ -1,0 +1,176 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+
+import { downloadFile } from '../api/cabinetApi'
+import { formatDisplayDate, getDayAndMonth } from '../i18n/formatDate'
+import { useI18n } from '../i18n/LanguageContext'
+import { describeChange, formatSize, getAudienceNames, getDue, getErrorText, groupBySubject, splitTasks } from '../utils/cabinet'
+import { getWhenText, parseDateKey } from '../utils/timetable'
+import '../styles/group-posts.css'
+
+const LINK = /(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)])/
+
+function PostText({ text }) {
+  return (
+    <p className="post__text">
+      {text.split(LINK).map((part, index) =>
+        // Every second piece is what LINK matched.
+        index % 2 ? (
+          <a key={index} href={part} target="_blank" rel="noreferrer">
+            {part.replace(/^https?:\/\/(www\.)?/, '')}
+          </a>
+        ) : (
+          part
+        ),
+      )}
+    </p>
+  )
+}
+
+function FileButton({ file }) {
+  const { languageCode, t } = useI18n()
+  const [problem, setProblem] = useState('')
+  const [isBusy, setIsBusy] = useState(false)
+
+  async function handleClick() {
+    setIsBusy(true)
+    setProblem('')
+    try {
+      await downloadFile(file.id)
+    } catch (error) {
+      setProblem(getErrorText(t, error))
+    } finally {
+      setIsBusy(false)
+    }
+  }
+
+  return (
+    <li>
+      <button type="button" className="post__file" onClick={handleClick} disabled={isBusy} aria-label={t('cabinet.files.open', { name: file.name })}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14" />
+        </svg>
+        <span>{file.name}</span>
+        <small>{formatSize(file.size, languageCode)}</small>
+      </button>
+      {problem ? (
+        <p className="post__problem" role="alert">
+          {problem}
+        </p>
+      ) : null}
+    </li>
+  )
+}
+
+function DueDate({ dueOn }) {
+  const { languageCode, t } = useI18n()
+  const { day, month } = getDayAndMonth(dueOn, languageCode)
+  const { state } = getDue(dueOn, t, languageCode)
+  return (
+    <span className={`post__date post__date--${state}`} aria-hidden="true">
+      <b>{day}</b>
+      {month}
+    </span>
+  )
+}
+
+function getEventText({ eventDate, startTime, location }, languageCode) {
+  const when = startTime
+    ? getWhenText({ date: eventDate, start: startTime }, languageCode)
+    : formatDisplayDate(parseDateKey(eventDate), languageCode, { day: 'numeric', month: 'long' })
+  return [when, location].filter(Boolean).join(', ')
+}
+
+/** Where the post comes from; its author sees instead who got it and when. */
+function getSource(post, isOwn, t, languageCode, hasSubject) {
+  const date = formatDisplayDate(post.createdAt, languageCode, { day: 'numeric', month: 'long' })
+  const parts = isOwn
+    ? [t('cabinet.forGroups', { groups: getAudienceNames(post.audience) }), t('cabinet.sentOn', { date })]
+    : // The date it was sent matters only when the post has no date of its own.
+      [post.author, post.dueOn || post.change || post.event ? '' : date]
+  return [hasSubject ? post.subject : '', ...parts].filter(Boolean).join(', ')
+}
+
+/**
+ * One homework, file set, message or lesson change. `actions` are the author's
+ * own buttons.
+ */
+export function PostCard({ post, isOwn = false, hasSubject = true, actions }) {
+  const { languageCode, t } = useI18n()
+  const special = post.change
+    ? describeChange(post, t, languageCode)
+    : post.event && { title: t('cabinet.events.invitation', { title: post.title }), details: getEventText(post.event, languageCode) }
+  const title = special?.title ?? post.title
+  const due = post.dueOn ? getDue(post.dueOn, t, languageCode) : null
+
+  return (
+    <li className={due ? 'post post--dated' : 'post'}>
+      {due ? <DueDate dueOn={post.dueOn} /> : null}
+      <div className="post__main">
+        <h3>{post.event ? <Link to={`/events/${post.event.id}`}>{title}</Link> : title}</h3>
+        {due ? <p className={`post__due post__due--${due.state}`}>{due.text}</p> : null}
+        <p className="post__source">
+          {special ? `${special.details}, ` : ''}
+          {getSource(post, isOwn, t, languageCode, hasSubject && !special)}
+        </p>
+        {post.body ? <PostText text={post.body} /> : null}
+        {post.files.length ? (
+          <ul className="post__files">
+            {post.files.map((file) => (
+              <FileButton key={file.id} file={file} />
+            ))}
+          </ul>
+        ) : null}
+      </div>
+      {actions ? <div className="post__actions">{actions}</div> : null}
+    </li>
+  )
+}
+
+/** Homework: what is still due, and older ones folded away. */
+export function TaskList({ tasks, isOwn, renderActions }) {
+  const { t } = useI18n()
+  const { open, past } = splitTasks(tasks)
+  const renderTask = (task) => <PostCard key={task.id} post={task} isOwn={isOwn} actions={renderActions?.(task)} />
+  if (!tasks.length) return <p className="tt-empty">{t('cabinet.tasks.empty')}</p>
+  return (
+    <>
+      {open.length ? <ul className="posts">{open.map(renderTask)}</ul> : <p className="tt-empty">{t('cabinet.tasks.emptyOpen')}</p>}
+      {past.length ? (
+        <details className="posts-past">
+          <summary>{t('cabinet.tasks.past', { count: past.length })}</summary>
+          <ul className="posts">{past.map(renderTask)}</ul>
+        </details>
+      ) : null}
+    </>
+  )
+}
+
+/** Lesson files, subject by subject. */
+export function MaterialList({ materials, isOwn, renderActions }) {
+  const { t } = useI18n()
+  if (!materials.length) return <p className="tt-empty">{t('cabinet.files.empty')}</p>
+  return groupBySubject(materials).map(([subject, posts]) => (
+    <section key={subject} className="posts-subject">
+      <h2>{subject}</h2>
+      <ul className="posts">
+        {posts.map((post) => (
+          <PostCard key={post.id} post={post} isOwn={isOwn} hasSubject={false} actions={renderActions?.(post)} />
+        ))}
+      </ul>
+    </section>
+  ))
+}
+
+/** Curator's messages and invitations; students also see lesson changes here. */
+export function MessageList({ messages, isOwn, renderActions }) {
+  const { t } = useI18n()
+  if (!messages.length) return <p className="tt-empty">{t('cabinet.messages.empty')}</p>
+  return (
+    <ul className="posts">
+      {messages.map((post) => (
+        <PostCard key={post.id} post={post} isOwn={isOwn} actions={renderActions?.(post)} />
+      ))}
+    </ul>
+  )
+}

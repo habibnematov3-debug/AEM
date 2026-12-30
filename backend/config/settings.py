@@ -247,6 +247,8 @@ AEM_OWNER_EMAILS = tuple(
 AEM_SUPABASE_URL = get_str_env('AEM_SUPABASE_URL', 'https://fhsxccuuvgwttzuaqcpt.supabase.co')
 AEM_SUPABASE_SERVICE_KEY = get_str_env('AEM_SUPABASE_SERVICE_KEY', '')
 AEM_STORAGE_BUCKET = get_str_env('AEM_STORAGE_BUCKET', 'event-images')
+# Homework and lesson files. This bucket is private.
+AEM_FILES_BUCKET = get_str_env('AEM_FILES_BUCKET', 'group-files')
 
 # New accounts must use one of these email domains (subdomains included).
 # Any Gmail address works, and so does a university address.

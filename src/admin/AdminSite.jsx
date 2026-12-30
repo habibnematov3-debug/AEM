@@ -39,7 +39,7 @@ const PAGES = [
   { to: '/history', key: 'history', isForSuperAdmins: true },
 ]
 
-function Navigation({ pages, pendingCount }) {
+function Navigation({ pages, counts }) {
   const { t } = useI18n()
   return (
     <nav className="adm-nav" aria-label={t('admin.menu')}>
@@ -47,7 +47,7 @@ function Navigation({ pages, pendingCount }) {
         <NavLink key={page.key} to={page.to} end={page.to === '/'} className="adm-nav__link">
           <Icon name={page.key} />
           <span>{t(`admin.nav.${page.key}`)}</span>
-          {page.key === 'today' && pendingCount ? <b className="adm-nav__count">{pendingCount}</b> : null}
+          {counts[page.key] ? <b className="adm-nav__count">{counts[page.key]}</b> : null}
         </NavLink>
       ))}
     </nav>
@@ -246,7 +246,7 @@ function Workspace({ currentUser, onChangeLanguage, onLogout }) {
             <img src="/logo.png" alt="" width="36" height="36" />
             <span>{t('admin.brand')}</span>
           </NavLink>
-          <Navigation pages={pages} pendingCount={pendingCount} />
+          <Navigation pages={pages} counts={{ today: pendingCount, users: dashboard?.teacherRequests }} />
           <div className="adm-side__foot">
             <a className="adm-nav__link" href={publicSiteUrl} aria-label={t('admin.openSite')} title={t('admin.openSite')}>
               <Icon name="site" />

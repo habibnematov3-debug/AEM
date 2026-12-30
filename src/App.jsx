@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useEffectEvent, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useEffectEvent, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
 
 import {
@@ -17,6 +17,7 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
   participateInEvent,
+  requestTeacher,
   saveStudyGroup,
   signInUser,
   signInWithGoogleCredential,
@@ -29,6 +30,7 @@ import Header from './components/Header'
 import TabBar from './components/TabBar'
 import { LanguageProvider, useI18n } from './i18n/LanguageContext'
 import { getStoredLanguageCode } from './i18n/translations'
+import { hasCabinet } from './utils/cabinet'
 import { signInPath } from './utils/joinIntent'
 import { adminSiteUrl, isAdminSite } from './utils/site'
 import { getMyGroup, setMyGroup, subscribeToMyGroup } from './utils/timetable'
@@ -40,6 +42,7 @@ const LandingPage = lazy(() => import('./pages/LandingPage'))
 const AuthPage = lazy(() => import('./pages/AuthPage'))
 const CampusPage = lazy(() => import('./pages/CampusPage'))
 const TimetablePage = lazy(() => import('./pages/TimetablePage'))
+const CabinetPage = lazy(() => import('./cabinet/CabinetPage'))
 const GroupStep = lazy(() => import('./pages/GroupStep'))
 const StudentsPage = lazy(() => import('./pages/StudentsPage'))
 const JoinedEventsPage = lazy(() => import('./pages/JoinedEventsPage'))
@@ -154,6 +157,7 @@ function App() {
     location.pathname === '/students' ||
     location.pathname === '/campus' ||
     location.pathname === '/timetable' ||
+    location.pathname === '/cabinet' ||
     /^\/events\/[^/]+$/.test(location.pathname)
   // Which list the current page needs: everyone's events or the organizer's own.
   const eventsScope = isAdminSite ? '' : location.pathname === '/organizer' ? 'organizer' : isPublicListPage ? 'public' : ''
@@ -396,6 +400,13 @@ function App() {
     return result
   }
 
+  // An administrator may open the cabinet while the person is on the site.
+  const refreshCurrentUser = useCallback(() => {
+    fetchCurrentUser()
+      .then(setCurrentUser)
+      .catch(() => {})
+  }, [])
+
   /** `group` null means the person has no study group. */
   function handleSaveGroup(group) {
     const study = { studyGroup: group?.name ?? '', studyParts: group?.parts ?? [] }
@@ -525,6 +536,8 @@ function App() {
           <Suspense fallback={<LoadingCard />}>
             <GroupStep
               group={getMyGroup()}
+              teacherName={currentUser.teacherName}
+              onTeacher={setCurrentUser}
               onSave={handleSaveGroup}
               onLater={isGroupMissing ? () => setIsGroupPostponed(true) : undefined}
               onBack={isGroupMissing ? undefined : () => setIsChangingGroup(false)}
@@ -590,6 +603,14 @@ function App() {
               <Route path="/campus" element={<CampusPage events={pageEvents} />} />
               <Route path="/timetable" element={<TimetablePage events={pageEvents} isSignedIn={Boolean(currentUser)} />} />
               <Route
+                path="/cabinet"
+                element={
+                  <RequireAuth currentUser={currentUser} authReady={authReady}>
+                    <CabinetPage currentUser={currentUser} events={pageEvents} onRefreshUser={refreshCurrentUser} />
+                  </RequireAuth>
+                }
+              />
+              <Route
                 path="/joined-events"
                 element={
                   <RequireAuth currentUser={currentUser} authReady={authReady}>
@@ -651,6 +672,7 @@ function App() {
                       currentUser={currentUser}
                       onUpdateProfile={handleProfileUpdate}
                       onChangeGroup={() => setIsChangingGroup(true)}
+                      onWithdrawTeacher={() => requestTeacher('').then(setCurrentUser)}
                       onLogout={handleLogout}
                     />
                   </RequireAuth>
@@ -661,7 +683,7 @@ function App() {
             </Routes>
           </Suspense>
         </main>
-        {currentUser ? <TabBar /> : null}
+        {currentUser ? <TabBar hasCabinet={hasCabinet(currentUser)} /> : null}
       </div>
     </LanguageProvider>
   )

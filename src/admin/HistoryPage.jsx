@@ -16,6 +16,11 @@ const KNOWN = [
   'broadcast_sent',
   'broadcast_scheduled',
   'broadcast_cancelled',
+  'teacher_confirmed',
+  'teacher_rejected',
+  'teacher_removed',
+  'curator_assigned',
+  'curator_removed',
 ]
 
 function describe(row, t) {
@@ -24,6 +29,8 @@ function describe(row, t) {
     admin: row.adminName,
     title: details.title ?? details.event_title ?? '',
     user: details.name ?? details.user_name ?? '',
+    teacher: details.teacher ?? '',
+    groups: details.groups ?? '',
     action: row.action,
   }
   let key = KNOWN.includes(row.action) ? row.action : 'other'

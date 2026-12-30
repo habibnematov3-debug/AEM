@@ -1373,6 +1373,13 @@ class LookalikeEmailTests(AuthFlowTestCase):
         self.user.refresh_from_db()
         self.assertIsNone(self.user.google_sub)
 
+    def test_lookalike_address_with_the_right_password_does_not_sign_in(self):
+        response = self.log_in(self.LOOKALIKE, self.PASSWORD)
+
+        self.assertEqual((response.status_code, response.json().get('code')), (400, 'wrong_password'))
+        self.assertNotIn('auth_token', response.json())
+        self.assertEqual(self.log_in('Victim@Gmail.com', self.PASSWORD).status_code, 200)
+
     def test_real_address_still_works_in_any_letter_case(self):
         request = self.post('password-reset', {'email': 'Victim@Gmail.com'})
         self.assertEqual(mail.outbox[-1].to, [self.VICTIM])

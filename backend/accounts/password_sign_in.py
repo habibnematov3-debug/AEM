@@ -33,7 +33,7 @@ def _password_matches(user, password):
 def sign_in_with_password(request, email, password):
     counted = count_password_guess(request, email)
 
-    user = AEMUser.objects.filter(email__iexact=email).first()
+    user = AEMUser.find_by_email(email)
     if not _password_matches(user, password):
         raise PasswordSignInError('wrong_password')
 

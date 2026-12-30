@@ -4,6 +4,8 @@ from django.core.management.base import BaseCommand
 from django.db import connection, transaction
 import sqlparse
 
+from accounts.core_schema import AUTH_SCHEMA_STATEMENTS
+
 
 class Command(BaseCommand):
     help = 'Create the AEM MVP PostgreSQL schema in the current database if it does not exist.'
@@ -156,5 +158,8 @@ class Command(BaseCommand):
                     'CREATE INDEX IF NOT EXISTS idx_admin_audit_logs_created_at '
                     'ON admin_audit_logs (created_at DESC)'
                 )
+
+                for statement in AUTH_SCHEMA_STATEMENTS:
+                    cursor.execute(statement)
 
         self.stdout.write(self.style.SUCCESS('AEM schema synchronized successfully.'))

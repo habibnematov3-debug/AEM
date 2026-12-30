@@ -155,9 +155,12 @@ class AdminUserSerializer(serializers.ModelSerializer):
 
 
 class SignUpSerializer(serializers.Serializer):
+    """Checks a sign-up. The account is created once the emailed code is entered."""
+
     full_name = serializers.CharField(max_length=150)
     email = serializers.EmailField(max_length=254)
     password = serializers.CharField(write_only=True, min_length=8, trim_whitespace=False)
+    language_code = serializers.ChoiceField(choices=['en', 'ru', 'uz'], default='en')
 
     def validate_full_name(self, value):
         full_name = value.strip()
@@ -175,40 +178,42 @@ class SignUpSerializer(serializers.Serializer):
             raise serializers.ValidationError(
                 'This email can only be registered with "Sign in with Google".'
             )
-        if AEMUser.objects.filter(email__iexact=email).exists():
-            raise serializers.ValidationError('A user with this email already exists.')
+        # Whether the address already has an account is only told by email
+        # (see email_codes.py).
         return email
 
     def validate_password(self, value):
         validate_password(value)
         return value
 
-    @transaction.atomic
-    def create(self, validated_data):
-        now = timezone.now()
-        user = AEMUser(
-            full_name=validated_data['full_name'],
-            email=validated_data['email'],
-            role=AEMUser.Roles.STUDENT,
-            is_active=True,
-            last_seen_at=now,
-            created_at=now,
-            updated_at=now,
-        )
-        user.set_password(validated_data['password'])
-        user.save()
 
-        UserSettings.objects.create(
-            user=user,
-            notifications_enabled=True,
-            theme=UserSettings.Themes.LIGHT,
-            language_code='en',
-            profile_image_url=None,
-            created_at=now,
-            updated_at=now,
-        )
+class PendingCodeSerializer(serializers.Serializer):
+    verification_id = serializers.CharField(max_length=64)
 
-        return user
+
+class CodeConfirmationSerializer(PendingCodeSerializer):
+    # Mail apps copy codes with spaces around or inside them.
+    code = serializers.CharField(max_length=20)
+
+    def validate_code(self, value):
+        return ''.join(value.split())
+
+
+class PasswordResetRequestSerializer(serializers.Serializer):
+    email = serializers.EmailField(max_length=254)
+    language_code = serializers.ChoiceField(choices=['en', 'ru', 'uz'], default='en')
+
+    def validate_email(self, value):
+        return value.strip().lower()
+
+
+class PasswordResetConfirmSerializer(CodeConfirmationSerializer):
+    # Checked before the code, so a weak password does not use up a try.
+    password = serializers.CharField(write_only=True, min_length=8, trim_whitespace=False)
+
+    def validate_password(self, value):
+        validate_password(value)
+        return value
 
 
 class LoginSerializer(serializers.Serializer):

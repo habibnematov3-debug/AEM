@@ -53,6 +53,10 @@ class NotificationConsumer(AsyncWebsocketConsumer):
             'count': count
         }))
     
+    async def session_revoked(self, event):
+        """The token this socket was opened with stopped working."""
+        await self.close()
+
     @database_sync_to_async
     def get_unread_notifications_count(self):
         """Get unread notifications count for user"""

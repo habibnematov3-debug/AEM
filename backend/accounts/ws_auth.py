@@ -10,8 +10,7 @@ from urllib.parse import parse_qs
 from channels.db import database_sync_to_async
 from django.contrib.auth.models import AnonymousUser
 
-from .auth_tokens import AuthTokenError, read_auth_token
-from .models import AEMUser
+from .auth_tokens import AuthTokenError, get_token_user
 
 
 class _AuthenticatedAEMUser:
@@ -30,12 +29,9 @@ class _AuthenticatedAEMUser:
 def resolve_token_user(token):
     """Return the active AEMUser for a signed auth token, or AnonymousUser."""
     try:
-        user_id = read_auth_token(token)
+        return _AuthenticatedAEMUser(get_token_user(token))
     except AuthTokenError:
         return AnonymousUser()
-
-    user = AEMUser.objects.filter(id=user_id, is_active=True).first()
-    return _AuthenticatedAEMUser(user) if user else AnonymousUser()
 
 
 _get_user = database_sync_to_async(resolve_token_user)

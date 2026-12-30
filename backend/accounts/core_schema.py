@@ -6,6 +6,44 @@ from django.db import connection
 logger = logging.getLogger(__name__)
 
 
+# Email confirmation, password reset and session revocation. Shared with the
+# bootstrap_schema command. Every statement is safe to run again, and code from
+# before these columns existed keeps working on a database that has them.
+AUTH_SCHEMA_STATEMENTS = (
+    'ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified_at TIMESTAMPTZ NULL',
+    'ALTER TABLE users ADD COLUMN IF NOT EXISTS auth_version INTEGER NOT NULL DEFAULT 0',
+    """
+    CREATE TABLE IF NOT EXISTS email_codes (
+        id BIGSERIAL PRIMARY KEY,
+        public_id VARCHAR(64) NOT NULL UNIQUE,
+        purpose VARCHAR(20) NOT NULL,
+        email VARCHAR(254) NOT NULL,
+        code_hash VARCHAR(64) NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        full_name VARCHAR(150) NOT NULL DEFAULT '',
+        password_hash VARCHAR(128) NULL,
+        language_code VARCHAR(10) NOT NULL DEFAULT 'en',
+        expires_at TIMESTAMPTZ NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CONSTRAINT chk_email_codes_purpose
+            CHECK (purpose IN ('signup', 'password_reset'))
+    )
+    """,
+    'CREATE INDEX IF NOT EXISTS idx_email_codes_created_at ON email_codes (created_at)',
+    """
+    CREATE TABLE IF NOT EXISTS auth_rate_limits (
+        key VARCHAR(64) PRIMARY KEY,
+        window_started_at TIMESTAMPTZ NOT NULL,
+        hits INTEGER NOT NULL DEFAULT 0
+    )
+    """,
+    # Supabase serves public tables over its own API; without a policy these
+    # two stay closed there. The API server owns the tables and is not affected.
+    'ALTER TABLE email_codes ENABLE ROW LEVEL SECURITY',
+    'ALTER TABLE auth_rate_limits ENABLE ROW LEVEL SECURITY',
+)
+
+
 def ensure_core_schema() -> bool:
     """Repair optional core schema extensions used by notifications and admin analytics."""
     if connection.vendor != 'postgresql':
@@ -67,6 +105,7 @@ def ensure_core_schema() -> bool:
             'CREATE INDEX IF NOT EXISTS idx_participations_event_status_joined_at '
             'ON participations (event_id, status, joined_at)'
         ),
+        *AUTH_SCHEMA_STATEMENTS,
     )
 
     try:

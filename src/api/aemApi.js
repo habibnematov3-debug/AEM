@@ -453,6 +453,13 @@ export function getStoredCurrentUser() {
   return rawValue ? JSON.parse(rawValue) : null
 }
 
+function storeSignIn(payload) {
+  storeAuthToken(payload.auth_token)
+  const user = normalizeUser(payload.user)
+  storeCurrentUser(user)
+  return { ok: true, user, message: payload.message }
+}
+
 export async function signInUser(credentials) {
   const payload = await apiRequest('/api/auth/login/', {
     method: 'POST',
@@ -467,10 +474,7 @@ export async function signInUser(credentials) {
     throw new Error(payload.detail || payload.message || 'Login failed. Please check your credentials.')
   }
 
-  storeAuthToken(payload.auth_token)
-  const user = normalizeUser(payload.user)
-  storeCurrentUser(user)
-  return { ok: true, user, message: payload.message }
+  return storeSignIn(payload)
 }
 
 export async function signInWithGoogleCredential(credential) {
@@ -482,10 +486,7 @@ export async function signInWithGoogleCredential(credential) {
     }),
   })
 
-  storeAuthToken(payload.auth_token)
-  const user = normalizeUser(payload.user)
-  storeCurrentUser(user)
-  return { ok: true, user, message: payload.message }
+  return storeSignIn(payload)
 }
 
 export async function fetchCurrentUser() {
@@ -497,25 +498,48 @@ export async function fetchCurrentUser() {
   return user
 }
 
-export async function signUpUser(formData) {
-  const payload = await apiRequest('/api/auth/signup/', {
+function postAuth(path, data) {
+  return apiRequest(path, {
     method: 'POST',
     timeoutMs: AUTH_API_TIMEOUT_MS,
-    body: JSON.stringify({
-      full_name: formData.fullName,
-      email: formData.email,
-      password: formData.password,
-    }),
+    body: JSON.stringify(data),
   })
+}
 
-  storeAuthToken(payload.auth_token)
-  const user = normalizeUser(payload.user)
-  storeCurrentUser(user)
-  return {
-    ok: true,
-    user,
-    message: payload.message,
-  }
+// These three send an email. The answer never says whether the address has an account.
+export async function signUpUser(formData) {
+  const payload = await postAuth('/api/auth/signup/', {
+    full_name: formData.fullName,
+    email: formData.email,
+    password: formData.password,
+    language_code: formData.languageCode,
+  })
+  return { verificationId: payload.verification_id, email: payload.email }
+}
+
+export async function resendSignUpCode(verificationId) {
+  const payload = await postAuth('/api/auth/signup/resend/', { verification_id: verificationId })
+  return { verificationId: payload.verification_id, email: payload.email }
+}
+
+export async function requestPasswordReset({ email, languageCode }) {
+  const payload = await postAuth('/api/auth/password-reset/', { email, language_code: languageCode })
+  return { verificationId: payload.verification_id, email: payload.email }
+}
+
+// The code from the email signs the person in.
+export async function confirmSignUp({ verificationId, code }) {
+  const payload = await postAuth('/api/auth/signup/confirm/', { verification_id: verificationId, code })
+  return storeSignIn(payload)
+}
+
+export async function confirmPasswordReset({ verificationId, code, password }) {
+  const payload = await postAuth('/api/auth/password-reset/confirm/', {
+    verification_id: verificationId,
+    code,
+    password,
+  })
+  return storeSignIn(payload)
 }
 
 export async function fetchAuthProviders() {
@@ -530,6 +554,8 @@ export async function fetchAuthProviders() {
     allowedEmailDomains: Array.isArray(payload.allowed_email_domains)
       ? payload.allowed_email_domains
       : [],
+    // Without email nobody can confirm a sign-up or reset a password.
+    emailCodesEnabled: payload.email_codes !== false,
   }
 }
 

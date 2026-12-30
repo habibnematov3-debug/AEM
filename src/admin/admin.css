@@ -159,7 +159,9 @@ a.adm-link { color: var(--accent); }
 .adm-table__check input { display: block; }
 .adm-table__nowrap { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .adm-table__actions { text-align: right; }
-.adm-table__actions .adm-button { margin: 2px 0 2px 6px; }
+.adm-table__actions .adm-button { margin: 2px 0 2px 6px; white-space: nowrap; }
+.adm-table--users .adm-table__main { width: 30%; }
+.adm-tools + p.adm-quiet { margin: 0 0 14px; }
 .adm-event-cell { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 14px; align-items: center; }
 .adm-event-cell .event-art { height: 50px; border-radius: 8px; }
 .adm-person { display: flex; align-items: center; gap: 12px; }

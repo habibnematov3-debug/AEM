@@ -63,6 +63,7 @@ class CurrentUserSerializer(serializers.ModelSerializer):
     joined_events_count = serializers.SerializerMethodField()
     waitlisted_events_count = serializers.SerializerMethodField()
     is_owner = serializers.SerializerMethodField()
+    is_super_admin = serializers.BooleanField(source='has_full_admin_access', read_only=True)
 
     def get_created_events_count(self, obj):
         return obj.created_events.count()
@@ -84,7 +85,10 @@ class CurrentUserSerializer(serializers.ModelSerializer):
             'email',
             'role',
             'is_owner',
+            'is_super_admin',
             'is_active',
+            'study_group',
+            'study_parts',
             'created_at',
             'settings',
             'created_events_count',
@@ -106,6 +110,7 @@ class AdminUserSerializer(serializers.ModelSerializer):
     profile_image_url = serializers.SerializerMethodField()
     is_online = serializers.SerializerMethodField()
     is_owner = serializers.SerializerMethodField()
+    is_super_admin = serializers.BooleanField(source='has_full_admin_access', read_only=True)
 
     def get_created_events_count(self, obj):
         return obj.created_events.count()
@@ -137,7 +142,9 @@ class AdminUserSerializer(serializers.ModelSerializer):
             'email',
             'role',
             'is_owner',
+            'is_super_admin',
             'is_active',
+            'study_group',
             'is_online',
             'last_seen_at',
             'created_at',
@@ -233,6 +240,9 @@ class ProfileUpdateSerializer(serializers.Serializer):
     language_code = serializers.ChoiceField(choices=['en', 'ru', 'uz'], required=False)
     notifications_enabled = serializers.BooleanField(required=False)
     profile_image_url = serializers.CharField(required=False, allow_blank=True, allow_null=True)
+    # Empty means "I have no group".
+    study_group = serializers.CharField(required=False, allow_blank=True, max_length=40)
+    study_parts = serializers.ListField(child=serializers.CharField(max_length=40), required=False, max_length=6)
 
     def validate_full_name(self, value):
         full_name = value.strip()
@@ -255,10 +265,12 @@ class ProfileUpdateSerializer(serializers.Serializer):
     def update(self, instance, validated_data):
         now = timezone.now()
 
-        if 'full_name' in validated_data:
-            instance.full_name = validated_data['full_name']
+        user_fields = [name for name in ('full_name', 'study_group', 'study_parts') if name in validated_data]
+        if user_fields:
+            for name in user_fields:
+                setattr(instance, name, validated_data[name])
             instance.updated_at = now
-            instance.save(update_fields=['full_name', 'updated_at'])
+            instance.save(update_fields=[*user_fields, 'updated_at'])
 
         settings, _ = UserSettings.objects.get_or_create(
             user=instance,
@@ -523,6 +535,7 @@ class JoinedParticipationSerializer(serializers.ModelSerializer):
 class EventParticipantSerializer(serializers.ModelSerializer):
     user_name = serializers.CharField(source='user.full_name', read_only=True)
     email = serializers.CharField(source='user.email', read_only=True)
+    study_group = serializers.CharField(source='user.study_group', read_only=True)
     profile_image_url = serializers.SerializerMethodField()
 
     def get_profile_image_url(self, obj):
@@ -539,6 +552,7 @@ class EventParticipantSerializer(serializers.ModelSerializer):
             'user_id',
             'user_name',
             'email',
+            'study_group',
             'status',
             'joined_at',
             'checked_in_at',
@@ -796,8 +810,12 @@ class EventModerationSerializer(serializers.Serializer):
 
 
 class AdminUserUpdateSerializer(serializers.Serializer):
+    """Access and blocking. Only super admins get this far (see the view)."""
+
+    SUPER_ADMIN = 'super_admin'
+
     role = serializers.ChoiceField(
-        choices=[AEMUser.Roles.STUDENT, AEMUser.Roles.ADMIN],
+        choices=[AEMUser.Roles.STUDENT, AEMUser.Roles.ADMIN, SUPER_ADMIN],
         required=False,
     )
     is_active = serializers.BooleanField(required=False)
@@ -809,66 +827,25 @@ class AdminUserUpdateSerializer(serializers.Serializer):
 
     def update(self, instance, validated_data):
         current_user = self.context.get('current_user')
-        current_user_is_owner = bool(current_user and current_user.is_owner)
-        target_user_is_owner = instance.is_owner
+        is_changed_by_owner = bool(current_user and current_user.is_owner)
+        field = 'role' if 'role' in validated_data else 'is_active'
 
-        if target_user_is_owner:
-            if 'role' in validated_data and validated_data['role'] != AEMUser.Roles.ADMIN:
-                raise serializers.ValidationError(
-                    {'role': 'The owner account always keeps admin access.'},
-                )
-
-            if 'is_active' in validated_data and not validated_data['is_active']:
-                raise serializers.ValidationError(
-                    {'is_active': 'The owner account cannot be deactivated.'},
-                )
+        if instance.is_owner:
+            raise serializers.ValidationError({field: 'The owner account cannot be changed.'})
+        if current_user and instance.id == current_user.id:
+            raise serializers.ValidationError({field: 'You cannot change your own access.'})
+        # Otherwise super admins could lock each other out.
+        touches_super_admin = instance.has_full_admin_access or validated_data.get('role') == self.SUPER_ADMIN
+        if touches_super_admin and not is_changed_by_owner:
+            raise serializers.ValidationError({field: 'Only the owner can change super admins.'})
+        if not (current_user and current_user.has_full_admin_access):
+            raise serializers.ValidationError({field: 'Only super admins can change access.'})
 
         if 'role' in validated_data:
-            next_role = validated_data['role']
-            touches_admin_access = (
-                instance.role == AEMUser.Roles.ADMIN
-                or next_role == AEMUser.Roles.ADMIN
-            )
-            if (
-                touches_admin_access
-                and not current_user_is_owner
-                and (current_user is None or instance.id != current_user.id)
-            ):
-                raise serializers.ValidationError(
-                    {'role': 'Only the owner account can grant or remove admin access.'},
-                )
-
-        if (
-            'is_active' in validated_data
-            and instance.role == AEMUser.Roles.ADMIN
-            and not current_user_is_owner
-            and (current_user is None or instance.id != current_user.id)
-        ):
-            raise serializers.ValidationError(
-                {'is_active': 'Only the owner account can change another admin account.'},
-            )
-
-        if current_user and instance.id == current_user.id:
-            next_role = validated_data.get('role', instance.role)
-            next_active = validated_data.get('is_active', instance.is_active)
-
-            if next_role != AEMUser.Roles.ADMIN:
-                raise serializers.ValidationError({'role': 'You cannot remove your own admin role.'})
-
-            if not next_active:
-                raise serializers.ValidationError({'is_active': 'You cannot deactivate your own account.'})
-
-        update_fields = []
-        if 'role' in validated_data and validated_data['role'] != instance.role:
-            instance.role = validated_data['role']
-            update_fields.append('role')
-        if 'is_active' in validated_data and validated_data['is_active'] != instance.is_active:
+            instance.is_super_admin = validated_data['role'] == self.SUPER_ADMIN
+            instance.role = AEMUser.Roles.ADMIN if instance.is_super_admin else validated_data['role']
+        if 'is_active' in validated_data:
             instance.is_active = validated_data['is_active']
-            update_fields.append('is_active')
-
-        if update_fields:
-            instance.updated_at = timezone.now()
-            update_fields.append('updated_at')
-            instance.save(update_fields=update_fields)
-
+        instance.updated_at = timezone.now()
+        instance.save(update_fields=['role', 'is_super_admin', 'is_active', 'updated_at'])
         return instance

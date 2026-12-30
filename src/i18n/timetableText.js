@@ -3,6 +3,19 @@
 export const timetableText = {
   en: {
     header: { timetable: 'Timetable' },
+    groupStep: {
+      title: 'Choose your group',
+      help: 'Your class timetable will follow this group.',
+      search: 'For example, I40D',
+      submit: 'Continue',
+      none: 'I have no group',
+      later: 'Later',
+      failed: 'The list of groups did not load.',
+      label: 'Group',
+      notChosen: 'Not chosen',
+      change: 'Change',
+      choose: 'Choose',
+    },
     timetable: {
       title: 'Timetable',
       description: 'Class timetable of Ajou University in Tashkent by group, teacher and room.',
@@ -54,6 +67,19 @@ export const timetableText = {
   },
   ru: {
     header: { timetable: 'Расписание' },
+    groupStep: {
+      title: 'Выберите свою группу',
+      help: 'По ней будет показано ваше расписание.',
+      search: 'Например, I40D',
+      submit: 'Продолжить',
+      none: 'У меня нет группы',
+      later: 'Позже',
+      failed: 'Список групп не загрузился.',
+      label: 'Группа',
+      notChosen: 'Не выбрана',
+      change: 'Изменить',
+      choose: 'Выбрать',
+    },
     timetable: {
       title: 'Расписание',
       description: 'Расписание занятий Университета Аджу в Ташкенте по группам, преподавателям и аудиториям.',
@@ -105,6 +131,19 @@ export const timetableText = {
   },
   uz: {
     header: { timetable: 'Jadval' },
+    groupStep: {
+      title: 'Guruhingizni tanlang',
+      help: 'Dars jadvalingiz shu guruh bo‘yicha ko‘rinadi.',
+      search: 'Masalan, I40D',
+      submit: 'Davom etish',
+      none: 'Guruhim yo‘q',
+      later: 'Keyinroq',
+      failed: 'Guruhlar ro‘yxati yuklanmadi.',
+      label: 'Guruh',
+      notChosen: 'Tanlanmagan',
+      change: 'O‘zgartirish',
+      choose: 'Tanlash',
+    },
     timetable: {
       title: 'Dars jadvali',
       description: 'Toshkentdagi Ajou universitetining dars jadvali: guruh, o‘qituvchi va xona bo‘yicha.',

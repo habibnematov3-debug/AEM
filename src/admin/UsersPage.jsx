@@ -20,6 +20,14 @@ const SORTS = {
 }
 const PAGE_SIZE = 50
 
+const getAccess = (user) => (user.isSuperAdmin ? 'superAdmin' : user.role === 'admin' ? 'admin' : 'user')
+// What each choice is called on the server, and the question asked before it.
+const ACCESS = {
+  user: { role: 'student', question: 'removeAdmin' },
+  admin: { role: 'admin', question: 'makeAdmin' },
+  superAdmin: { role: 'super_admin', question: 'makeSuperAdmin' },
+}
+
 function UsersPage() {
   const { languageCode, t } = useI18n()
   const { ask, attempt, currentUser, say } = useAdmin()
@@ -43,13 +51,13 @@ function UsersPage() {
   const list = useMemo(
     () =>
       (users ?? [])
-        .filter((user) => FILTERS[filter](user) && matchesText([user.name, user.email], query))
+        .filter((user) => FILTERS[filter](user) && matchesText([user.name, user.email, user.studyGroup], query))
         .sort(SORTS[sort]),
     [filter, query, sort, users],
   )
 
   const date = (value) => formatDisplayDate(value, languageCode, { day: 'numeric', month: 'short', year: 'numeric' })
-  const roleText = (user) => t(`admin.users.${user.isOwner ? 'owner' : user.role === 'admin' ? 'admin' : 'user'}`)
+  const roleText = (user) => t(`admin.users.${user.isOwner ? 'owner' : getAccess(user)}`)
 
   function change(user, updates, titleKey) {
     const save = () =>
@@ -63,7 +71,7 @@ function UsersPage() {
       title: t(`admin.users.${titleKey}Title`, { name: user.name }),
       text: <p>{t(`admin.users.${titleKey}Text`)}</p>,
       action: t(`admin.users.${titleKey}`),
-      danger: titleKey !== 'makeAdmin',
+      danger: !titleKey.startsWith('make'),
       onConfirm: save,
     })
     return undefined
@@ -71,9 +79,10 @@ function UsersPage() {
 
   function handleDownload() {
     downloadCsv(`aem-users-${new Date().toISOString().slice(0, 10)}.csv`, [
-      [t('admin.people.columns.name'), t('admin.people.columns.email'), t('admin.users.role'), t('admin.users.joinedSite'), t('admin.users.lastSeen')],
+      [t('admin.people.columns.name'), t('admin.people.columns.group'), t('admin.people.columns.email'), t('admin.users.role'), t('admin.users.joinedSite'), t('admin.users.lastSeen')],
       ...list.map((user) => [
         user.name,
+        user.studyGroup,
         user.email,
         user.isActive ? roleText(user) : t('admin.users.blockedTag'),
         (user.createdAt ?? '').slice(0, 10),
@@ -138,30 +147,46 @@ function UsersPage() {
           <tbody>
             {list.slice(0, limit).map((user) => {
               const isMe = user.id === currentUser.id
-              const isAdmin = user.role === 'admin'
-              const canChangeRole = currentUser.isOwner && !user.isOwner && !isMe
-              const canBlock = !isMe && !user.isOwner && (currentUser.isOwner || !isAdmin)
+              const access = getAccess(user)
+              const canChange = !isMe && !user.isOwner && (currentUser.isOwner || access !== 'superAdmin')
               return (
                 <tr key={user.id}>
                   <td className="adm-table__main">
                     <div className="adm-person">
                       {user.profileImageUrl ? <img src={user.profileImageUrl} alt="" /> : <span aria-hidden="true">{user.name.trim().charAt(0).toUpperCase() || '?'}</span>}
                       <div>
-                        <strong>{user.name}</strong>
+                        <strong>{user.name}</strong> {user.studyGroup ? <span className="adm-tag">{user.studyGroup}</span> : null}
                         <span className="adm-quiet">{user.email}</span>
                       </div>
                     </div>
                   </td>
                   <td>
-                    <span className={isAdmin ? 'adm-tag adm-tag--live' : 'adm-tag'}>
-                      {roleText(user)}
-                      {isMe ? ` (${t('admin.users.you')})` : ''}
-                    </span>
+                    {canChange ? (
+                      <select
+                        className="adm-select"
+                        value={access}
+                        aria-label={`${t('admin.users.role')}: ${user.name}`}
+                        onChange={(event) => change(user, { role: ACCESS[event.target.value].role }, ACCESS[event.target.value].question)}
+                      >
+                        {Object.keys(ACCESS)
+                          .filter((value) => value !== 'superAdmin' || currentUser.isOwner)
+                          .map((value) => (
+                            <option key={value} value={value}>
+                              {t(`admin.users.${value}`)}
+                            </option>
+                          ))}
+                      </select>
+                    ) : (
+                      <span className={access === 'user' ? 'adm-tag' : 'adm-tag adm-tag--live'}>
+                        {roleText(user)}
+                        {isMe ? ` (${t('admin.users.you')})` : ''}
+                      </span>
+                    )}
                     {user.isActive ? null : <span className="adm-tag adm-tag--rejected">{t('admin.users.blockedTag')}</span>}
                   </td>
-                  <td>
-                    {t('admin.users.joined', { count: user.joinedEventsCount })},{' '}
-                    {t('admin.users.created', { count: user.createdEventsCount })}
+                  <td className="adm-table__nowrap">
+                    {t('admin.users.joined', { count: user.joinedEventsCount })}
+                    <span className="adm-quiet">{t('admin.users.created', { count: user.createdEventsCount })}</span>
                   </td>
                   <td className="adm-table__nowrap">
                     {user.isOnline ? t('admin.users.online') : user.lastSeenAt ? date(user.lastSeenAt) : t('admin.users.never')}
@@ -170,16 +195,7 @@ function UsersPage() {
                     </span>
                   </td>
                   <td className="adm-table__actions">
-                    {canChangeRole ? (
-                      <button
-                        type="button"
-                        className="adm-button"
-                        onClick={() => change(user, { role: isAdmin ? 'student' : 'admin' }, isAdmin ? 'removeAdmin' : 'makeAdmin')}
-                      >
-                        {t(isAdmin ? 'admin.users.removeAdmin' : 'admin.users.makeAdmin')}
-                      </button>
-                    ) : null}
-                    {canBlock ? (
+                    {canChange ? (
                       <button
                         type="button"
                         className={user.isActive ? 'adm-button adm-button--danger-quiet' : 'adm-button'}

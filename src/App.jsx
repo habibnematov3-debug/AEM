@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useEffectEvent, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
 
 import {
@@ -17,6 +17,7 @@ import {
   markAllNotificationsRead,
   markNotificationRead,
   participateInEvent,
+  saveStudyGroup,
   signInUser,
   signInWithGoogleCredential,
   unlikeEvent,
@@ -30,6 +31,7 @@ import { LanguageProvider, useI18n } from './i18n/LanguageContext'
 import { getStoredLanguageCode } from './i18n/translations'
 import { signInPath } from './utils/joinIntent'
 import { adminSiteUrl, isAdminSite } from './utils/site'
+import { getMyGroup, setMyGroup, subscribeToMyGroup } from './utils/timetable'
 import './styles/app.css'
 import './styles/pages.css'
 
@@ -38,6 +40,7 @@ const LandingPage = lazy(() => import('./pages/LandingPage'))
 const AuthPage = lazy(() => import('./pages/AuthPage'))
 const CampusPage = lazy(() => import('./pages/CampusPage'))
 const TimetablePage = lazy(() => import('./pages/TimetablePage'))
+const GroupStep = lazy(() => import('./pages/GroupStep'))
 const StudentsPage = lazy(() => import('./pages/StudentsPage'))
 const JoinedEventsPage = lazy(() => import('./pages/JoinedEventsPage'))
 const OrganizerPage = lazy(() => import('./pages/OrganizerPage'))
@@ -158,6 +161,8 @@ function App() {
   const [eventsFailed, setEventsFailed] = useState(false)
   const [eventsReloadKey, setEventsReloadKey] = useState(0)
   const [guestLanguage, setGuestLanguage] = useState(getStoredLanguageCode)
+  const [isGroupPostponed, setIsGroupPostponed] = useState(false)
+  const [isChangingGroup, setIsChangingGroup] = useState(false)
   const eventsLoading = Boolean(eventsScope) && loadedScope !== eventsScope
   const pageEvents = eventsLoading ? [] : events
 
@@ -281,6 +286,21 @@ function App() {
   }, [authReady, currentUser?.id])
 
   const currentUserId = currentUser?.id ?? ''
+  const { studyGroup, studyParts } = currentUser ?? {}
+
+  // The account's group wins over the one this browser remembers.
+  useEffect(() => {
+    if (studyGroup == null) return
+    setMyGroup(studyGroup ? { name: studyGroup, parts: studyParts } : null)
+  }, [studyGroup, studyParts])
+
+  const keepChosenGroup = useEffectEvent(() => {
+    const group = getMyGroup()
+    if (!currentUser || !group) return
+    if (group.name === studyGroup && group.parts.join() === studyParts.join()) return
+    handleSaveGroup(group)
+  })
+  useEffect(() => subscribeToMyGroup(() => keepChosenGroup()), [])
 
   useEffect(() => {
     if (!eventsScope || (eventsScope === 'organizer' && !currentUserId)) {
@@ -376,9 +396,20 @@ function App() {
     return result
   }
 
+  /** `group` null means the person has no study group. */
+  function handleSaveGroup(group) {
+    const study = { studyGroup: group?.name ?? '', studyParts: group?.parts ?? [] }
+    setIsChangingGroup(false)
+    setCurrentUser((user) => (user ? { ...user, ...study } : user))
+    // If this fails, the next visit asks again.
+    saveStudyGroup(study).catch(() => {})
+  }
+
   async function handleLogout() {
     await logoutUser()
     setCurrentUser(null)
+    setMyGroup(null)
+    setIsGroupPostponed(false)
   }
 
   async function handleCreateEvent(eventData) {
@@ -480,6 +511,31 @@ function App() {
     )
   }
 
+  // Google sign-up has no form of its own, so everyone is asked here, once. The
+  // address stays the same and the page they came for opens afterwards.
+  const isGroupMissing =
+    currentUser?.studyGroup === null &&
+    currentUser.role !== 'admin' &&
+    !isGroupPostponed &&
+    !location.pathname.includes('/check-in')
+  if (currentUser && (isGroupMissing || isChangingGroup)) {
+    return (
+      <LanguageProvider languageCode={activeLanguageCode}>
+        <main id="main-content" tabIndex={-1}>
+          <Suspense fallback={<LoadingCard />}>
+            <GroupStep
+              group={getMyGroup()}
+              onSave={handleSaveGroup}
+              onLater={isGroupMissing ? () => setIsGroupPostponed(true) : undefined}
+              onBack={isGroupMissing ? undefined : () => setIsChangingGroup(false)}
+              onChangeLanguage={handleChangeLanguage}
+            />
+          </Suspense>
+        </main>
+      </LanguageProvider>
+    )
+  }
+
   return (
     <LanguageProvider languageCode={activeLanguageCode}>
       <div className={currentUser ? 'app-shell app-shell--tabs' : 'app-shell'}>
@@ -532,7 +588,7 @@ function App() {
                 }
               />
               <Route path="/campus" element={<CampusPage events={pageEvents} />} />
-              <Route path="/timetable" element={<TimetablePage events={pageEvents} />} />
+              <Route path="/timetable" element={<TimetablePage events={pageEvents} isSignedIn={Boolean(currentUser)} />} />
               <Route
                 path="/joined-events"
                 element={
@@ -594,6 +650,7 @@ function App() {
                     <ProfilePage
                       currentUser={currentUser}
                       onUpdateProfile={handleProfileUpdate}
+                      onChangeGroup={() => setIsChangingGroup(true)}
                       onLogout={handleLogout}
                     />
                   </RequireAuth>

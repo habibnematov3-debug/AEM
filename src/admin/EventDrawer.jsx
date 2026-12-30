@@ -122,9 +122,10 @@ function People({ event }) {
   function handleDownload() {
     const time = (value) => (value ? new Date(value).toLocaleString('sv-SE').slice(0, 16) : '')
     downloadCsv(`aem-${event.id}-${event.eventDate}.csv`, [
-      ['name', 'email', 'status', 'joined', 'checkedIn'].map((key) => t(`admin.people.columns.${key}`)),
+      ['name', 'group', 'email', 'status', 'joined', 'checkedIn'].map((key) => t(`admin.people.columns.${key}`)),
       ...active.map((person) => [
         person.name,
+        person.studyGroup,
         person.email,
         t(`admin.people.${person.status}`),
         time(person.joinedAt),
@@ -133,7 +134,7 @@ function People({ event }) {
     ])
   }
 
-  const shown = active.filter((person) => matchesText([person.name, person.email], query))
+  const shown = active.filter((person) => matchesText([person.name, person.email, person.studyGroup], query))
 
   return (
     <>
@@ -150,7 +151,7 @@ function People({ event }) {
             <li key={person.id}>
               <span>
                 <strong>{person.name}</strong>
-                <span className="adm-quiet">{person.email}</span>
+                <span className="adm-quiet">{[person.studyGroup, person.email].filter(Boolean).join(', ')}</span>
               </span>
               <span className="adm-people__side">
                 {canCheckIn && person.status === 'joined' ? (

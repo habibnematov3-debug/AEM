@@ -152,7 +152,7 @@ function Numbers({ stats }) {
 
 function TodayPage() {
   const { languageCode, t } = useI18n()
-  const { addEvent, approve, dashboard, editEvent, events, openEvent, timetables } = useAdmin()
+  const { addEvent, approve, currentUser, dashboard, editEvent, events, openEvent, timetables } = useAdmin()
   const [busyId, setBusyId] = useState('')
 
   const { queue, toFix } = useMemo(() => {
@@ -240,26 +240,28 @@ function TodayPage() {
               <h2>{t('admin.today.joinsTitle')}</h2>
               <JoinsChart timeline={dashboard.activityTimeline} />
             </section>
-            <section className="adm-section">
-              <h2>{t('admin.today.newPeople')}</h2>
-              {dashboard.recentUsers.length ? (
-                <ul className="adm-people">
-                  {dashboard.recentUsers.map((user) => (
-                    <li key={user.id}>
-                      <span>
-                        <strong>{user.name}</strong>
-                        <span className="adm-quiet">{user.email}</span>
-                      </span>
-                      <span className="adm-quiet">
-                        {formatDisplayDate(user.createdAt, languageCode, { day: 'numeric', month: 'short' })}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="adm-quiet">{t('admin.today.newPeopleEmpty')}</p>
-              )}
-            </section>
+            {currentUser.isSuperAdmin ? (
+              <section className="adm-section">
+                <h2>{t('admin.today.newPeople')}</h2>
+                {dashboard.recentUsers.length ? (
+                  <ul className="adm-people">
+                    {dashboard.recentUsers.map((user) => (
+                      <li key={user.id}>
+                        <span>
+                          <strong>{user.name}</strong>
+                          <span className="adm-quiet">{user.email}</span>
+                        </span>
+                        <span className="adm-quiet">
+                          {formatDisplayDate(user.createdAt, languageCode, { day: 'numeric', month: 'short' })}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="adm-quiet">{t('admin.today.newPeopleEmpty')}</p>
+                )}
+              </section>
+            ) : null}
           </div>
         </>
       )}

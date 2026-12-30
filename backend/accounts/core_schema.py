@@ -6,12 +6,19 @@ from django.db import connection
 logger = logging.getLogger(__name__)
 
 
-# Email confirmation, password reset and session revocation. Shared with the
-# bootstrap_schema command. Every statement is safe to run again, and code from
-# before these columns existed keeps working on a database that has them.
+# Email confirmation, password reset, session revocation, super admins and study
+# groups. Shared with the bootstrap_schema command. Every statement is safe to run
+# again, and code from before these columns existed keeps working on a database
+# that has them.
 AUTH_SCHEMA_STATEMENTS = (
     'ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified_at TIMESTAMPTZ NULL',
     'ALTER TABLE users ADD COLUMN IF NOT EXISTS auth_version INTEGER NOT NULL DEFAULT 0',
+    # Super admins are admins with more rights, so code that only knows the
+    # role still treats them as admins.
+    'ALTER TABLE users ADD COLUMN IF NOT EXISTS is_super_admin BOOLEAN NOT NULL DEFAULT FALSE',
+    # NULL: not asked yet. Empty: the person said they have no group.
+    'ALTER TABLE users ADD COLUMN IF NOT EXISTS study_group VARCHAR(40) NULL',
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS study_parts JSONB NOT NULL DEFAULT '[]'::jsonb",
     """
     CREATE TABLE IF NOT EXISTS email_codes (
         id BIGSERIAL PRIMARY KEY,

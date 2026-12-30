@@ -1,0 +1,41 @@
+/* Choosing a study group: after signing up and from the profile. */
+
+.group-step { display: flex; flex-direction: column; gap: 22px; width: min(1080px, 100%); min-height: 100dvh; margin: 0 auto; padding: 18px 24px 0; }
+.group-step > * { min-width: 0; }
+.group-step__head { display: flex; align-items: center; justify-content: space-between; }
+.group-step__head .language-select { width: auto; }
+.group-step__intro { display: grid; gap: 8px; margin-top: 10px; }
+.group-step__intro h1 { margin: 0; font-size: clamp(2rem, 4vw, 2.75rem); line-height: 1.05; letter-spacing: -0.035em; }
+.group-step__intro p { margin: 0; color: var(--text-2); font-size: 1.06rem; }
+.group-step__failed { display: grid; justify-items: start; gap: 12px; padding: 18px 20px; border-radius: 14px; background: var(--amber-light); color: #6b4000; }
+.group-step__failed p { margin: 0; font-weight: 550; }
+
+.group-step .tt-names button { min-width: 78px; text-align: center; }
+.group-step .tt-names button[aria-pressed='true'] { background: var(--accent); color: #fff; }
+
+/* The choice stays in view while the list scrolls. */
+.group-step__bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  margin-top: auto;
+  padding: 14px 18px calc(14px + env(safe-area-inset-bottom));
+  border-radius: 20px 20px 0 0;
+  background: #fff;
+  box-shadow: 0 -6px 28px rgba(16, 42, 76, 0.1);
+}
+.group-step__chosen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.group-step__chosen strong { font-size: 1.5rem; font-weight: 650; letter-spacing: -0.02em; }
+.group-step__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+
+@media (max-width: 700px) {
+  .group-step { padding: 14px 16px 0; }
+  .group-step__bar { margin-inline: -16px; }
+  .group-step__chosen { width: 100%; }
+  .group-step__actions { width: 100%; }
+  .group-step__actions .button { flex: 1 1 0; padding-inline: 10px; }
+}

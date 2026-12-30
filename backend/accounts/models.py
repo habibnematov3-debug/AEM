@@ -16,7 +16,13 @@ class AEMUser(models.Model):
     google_sub = models.CharField(max_length=255, unique=True, blank=True, null=True)
     password_hash = models.CharField(max_length=128)
     role = models.CharField(max_length=20, choices=Roles.choices, default=Roles.STUDENT)
+    # Runs the whole admin panel; plain admins only look after events.
+    is_super_admin = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
+    # The group in the university timetable. None: not asked yet; empty: has none.
+    study_group = models.CharField(max_length=40, blank=True, null=True)
+    # The halves of the group they are in, such as ["Int", "Group 1"].
+    study_parts = models.JSONField(default=list, blank=True)
     # When someone proved they can read this mailbox (Google, or an emailed code).
     # Empty only for password accounts made before codes existed.
     email_verified_at = models.DateTimeField(blank=True, null=True)
@@ -51,6 +57,10 @@ class AEMUser(models.Model):
     def is_owner(self):
         normalized_email = (self.email or '').strip().lower()
         return bool(normalized_email and normalized_email in getattr(settings, 'AEM_OWNER_EMAILS', ()))
+
+    @property
+    def has_full_admin_access(self):
+        return self.is_owner or (self.role == self.Roles.ADMIN and self.is_super_admin)
 
     def set_password(self, raw_password):
         self.password_hash = make_password(raw_password)

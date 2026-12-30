@@ -18,7 +18,7 @@ function buildFormData(currentUser) {
   }
 }
 
-function ProfilePage({ currentUser, onUpdateProfile, onLogout }) {
+function ProfilePage({ currentUser, onUpdateProfile, onChangeGroup, onLogout }) {
   const { t } = useI18n()
   const navigate = useNavigate()
   const [formData, setFormData] = useState(() => buildFormData(currentUser))
@@ -209,6 +209,17 @@ function ProfilePage({ currentUser, onUpdateProfile, onLogout }) {
               <input type="email" value={currentUser?.email ?? ''} disabled />
             </label>
 
+            <div className="profile-form__group">
+              <span>
+                {t('groupStep.label')}
+                <strong>
+                  {currentUser?.studyGroup ? [currentUser.studyGroup, ...currentUser.studyParts].join(', ') : t('groupStep.notChosen')}
+                </strong>
+              </span>
+              <button type="button" className="profile-form__secondary" onClick={onChangeGroup}>
+                {t(currentUser?.studyGroup ? 'groupStep.change' : 'groupStep.choose')}
+              </button>
+            </div>
 
             <div className="profile-form__photo-tools">
               <input

@@ -117,6 +117,10 @@ function normalizeUser(rawUser) {
     email: rawUser.email ?? '',
     role: normalizeRole(rawUser.role),
     isOwner: rawUser.is_owner ?? false,
+    isSuperAdmin: rawUser.is_super_admin ?? false,
+    // null: not asked yet; '': has no group.
+    studyGroup: rawUser.study_group,
+    studyParts: rawUser.study_parts ?? [],
     isActive: rawUser.is_active ?? true,
     createdAt: rawUser.created_at ?? null,
     settings: {
@@ -206,6 +210,8 @@ function normalizeAdminUser(rawUser) {
     email: rawUser.email ?? '',
     role: normalizeRole(rawUser.role),
     isOwner: rawUser.is_owner ?? false,
+    isSuperAdmin: rawUser.is_super_admin ?? false,
+    studyGroup: rawUser.study_group ?? '',
     isActive: rawUser.is_active ?? true,
     isOnline: rawUser.is_online ?? false,
     lastSeenAt: rawUser.last_seen_at ?? null,
@@ -594,6 +600,14 @@ export async function updateCurrentUserProfile(profileData) {
     user,
     message: payload.message,
   }
+}
+
+export async function saveStudyGroup({ studyGroup, studyParts }) {
+  const payload = await apiRequest('/api/auth/me/', {
+    method: 'PATCH',
+    body: JSON.stringify({ study_group: studyGroup, study_parts: studyParts }),
+  })
+  storeCurrentUser(normalizeUser(payload.user))
 }
 
 export async function fetchMyNotifications(limit = 20) {
@@ -1015,6 +1029,7 @@ export async function fetchAdminParticipants(eventId) {
     id: String(row.id),
     name: row.name ?? '',
     email: row.email ?? '',
+    studyGroup: row.study_group ?? '',
     status: row.status ?? 'joined',
     joinedAt: row.joined_at ?? null,
     checkedInAt: row.checked_in_at ?? null,

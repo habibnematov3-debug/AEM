@@ -478,7 +478,7 @@ function Schedule({ timetables, selection, myGroup, events, onFind }) {
   )
 }
 
-function TimetablePage({ events }) {
+function TimetablePage({ events, isSignedIn }) {
   const { t } = useI18n()
   const [searchParams, setSearchParams] = useSearchParams()
   const { timetables, hasFailed, retry } = useTimetables()
@@ -494,9 +494,11 @@ function TimetablePage({ events }) {
   function handlePick(pickedKind, pickedName) {
     setIsFinding(false)
     window.scrollTo(0, 0)
-    // The first group somebody opens from the list is their own.
-    if (pickedKind === 'group' && !myGroup) setMyGroup({ name: pickedName, parts: [] })
-    const isOwn = pickedKind === 'group' && (!myGroup || myGroup.name === pickedName)
+    // The first group a visitor opens is their own. People who are signed in have
+    // already told us theirs, or that they have none.
+    const isFirst = pickedKind === 'group' && !myGroup && !isSignedIn
+    if (isFirst) setMyGroup({ name: pickedName, parts: [] })
+    const isOwn = isFirst || (pickedKind === 'group' && myGroup?.name === pickedName)
     setSearchParams(isOwn ? {} : { [pickedKind]: pickedName })
   }
 
@@ -522,7 +524,7 @@ function TimetablePage({ events }) {
       ) : isFinding || !selection ? (
         <Finder
           timetable={getTimetableOn(timetables, toDateKey(new Date())) ?? timetables.at(-1)}
-          title={t(selection ? 'timetable.findTitle' : 'timetable.pickTitle')}
+          title={t(selection || isSignedIn ? 'timetable.findTitle' : 'timetable.pickTitle')}
           onPick={handlePick}
           onBack={selection ? () => setIsFinding(false) : null}
         />

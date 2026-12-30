@@ -1692,11 +1692,11 @@ class AdminPanelTests(UnmanagedModelTablesMixin, TestCase):
     def setUp(self):
         cache.clear()
         self.now = timezone.now()
-        self.admin = self.make_user('admin@example.com', AEMUser.Roles.ADMIN)
+        self.admin = self.make_user('admin@example.com', AEMUser.Roles.ADMIN, is_super_admin=True)
         self.organizer = self.make_user('lead@example.com', AEMUser.Roles.STUDENT)
         self.event = self.make_event()
 
-    def make_user(self, email, role):
+    def make_user(self, email, role, **fields):
         return AEMUser.objects.create(
             full_name=email.split('@')[0],
             email=email,
@@ -1706,6 +1706,7 @@ class AdminPanelTests(UnmanagedModelTablesMixin, TestCase):
             last_seen_at=self.now,
             created_at=self.now,
             updated_at=self.now,
+            **fields,
         )
 
     def make_event(self, status=Event.ModerationStatuses.PENDING):
@@ -1770,6 +1771,81 @@ class AdminPanelTests(UnmanagedModelTablesMixin, TestCase):
         self.assertEqual(rows[0]['target_id'], second.id)
         self.assertEqual(rows[2]['reason'], 'No place given')
         self.assertEqual(rows[3]['admin_name'], 'admin')
+
+    def test_plain_admin_reviews_events_and_nothing_else(self):
+        reviewer = self.make_user('reviewer@example.com', AEMUser.Roles.ADMIN)
+        approved = self.call(
+            'PATCH', f'/api/admin/events/{self.event.id}/moderate/', {'moderation_status': 'approved'}, user=reviewer,
+        )
+        self.assertEqual(approved.status_code, 200)
+        dashboard = self.call('GET', '/api/admin/dashboard/', user=reviewer)
+        self.assertEqual((dashboard.status_code, dashboard.json()['recent_users']), (200, []))
+        self.assertTrue(self.call('GET', '/api/admin/dashboard/').json()['recent_users'])
+
+        for method, path in (
+            ('GET', '/api/admin/users/'),
+            ('PATCH', f'/api/admin/users/{self.organizer.id}/'),
+            ('GET', '/api/admin/broadcasts/'),
+            ('POST', '/api/admin/broadcasts/'),
+            ('DELETE', '/api/admin/broadcasts/1/'),
+            ('GET', '/api/admin/activity/'),
+            ('POST', '/api/admin/reminders/send/'),
+        ):
+            with self.subTest(path=path, method=method):
+                self.assertEqual(self.call(method, path, {'is_active': False}, user=reviewer).status_code, 403)
+        me = self.call('GET', '/api/auth/me/', user=reviewer).json()['user']
+        self.assertEqual((me['role'], me['is_super_admin']), ('admin', False))
+
+    @override_settings(AEM_OWNER_EMAILS=('owner@example.com',))
+    def test_super_admin_appoints_admins_and_only_the_owner_appoints_super_admins(self):
+        owner = self.make_user('owner@example.com', AEMUser.Roles.ADMIN)
+        other = self.make_user('other@example.com', AEMUser.Roles.ADMIN, is_super_admin=True)
+        path = f'/api/admin/users/{self.organizer.id}/'
+
+        def access():
+            self.organizer.refresh_from_db()
+            return self.organizer.role, self.organizer.is_super_admin
+
+        self.assertEqual(self.call('PATCH', path, {'role': 'admin'}).status_code, 200)
+        self.assertEqual(access(), ('admin', False))
+        self.assertEqual(self.call('PATCH', path, {'role': 'super_admin'}).status_code, 400)
+        self.assertEqual(access(), ('admin', False))
+
+        promoted = self.call('PATCH', path, {'role': 'super_admin'}, user=owner)
+        self.assertEqual((promoted.status_code, promoted.json()['user']['is_super_admin']), (200, True))
+        self.assertEqual(access(), ('admin', True))
+
+        for change in ({'role': 'student'}, {'role': 'admin'}, {'is_active': False}):
+            for target in (other, owner, self.admin):
+                with self.subTest(change=change, target=target.email):
+                    self.assertEqual(self.call('PATCH', f'/api/admin/users/{target.id}/', change).status_code, 400)
+
+        self.assertEqual(self.call('PATCH', path, {'role': 'admin'}, user=owner).status_code, 200)
+        self.assertEqual(self.call('PATCH', path, {'role': 'student'}).status_code, 200)
+        self.assertEqual(access(), ('student', False))
+        self.assertEqual(
+            [(row.target_details['previous_role'], row.target_details['role']) for row in AdminAuditLog.objects.order_by('id')],
+            [('student', 'admin'), ('admin', 'super_admin'), ('super_admin', 'admin'), ('admin', 'student')],
+        )
+
+    def test_study_group_is_kept_in_the_account(self):
+        def save(**data):
+            return self.call('PATCH', '/api/auth/me/', data, user=self.organizer)
+
+        before = self.call('GET', '/api/auth/me/', user=self.organizer).json()['user']
+        self.assertEqual((before['study_group'], before['study_parts']), (None, []))
+
+        saved = save(study_group='I26D', study_parts=['Int']).json()['user']
+        self.assertEqual((saved['study_group'], saved['study_parts']), ('I26D', ['Int']))
+        self.assertEqual(save(full_name='New name').json()['user']['study_group'], 'I26D')
+        users = self.call('GET', '/api/admin/users/').json()['results']
+        self.assertIn('I26D', [user['study_group'] for user in users])
+
+        self.assertEqual(save(study_group='', study_parts=[]).json()['user']['study_group'], '')
+        self.assertEqual(save(study_group='x' * 41).status_code, 400)
+        self.assertEqual(save(role='admin', is_super_admin=True).json()['user']['role'], 'student')
+        self.organizer.refresh_from_db()
+        self.assertFalse(self.organizer.is_super_admin)
 
     def test_history_is_for_admins_only(self):
         self.assertEqual(self.call('GET', '/api/admin/activity/', user=self.organizer).status_code, 403)

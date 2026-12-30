@@ -23,7 +23,8 @@ export function loadTimetables() {
   return request
 }
 
-// The student's own group stays in this browser.
+// The student's own group. Pages read it from this browser; for people who are
+// signed in, App.jsx keeps it the same as the group in their account.
 const listeners = new Set()
 
 function readMyGroup() {
@@ -52,6 +53,15 @@ export function setMyGroup(group) {
 export function subscribeToMyGroup(listener) {
   listeners.add(listener)
   return () => listeners.delete(listener)
+}
+
+/** Every group with its halves, from all published timetables. */
+export function getGroups(timetables) {
+  const groups = new Map()
+  for (const { name, parts } of timetables.flatMap((timetable) => timetable.groups)) {
+    if (!groups.get(name)?.parts.length) groups.set(name, { name, parts })
+  }
+  return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
 
 export function toMinutes(time) {

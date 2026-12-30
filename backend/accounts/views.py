@@ -303,6 +303,17 @@ def is_admin(user):
     return user is not None and (user.role == AEMUser.Roles.ADMIN or user.is_owner)
 
 
+def get_access_name(user):
+    return AdminUserUpdateSerializer.SUPER_ADMIN if user.has_full_admin_access else user.role
+
+
+def full_admin_required(user):
+    """The refusal for anyone but super admins, or None. Plain admins only look after events."""
+    if user.has_full_admin_access:
+        return None
+    return Response({'detail': 'Super admin access required.'}, status=status.HTTP_403_FORBIDDEN)
+
+
 def can_view_event(user, event):
     # Approved events are visible to everyone
     if event.moderation_status == Event.ModerationStatuses.APPROVED:
@@ -523,7 +534,8 @@ def _build_admin_dashboard_payload(current_user):
             many=True,
             context={'current_user': current_user},
         ).data,
-        'recent_users': AdminUserSerializer(recent_users, many=True).data,
+        # Plain admins do not see the list of people.
+        'recent_users': AdminUserSerializer(recent_users, many=True).data if current_user.has_full_admin_access else [],
         'recent_participations': ParticipationActivitySerializer(
             recent_participations,
             many=True,
@@ -1702,8 +1714,9 @@ class AdminReminderDispatchAPIView(APIView):
         if current_user is None:
             return auth_required_response(request)
 
-        if not is_admin(current_user):
-            return Response({'detail': 'Admin access required.'}, status=status.HTTP_403_FORBIDDEN)
+        refusal = full_admin_required(current_user)
+        if refusal:
+            return refusal
 
         raw_hours = request.data.get('hours_ahead', 24)
         try:
@@ -2113,6 +2126,7 @@ class AdminEventParticipantsAPIView(APIView):
                 'user_id': p.user.id,
                 'name': p.user.full_name,
                 'email': p.user.email,
+                'study_group': p.user.study_group or '',
                 'status': p_status,
                 'joined_at': p.joined_at.isoformat(),
                 'checked_in_at': p.checked_in_at.isoformat() if p.checked_in_at else None,
@@ -2220,8 +2234,9 @@ class AdminUserListAPIView(APIView):
         if current_user is None:
             return auth_required_response(request)
 
-        if not is_admin(current_user):
-            return Response({'detail': 'Admin access required.'}, status=status.HTTP_403_FORBIDDEN)
+        refusal = full_admin_required(current_user)
+        if refusal:
+            return refusal
 
         role_filter = request.query_params.get('role')
         search_query = request.query_params.get('q', '').strip()
@@ -2270,8 +2285,9 @@ class AdminUserUpdateAPIView(APIView):
         if current_user is None:
             return auth_required_response(request)
 
-        if not is_admin(current_user):
-            return Response({'detail': 'Admin access required.'}, status=status.HTTP_403_FORBIDDEN)
+        refusal = full_admin_required(current_user)
+        if refusal:
+            return refusal
 
         user = get_object_or_404(AEMUser.objects.select_related('settings'), id=user_id)
         serializer = AdminUserUpdateSerializer(
@@ -2281,17 +2297,18 @@ class AdminUserUpdateAPIView(APIView):
             context={'current_user': current_user},
         )
         serializer.is_valid(raise_exception=True)
-        previous_role, previous_active = user.role, user.is_active
+        previous_role, previous_active = get_access_name(user), user.is_active
         updated_user = serializer.save()
 
         details = {'name': updated_user.full_name, 'email': updated_user.email}
-        if updated_user.role != previous_role:
+        role = get_access_name(updated_user)
+        if role != previous_role:
             log_admin_action(
                 admin=current_user,
                 action=AdminAuditLog.Actions.USER_ROLE_CHANGED,
                 target_type='user',
                 target_id=updated_user.id,
-                target_details={**details, 'role': updated_user.role},
+                target_details={**details, 'role': role, 'previous_role': previous_role},
             )
         if updated_user.is_active != previous_active:
             log_admin_action(
@@ -2321,8 +2338,9 @@ class AdminBroadcastListCreateAPIView(APIView):
         if current_user is None:
             return auth_required_response(request)
 
-        if not is_admin(current_user):
-            return Response({'detail': 'Admin access required.'}, status=status.HTTP_403_FORBIDDEN)
+        refusal = full_admin_required(current_user)
+        if refusal:
+            return refusal
 
         try:
             broadcasts = (
@@ -2374,8 +2392,9 @@ class AdminBroadcastListCreateAPIView(APIView):
         if current_user is None:
             return auth_required_response(request)
 
-        if not is_admin(current_user):
-            return Response({'detail': 'Admin access required.'}, status=status.HTTP_403_FORBIDDEN)
+        refusal = full_admin_required(current_user)
+        if refusal:
+            return refusal
 
         serializer = AdminBroadcastCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -2477,8 +2496,9 @@ class AdminBroadcastDetailAPIView(APIView):
         if current_user is None:
             return auth_required_response(request)
 
-        if not is_admin(current_user):
-            return Response({'detail': 'Admin access required.'}, status=status.HTTP_403_FORBIDDEN)
+        refusal = full_admin_required(current_user)
+        if refusal:
+            return refusal
 
         try:
             broadcast = get_object_or_404(
@@ -2550,8 +2570,9 @@ class AdminBroadcastDetailAPIView(APIView):
         if current_user is None:
             return auth_required_response(request)
 
-        if not is_admin(current_user):
-            return Response({'detail': 'Admin access required.'}, status=status.HTTP_403_FORBIDDEN)
+        refusal = full_admin_required(current_user)
+        if refusal:
+            return refusal
 
         broadcast = get_object_or_404(BroadcastMessage, pk=broadcast_id)
         # The status is part of the delete, so one already being sent stays.
@@ -2588,8 +2609,9 @@ class AdminActivityAPIView(APIView):
         if current_user is None:
             return auth_required_response(request)
 
-        if not is_admin(current_user):
-            return Response({'detail': 'Admin access required.'}, status=status.HTTP_403_FORBIDDEN)
+        refusal = full_admin_required(current_user)
+        if refusal:
+            return refusal
 
         try:
             rows = _execute_with_repair(

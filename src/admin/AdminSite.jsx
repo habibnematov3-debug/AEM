@@ -34,16 +34,16 @@ const REFRESH_MS = 60_000
 const PAGES = [
   { to: '/', key: 'today' },
   { to: '/events', key: 'events' },
-  { to: '/users', key: 'users' },
-  { to: '/announcements', key: 'announcements' },
-  { to: '/history', key: 'history' },
+  { to: '/users', key: 'users', isForSuperAdmins: true },
+  { to: '/announcements', key: 'announcements', isForSuperAdmins: true },
+  { to: '/history', key: 'history', isForSuperAdmins: true },
 ]
 
-function Navigation({ pendingCount }) {
+function Navigation({ pages, pendingCount }) {
   const { t } = useI18n()
   return (
     <nav className="adm-nav" aria-label={t('admin.menu')}>
-      {PAGES.map((page) => (
+      {pages.map((page) => (
         <NavLink key={page.key} to={page.to} end={page.to === '/'} className="adm-nav__link">
           <Icon name={page.key} />
           <span>{t(`admin.nav.${page.key}`)}</span>
@@ -102,7 +102,9 @@ function Workspace({ currentUser, onChangeLanguage, onLogout }) {
   }, [notice])
 
   const pendingCount = events ? events.filter((event) => event.moderationStatus === 'pending').length : 0
-  const page = PAGES.find((item) => item.to === pathname) ?? PAGES[0]
+  // Plain admins look after events; people and announcements are for super admins.
+  const pages = PAGES.filter((item) => currentUser.isSuperAdmin || !item.isForSuperAdmins)
+  const page = pages.find((item) => item.to === pathname) ?? pages[0]
   useEffect(() => {
     document.title = `${pendingCount ? `(${pendingCount}) ` : ''}${t(`admin.nav.${page.key}`)} | ${t('admin.brand')}`
   }, [page.key, pendingCount, t])
@@ -244,7 +246,7 @@ function Workspace({ currentUser, onChangeLanguage, onLogout }) {
             <img src="/logo.png" alt="" width="36" height="36" />
             <span>{t('admin.brand')}</span>
           </NavLink>
-          <Navigation pendingCount={pendingCount} />
+          <Navigation pages={pages} pendingCount={pendingCount} />
           <div className="adm-side__foot">
             <a className="adm-nav__link" href={publicSiteUrl} aria-label={t('admin.openSite')} title={t('admin.openSite')}>
               <Icon name="site" />
@@ -271,9 +273,13 @@ function Workspace({ currentUser, onChangeLanguage, onLogout }) {
             <Route path="/" element={<TodayPage />} />
             <Route path="/events" element={<EventsPage />} />
             <Route path="/events/:eventId" element={<OpenEventLink />} />
-            <Route path="/users" element={<UsersPage />} />
-            <Route path="/announcements" element={<AnnouncementsPage />} />
-            <Route path="/history" element={<HistoryPage />} />
+            {currentUser.isSuperAdmin ? (
+              <>
+                <Route path="/users" element={<UsersPage />} />
+                <Route path="/announcements" element={<AnnouncementsPage />} />
+                <Route path="/history" element={<HistoryPage />} />
+              </>
+            ) : null}
             <Route path="/admin/users" element={<Navigate to="/users" replace />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

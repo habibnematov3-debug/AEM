@@ -27,7 +27,11 @@ function describe(row, t) {
     action: row.action,
   }
   let key = KNOWN.includes(row.action) ? row.action : 'other'
-  if (row.action === 'user_role_changed') key = details.role === 'admin' ? 'made_admin' : 'removed_admin'
+  if (row.action === 'user_role_changed') {
+    if (details.role === 'super_admin') key = 'made_super_admin'
+    else if (details.previous_role === 'super_admin') key = 'removed_super_admin'
+    else key = details.role === 'admin' ? 'made_admin' : 'removed_admin'
+  }
   if (row.action === 'user_status_changed') key = details.is_active ? 'unblocked' : 'blocked'
   return t(`admin.history.${key}`, values)
 }

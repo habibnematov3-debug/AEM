@@ -1,4 +1,4 @@
-/* Class timetable: finder, week grid (wide screens) and day list (phones). */
+/* Class timetable: finder, week table (wide screens) and day list (phones). */
 
 .tt-page { display: grid; gap: 20px; }
 .tt-page > * { min-width: 0; }
@@ -75,21 +75,20 @@
 .tt-item {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 5px;
   min-width: 0;
   height: 100%;
-  padding: 9px 12px;
+  padding: 11px 13px;
   overflow: hidden;
   border-radius: 12px;
   background: #fff;
-  box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--border-subtle);
   color: var(--text);
   line-height: 1.25;
 }
 .tt-item strong { font-weight: 620; overflow-wrap: anywhere; }
 .tt-item__where { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
 .tt-item__where:empty { display: none; }
-.tt-item em { padding: 1px 7px; border-radius: 6px; background: var(--blue-light); color: var(--accent-dark); font-size: 0.8rem; font-style: normal; font-weight: 600; white-space: nowrap; }
+.tt-item em { padding: 1px 7px; border-radius: 6px; background: rgba(255, 255, 255, 0.75); color: var(--text); font-size: 0.8rem; font-style: normal; font-weight: 600; white-space: nowrap; }
 .tt-item .tt-people { margin-top: auto; }
 
 .tt-room { display: inline-flex; align-items: center; gap: 4px; width: fit-content; max-width: 100%; color: var(--accent); font-weight: 650; white-space: nowrap; }
@@ -105,42 +104,53 @@ a.tt-room:hover { text-decoration: underline; text-underline-offset: 3px; }
 .tt-item--now .tt-people { color: #dce8ff; }
 .tt-item--now em { background: rgba(255, 255, 255, 0.2); color: #fff; }
 
-.tt-item--event { background: var(--green-light); box-shadow: none; color: #0a5a3e; }
+.tt-item--event { background: var(--green-light); box-shadow: inset 0 0 0 1.5px #8fd0b4; color: #0a5a3e; }
 .tt-item--event .tt-people { color: #1c6a4d; }
 .tt-item--event:hover strong { text-decoration: underline; text-underline-offset: 3px; }
 
 .tt-empty { margin: 0; padding: 44px 20px; border-radius: 18px; background: #fff; color: var(--text-2); text-align: center; }
 
-/* Week */
-.tt-week { display: grid; grid-template-columns: 58px repeat(var(--days), minmax(0, 1fr)); }
-.tt-week__corner,
-.tt-week__day { position: sticky; top: 68px; z-index: 2; background: var(--bg); }
-.tt-week__day { display: flex; align-items: center; justify-content: center; gap: 6px; height: 46px; margin: 0; padding: 4px 0 8px; font-size: 1rem; font-weight: 550; color: var(--text-2); text-align: center; }
-.tt-week__day b { color: var(--text); font-size: 1.2rem; font-weight: 650; }
-.tt-week__day--today { color: var(--accent); }
-.tt-week__day--today b { display: inline-grid; place-items: center; min-width: 34px; height: 34px; border-radius: 17px; background: var(--accent); color: #fff; }
+/* One colour for each subject. Green is left for events. */
+.tt-tint-0 { background: #e2ecff; }
+.tt-tint-1 { background: #ffe7df; }
+.tt-tint-2 { background: #ebe5ff; }
+.tt-tint-3 { background: #d6f1f4; }
+.tt-tint-4 { background: #fff0c7; }
+.tt-tint-5 { background: #ffe2ee; }
+.tt-tint-6 { background: #e4e9ef; }
+.tt-tint-7 { background: #f1e2d0; }
+.tt-tint-8 { background: #edf0c4; }
+.tt-tint-9 { background: #e3cdea; }
 
-.tt-week__times,
-.tt-week__column { position: relative; }
-.tt-week__times span { position: absolute; display: grid; padding-top: 4px; color: var(--text-3); font-size: 0.82rem; line-height: 1.35; font-variant-numeric: tabular-nums; }
-.tt-week__times b { color: var(--text); font-size: 0.94rem; font-weight: 600; }
-.tt-week__column { border-left: 1px solid var(--border); }
-.tt-week__column--today { background: rgba(21, 87, 214, 0.045); }
-.tt-week__column > i { position: absolute; right: 0; left: 0; border-top: 1px solid var(--border-subtle); }
-.tt-week__item { position: absolute; padding: 2px 4px; container-type: inline-size; }
-.tt-week__item .tt-item { padding: 8px 10px; font-size: 0.93rem; }
-.tt-week__item .tt-item strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.tt-week__item .tt-item > * { flex-shrink: 0; }
-
-/* Lessons side by side: the subject and the room matter most. */
-@container (max-width: 130px) {
-  .tt-week__item .tt-item { padding: 7px 8px; font-size: 0.88rem; }
-  .tt-week__item .tt-room svg,
-  .tt-week__item .tt-item:not(.tt-item--event) .tt-people { display: none; }
+/* Week: days go down, periods go across */
+.tt-week { --day-width: 76px; }
+.tt-week__periods {
+  position: sticky;
+  top: 68px;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(var(--periods), minmax(0, 1fr));
+  padding: 6px 0 8px var(--day-width);
+  background: var(--bg);
 }
+.tt-week__period { justify-self: start; margin-left: 4px; padding: 5px 12px; border-radius: 10px; color: var(--text-2); font-size: 0.92rem; font-variant-numeric: tabular-nums; }
+.tt-week__period b { margin-right: 4px; color: var(--text); font-size: 1.08rem; font-weight: 650; }
+.tt-week__period--now { background: var(--accent); color: #dce8ff; }
+.tt-week__period--now b { color: #fff; }
 
-.tt-week__now { position: absolute; right: 0; left: -5px; height: 2px; border-radius: 1px; background: var(--red); pointer-events: none; }
-.tt-week__now::before { position: absolute; top: -4px; left: 0; width: 10px; height: 10px; border-radius: 5px; background: inherit; content: ''; }
+.tt-week__row { display: grid; grid-template-columns: var(--day-width) minmax(0, 1fr); border-top: 1px solid var(--border); }
+.tt-week__row h2 { display: grid; align-content: start; justify-items: start; gap: 2px; margin: 0; padding: 14px 0 14px 10px; color: var(--text-2); font-size: 1rem; font-weight: 550; line-height: 1.2; }
+.tt-week__row h2 b { color: var(--text); font-size: 1.5rem; font-weight: 650; letter-spacing: -0.02em; }
+.tt-week__row > p { align-self: center; margin: 0; padding: 14px 16px; color: var(--text-2); }
+.tt-week__row--today { border-radius: 18px; border-color: transparent; background: #fff; box-shadow: var(--shadow-sm); }
+.tt-week__row--today + .tt-week__row { border-color: transparent; }
+.tt-week__row--today h2,
+.tt-week__row--today h2 b { color: var(--accent); }
+
+/* Lessons of the two halves of a group share a period: `dense` puts them one under the other. */
+.tt-week__lessons { display: grid; grid-template-columns: repeat(var(--periods), minmax(0, 1fr)); grid-auto-rows: minmax(92px, auto); grid-auto-flow: row dense; padding: 4px 0; background: linear-gradient(to right, var(--border-subtle) 1px, transparent 1px) 0 0 / calc(100% / var(--periods)) 100%; }
+.tt-week__lessons > div { min-width: 0; padding: 4px; }
+.tt-week__lessons .tt-people { white-space: normal; }
 
 /* Day */
 .tt-days { display: flex; gap: 6px; }

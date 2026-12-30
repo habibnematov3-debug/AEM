@@ -188,32 +188,6 @@ export function getFreeRooms(event, timetables, otherEvents = []) {
   return timetable.rooms.filter((room) => room.block && !busy.has(room.name))
 }
 
-/**
- * Puts items that are on at the same time side by side: every item gets its
- * `lane` and the number of `lanes` it shares the width with.
- */
-export function layOutDay(items) {
-  const sorted = [...items].sort((a, b) => a.from - b.from || b.till - a.till)
-  const placed = []
-  let cluster = []
-  let clusterEnd = -1
-  const closeCluster = () => {
-    const lanes = Math.max(0, ...cluster.map((item) => item.lane + 1))
-    placed.push(...cluster.map((item) => ({ ...item, lanes })))
-    cluster = []
-  }
-  for (const item of sorted) {
-    if (item.from >= clusterEnd) closeCluster()
-    const taken = new Set(cluster.filter((other) => other.till > item.from).map((other) => other.lane))
-    let lane = 0
-    while (taken.has(lane)) lane += 1
-    cluster.push({ ...item, lane })
-    clusterEnd = Math.max(clusterEnd, item.till)
-  }
-  closeCluster()
-  return placed
-}
-
 export function getLessonTime(lesson) {
   return `${shortTime(lesson.start)}–${shortTime(lesson.end)}`
 }

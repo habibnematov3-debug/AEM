@@ -14,7 +14,6 @@ import {
   getMonday,
   getTimetableOn,
   getWeekday,
-  layOutDay,
   parseDateKey,
   setMyGroup,
   toMinutes,
@@ -26,11 +25,8 @@ import '../styles/timetable.css'
 const KINDS = ['group', 'teacher', 'room']
 const LIST_TITLES = { group: 'timetable.groups', teacher: 'timetable.teachers', room: 'timetable.rooms' }
 const WORK_DAYS = 5
-const PIXELS_PER_MINUTE = 1.36
-const SHORTEST_DAY_END = 14 * 60 + 45
-const EARLIEST = 8 * 60
-const LATEST = 22 * 60
-const SHORTEST_ITEM = 45
+const FEWEST_PERIODS = 4
+const TINTS = 10
 const phone = window.matchMedia('(max-width: 900px)')
 
 const viewPath = (kind, name) => `/timetable?${new URLSearchParams({ [kind]: name })}`
@@ -159,12 +155,12 @@ function LessonPeople({ lesson, kind }) {
   )
 }
 
-function Lesson({ lesson, selection, isNow }) {
+function Lesson({ lesson, tint, selection, isNow }) {
   const part = selection.kind === 'group' ? lesson.groups.find((group) => group.name === selection.name)?.part : ''
   return (
-    <div className={isNow ? 'tt-item tt-item--now' : 'tt-item'}>
+    <div className={isNow ? 'tt-item tt-item--now' : `tt-item tt-tint-${tint}`}>
       <span className="sr-only">{getLessonTime(lesson)}</span>
-      <strong title={lesson.subject}>{lesson.subject}</strong>
+      <strong>{lesson.subject}</strong>
       <span className="tt-item__where">
         {selection.kind === 'room' ? null : lesson.rooms.map((room) => <RoomLink key={room} room={room} />)}
         {part ? <em>{part}</em> : null}
@@ -189,58 +185,58 @@ const renderItem = (item, selection, nowMinutes) =>
   item.event ? (
     <JoinedEvent event={item.event} />
   ) : (
-    <Lesson lesson={item.lesson} selection={selection} isNow={nowMinutes >= item.from && nowMinutes < item.till} />
+    <Lesson lesson={item.lesson} tint={item.tint} selection={selection} isNow={nowMinutes >= item.from && nowMinutes < item.till} />
   )
 
-/** The whole week on a time scale, for wide screens. */
+/** The first and the last period an item takes; one outside the periods goes to the nearest. */
+function getPeriodSpan(item, periods) {
+  const next = periods.findIndex((period) => toMinutes(period.end) > item.from)
+  const first = next < 0 ? periods.length - 1 : next
+  const last = periods.filter((period) => toMinutes(period.start) < item.till).length - 1
+  return { first, last: Math.max(first, last) }
+}
+
+/** The whole week for wide screens: days go down, periods go across, as in EduPage. */
 function WeekGrid({ days, periods, selection, todayKey, nowMinutes }) {
-  const { languageCode } = useI18n()
+  const { languageCode, t } = useI18n()
   const weekdays = getWeekdayNames(languageCode)
-  const items = days.flatMap((day) => day.items)
-  const first = Math.min(toMinutes(periods[0].start), ...items.map((item) => item.from))
-  const last = Math.max(SHORTEST_DAY_END, ...items.map((item) => item.till))
-  const top = (minutes) => `${(minutes - first) * PIXELS_PER_MINUTE}px`
-  const shownPeriods = periods.filter((period) => toMinutes(period.start) < last)
+  const rows = days.map((day) => ({
+    ...day,
+    isToday: day.key === todayKey,
+    items: day.items.map((item) => ({ ...item, ...getPeriodSpan(item, periods) })),
+  }))
+  // A long event must not add empty columns, so only its start counts.
+  const used = rows.flatMap((day) => day.items.map((item) => (item.event ? item.first : item.last) + 1))
+  const shownPeriods = periods.slice(0, Math.max(FEWEST_PERIODS, ...used))
+  const hasToday = rows.some((day) => day.isToday)
+  const isOn = (period) => hasToday && nowMinutes >= toMinutes(period.start) && nowMinutes < toMinutes(period.end)
 
   return (
-    <div className="tt-week" style={{ '--days': days.length }}>
-      <div className="tt-week__corner" />
-      {days.map((day) => (
-        <h2 key={day.key} className={day.key === todayKey ? 'tt-week__day tt-week__day--today' : 'tt-week__day'}>
-          {weekdays[getWeekday(day.date)]} <b>{day.date.getDate()}</b>
-        </h2>
-      ))}
-      <div className="tt-week__times" style={{ height: top(last) }}>
+    <div className="tt-week" style={{ '--periods': shownPeriods.length }}>
+      <div className="tt-week__periods" aria-hidden="true">
         {shownPeriods.map((period) => (
-          <span key={period.n} style={{ top: top(toMinutes(period.start)) }}>
-            <b>{period.start}</b>
-            {period.end}
+          <span key={period.n} className={isOn(period) ? 'tt-week__period tt-week__period--now' : 'tt-week__period'}>
+            <b>{period.start}</b> {period.end}
           </span>
         ))}
       </div>
-      {days.map((day) => (
-        <div key={day.key} className={day.key === todayKey ? 'tt-week__column tt-week__column--today' : 'tt-week__column'}>
-          {shownPeriods.map((period) => (
-            <i key={period.n} style={{ top: top(toMinutes(period.start)) }} />
-          ))}
-          {day.items.map((item) => (
-            <div
-              key={item.id}
-              className="tt-week__item"
-              style={{
-                top: top(item.from),
-                height: `${(item.till - item.from) * PIXELS_PER_MINUTE}px`,
-                left: `${(item.lane / item.lanes) * 100}%`,
-                width: `${100 / item.lanes}%`,
-              }}
-            >
-              {renderItem(item, selection, day.key === todayKey ? nowMinutes : -1)}
+      {rows.map((day) => (
+        <section key={day.key} className={day.isToday ? 'tt-week__row tt-week__row--today' : 'tt-week__row'}>
+          <h2>
+            {weekdays[getWeekday(day.date)]} <b>{day.date.getDate()}</b>
+          </h2>
+          {day.items.length ? (
+            <div className="tt-week__lessons">
+              {day.items.map((item) => (
+                <div key={item.id} style={{ gridColumn: `${item.first + 1} / ${Math.min(item.last + 1, shownPeriods.length) + 1}` }}>
+                  {renderItem(item, selection, day.isToday ? nowMinutes : -1)}
+                </div>
+              ))}
             </div>
-          ))}
-          {day.key === todayKey && nowMinutes > first && nowMinutes < last ? (
-            <span className="tt-week__now" style={{ top: top(nowMinutes) }} />
-          ) : null}
-        </div>
+          ) : (
+            <p>{t('timetable.noLessonsDay')}</p>
+          )}
+        </section>
       ))}
     </div>
   )
@@ -323,12 +319,19 @@ function getDayItems(timetables, date, selection, events) {
         end: (event.endTime || '').slice(0, 5),
       })),
   ].map((item) => {
-    // An event that lasts the whole day must not stretch the week to midnight.
-    const from = Math.min(Math.max(toMinutes(item.start), EARLIEST), LATEST - SHORTEST_ITEM)
-    const till = item.end ? Math.min(toMinutes(item.end), LATEST) : from + 60
-    return { ...item, from, till: Math.max(till, from + SHORTEST_ITEM) }
+    const from = toMinutes(item.start)
+    return { ...item, from, till: item.end ? Math.max(toMinutes(item.end), from + 1) : from + 60 }
   })
-  return { key, date, items: layOutDay(items) }
+  return { key, date, items: items.sort((a, b) => a.from - b.from || a.till - b.till) }
+}
+
+/** Gives every subject of the week its own colour, the same one on all days. */
+function addTints(days) {
+  const subjects = [...new Set(days.flatMap((day) => day.items.map((item) => item.lesson?.subject)).filter(Boolean))].sort()
+  return days.map((day) => ({
+    ...day,
+    items: day.items.map((item) => ({ ...item, tint: item.lesson ? subjects.indexOf(item.lesson.subject) % TINTS : 0 })),
+  }))
 }
 
 /** Where to open: today, Monday when it is a weekend, or the last known week. */
@@ -358,10 +361,12 @@ function Schedule({ timetables, selection, myGroup, events, onFind }) {
   const monday = getMonday(openDay)
   const mondayKey = toDateKey(monday)
   const shownEvents = isMine ? events.filter((event) => event.isJoined) : []
-  const days = [0, 1, 2, 3, 4, 5, 6]
-    .map((index) => getDayItems(timetables, addDays(monday, index), { ...selection, parts }, shownEvents))
-    // Saturday and Sunday appear only when there is something on them.
-    .filter((day, index) => index < WORK_DAYS || day.items.length)
+  const days = addTints(
+    [0, 1, 2, 3, 4, 5, 6]
+      .map((index) => getDayItems(timetables, addDays(monday, index), { ...selection, parts }, shownEvents))
+      // Saturday and Sunday appear only when there is something on them.
+      .filter((day, index) => index < WORK_DAYS || day.items.length),
+  )
 
   const weekTimetables = days.map((day) => getTimetableOn(timetables, day.key)).filter(Boolean)
   const newest = timetables.at(-1)

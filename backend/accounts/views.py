@@ -18,16 +18,28 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .auth_tokens import AuthTokenError, issue_auth_token, read_auth_token
+from .account_security import claim_with_google
+from .auth_throttle import RateLimited, limit_auth_email
+from .auth_tokens import AuthTokenError, get_session_owner, get_token_user, issue_auth_token
 from .checkin_tokens import make_checkin_token, parse_checkin_token
 from .core_schema import ensure_core_schema
+from .email_codes import (
+    EmailCodeError,
+    confirm_password_reset,
+    confirm_signup,
+    ensure_email_available,
+    get_pending_signup,
+    resend_signup_code,
+    start_password_reset,
+    start_signup,
+)
 from .email_policy import allowed_email_domains, is_allowed_signup_email, signup_email_error_message
 from .google_auth import GoogleTokenVerificationError, verify_google_id_token
 from .image_uploads import ImageUploadError, create_signed_image_upload, image_uploads_configured
 from .broadcast_ops import execute_broadcast_send
 from .broadcast_schema import ensure_broadcast_schema
 from .event_ops import apply_post_edit_rules, notify_event_cancelled, snapshot_event
-from .models import AEMUser, AdminAuditLog, BroadcastMessage, Event, EventLike, MessageDelivery, Notification, Participation, UserSettings
+from .models import AEMUser, AdminAuditLog, BroadcastMessage, EmailCode, Event, EventLike, MessageDelivery, Notification, Participation, UserSettings
 from .notifications import (
     dispatch_due_event_reminders,
     notify_event_moderation,
@@ -42,6 +54,7 @@ from .serializers import (
     AdminUserSerializer,
     AdminUserUpdateSerializer,
     BroadcastMessageSerializer,
+    CodeConfirmationSerializer,
     CurrentUserSerializer,
     EventParticipantSerializer,
     EventCreateSerializer,
@@ -52,6 +65,9 @@ from .serializers import (
     NotificationSerializer,
     ParticipationActivitySerializer,
     ParticipationSerializer,
+    PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer,
+    PendingCodeSerializer,
     ProfileUpdateSerializer,
     SignUpSerializer,
     UserSerializer,
@@ -157,20 +173,34 @@ def get_session_user(request):
         scheme, _, token = auth_header.partition(' ')
         if scheme.lower() == 'bearer' and token.strip():
             try:
-                user_id = read_auth_token(token.strip())
+                user = _execute_with_repair(get_token_user, token.strip())
             except AuthTokenError as exc:
                 request._aem_auth_error = str(exc)
                 return None
 
-            user = AEMUser.objects.filter(id=user_id, is_active=True).first()
             return touch_user_presence(user)
 
     user_id = request.session.get('user_id')
     if not user_id:
         return None
 
-    user = AEMUser.objects.filter(id=user_id, is_active=True).first()
+    user = _execute_with_repair(get_session_owner, user_id, request.session.get('auth_version', 0))
     return touch_user_presence(user)
+
+
+def start_session(request, user, *, message, status_code=status.HTTP_200_OK):
+    request.session.cycle_key()
+    request.session['user_id'] = user.id
+    request.session['auth_version'] = user.auth_version
+
+    return Response(
+        {
+            'message': message,
+            'auth_token': issue_auth_token(user),
+            'user': CurrentUserSerializer(user).data,
+        },
+        status=status_code,
+    )
 
 
 def auth_required_response(request):
@@ -210,9 +240,9 @@ def get_or_create_google_user(google_profile):
     full_name = google_profile['full_name']
     profile_image_url = google_profile['profile_image_url']
 
-    user = AEMUser.objects.filter(google_sub=google_sub).first()
+    user = AEMUser.objects.select_for_update().filter(google_sub=google_sub).first()
     if user is None:
-        existing_user = AEMUser.objects.filter(email__iexact=email).first()
+        existing_user = AEMUser.objects.select_for_update().filter(email__iexact=email).first()
         if existing_user is not None:
             if existing_user.google_sub and existing_user.google_sub != google_sub:
                 raise GoogleTokenVerificationError(
@@ -222,7 +252,8 @@ def get_or_create_google_user(google_profile):
             user.google_sub = google_sub
             user.last_seen_at = now
             user.updated_at = now
-            user.save(update_fields=['google_sub', 'last_seen_at', 'updated_at'])
+            claimed_fields = claim_with_google(user, now)
+            user.save(update_fields=['google_sub', 'last_seen_at', 'updated_at', *claimed_fields])
         else:
             if not is_allowed_signup_email(email):
                 raise GoogleTokenVerificationError(signup_email_error_message())
@@ -232,6 +263,7 @@ def get_or_create_google_user(google_profile):
                 google_sub=google_sub,
                 role=AEMUser.Roles.STUDENT,
                 is_active=True,
+                email_verified_at=now,
                 last_seen_at=now,
                 created_at=now,
                 updated_at=now,
@@ -245,6 +277,11 @@ def get_or_create_google_user(google_profile):
             if conflicting_user is None:
                 user.email = email
                 update_fields.append('email')
+
+        # Accounts linked before mailboxes were confirmed may still have a
+        # stranger's password.
+        if user.email.strip().lower() == email:
+            update_fields += claim_with_google(user, now)
 
         if user.last_seen_at != now:
             user.last_seen_at = now
@@ -595,6 +632,29 @@ class HealthCheckAPIView(APIView):
         return Response({'status': 'ok'}, status=status.HTTP_200_OK)
 
 
+def email_code_error_response(exc):
+    return Response({'detail': str(exc), 'code': exc.code}, status=exc.status_code)
+
+
+def code_sent_response(send_code):
+    """Run ``send_code`` and answer the same way whether or not an account exists."""
+    try:
+        pending = _execute_with_repair(send_code)
+    except RateLimited as exc:
+        return Response(
+            {'detail': str(exc), 'code': 'rate_limited', 'retry_after': exc.retry_after},
+            status=status.HTTP_429_TOO_MANY_REQUESTS,
+            headers={'Retry-After': str(exc.retry_after)},
+        )
+    except EmailCodeError as exc:
+        return email_code_error_response(exc)
+
+    return Response(
+        {'message': 'Check your email.', 'verification_id': pending.public_id, 'email': pending.email},
+        status=status.HTTP_202_ACCEPTED,
+    )
+
+
 @method_decorator(csrf_exempt, name='dispatch')
 class SignUpAPIView(APIView):
     authentication_classes = []
@@ -603,18 +663,96 @@ class SignUpAPIView(APIView):
     def post(self, request):
         serializer = SignUpSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        user = serializer.save()
-        request.session.cycle_key()
-        request.session['user_id'] = user.id
+        data = serializer.validated_data
 
-        return Response(
-            {
-                'message': 'Signup successful.',
-                'auth_token': issue_auth_token(user),
-                'user': CurrentUserSerializer(user).data,
-            },
-            status=status.HTTP_201_CREATED,
+        def _start():
+            ensure_email_available()
+            limit_auth_email(request, EmailCode.Purposes.SIGNUP, data['email'])
+            return start_signup(**data)
+
+        return code_sent_response(_start)
+
+
+@method_decorator(csrf_exempt, name='dispatch')
+class SignUpResendAPIView(APIView):
+    authentication_classes = []
+    permission_classes = []
+
+    def post(self, request):
+        serializer = PendingCodeSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        def _resend():
+            ensure_email_available()
+            pending = get_pending_signup(serializer.validated_data['verification_id'])
+            limit_auth_email(request, EmailCode.Purposes.SIGNUP, pending.email)
+            return resend_signup_code(pending)
+
+        return code_sent_response(_resend)
+
+
+@method_decorator(csrf_exempt, name='dispatch')
+class SignUpConfirmAPIView(APIView):
+    authentication_classes = []
+    permission_classes = []
+
+    def post(self, request):
+        serializer = CodeConfirmationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        try:
+            user = _execute_with_repair(confirm_signup, data['verification_id'], data['code'])
+        except EmailCodeError as exc:
+            return email_code_error_response(exc)
+
+        return start_session(
+            request,
+            user,
+            message='Signup successful.',
+            status_code=status.HTTP_201_CREATED,
         )
+
+
+@method_decorator(csrf_exempt, name='dispatch')
+class PasswordResetAPIView(APIView):
+    authentication_classes = []
+    permission_classes = []
+
+    def post(self, request):
+        serializer = PasswordResetRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        def _start():
+            ensure_email_available()
+            limit_auth_email(request, EmailCode.Purposes.PASSWORD_RESET, data['email'])
+            return start_password_reset(**data)
+
+        return code_sent_response(_start)
+
+
+@method_decorator(csrf_exempt, name='dispatch')
+class PasswordResetConfirmAPIView(APIView):
+    authentication_classes = []
+    permission_classes = []
+
+    def post(self, request):
+        serializer = PasswordResetConfirmSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+
+        try:
+            user = _execute_with_repair(
+                confirm_password_reset,
+                data['verification_id'],
+                data['code'],
+                data['password'],
+            )
+        except EmailCodeError as exc:
+            return email_code_error_response(exc)
+
+        return start_session(request, user, message='Password changed.')
 
 
 @method_decorator(csrf_exempt, name='dispatch')
@@ -624,22 +762,12 @@ class LoginAPIView(APIView):
 
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
+        _execute_with_repair(serializer.is_valid, raise_exception=True)
 
         user = serializer.validated_data['user']
         touch_user_presence(user, force=True)
 
-        request.session.cycle_key()
-        request.session['user_id'] = user.id
-
-        return Response(
-            {
-                'message': 'Login successful.',
-                'auth_token': issue_auth_token(user),
-                'user': CurrentUserSerializer(user).data,
-            },
-            status=status.HTTP_200_OK,
-        )
+        return start_session(request, user, message='Login successful.')
 
 
 @method_decorator(csrf_exempt, name='dispatch')
@@ -652,24 +780,14 @@ class GoogleAuthAPIView(APIView):
 
         try:
             google_profile = verify_google_id_token(credential)
-            user = get_or_create_google_user(google_profile)
+            user = _execute_with_repair(get_or_create_google_user, google_profile)
         except GoogleTokenVerificationError as exc:
             return Response(
                 {'detail': str(exc)},
                 status=getattr(exc, 'status_code', status.HTTP_400_BAD_REQUEST),
             )
 
-        request.session.cycle_key()
-        request.session['user_id'] = user.id
-
-        return Response(
-            {
-                'message': 'Google sign-in successful.',
-                'auth_token': issue_auth_token(user),
-                'user': CurrentUserSerializer(user).data,
-            },
-            status=status.HTTP_200_OK,
-        )
+        return start_session(request, user, message='Google sign-in successful.')
 
 
 class AuthProvidersAPIView(APIView):
@@ -683,6 +801,8 @@ class AuthProvidersAPIView(APIView):
                     'enabled': bool(getattr(settings, 'AEM_GOOGLE_CLIENT_IDS', ())),
                 },
                 'allowed_email_domains': list(allowed_email_domains()),
+                # Sign-up with a password and password reset both need email.
+                'email_codes': bool(settings.AEM_EMAIL_ENABLED),
                 'image_uploads': image_uploads_configured(),
             },
             status=status.HTTP_200_OK,

@@ -22,6 +22,11 @@ Remove-Item Env:DATABASE_URL
 `AEM schema synchronized successfully.` chiqishi kerak. Komanda takroriy ishga
 tushirilsa ham xavfsiz (`IF NOT EXISTS`).
 
+Kod yangi ustun yoki jadval talab qilsa (masalan `users.email_verified_at`,
+`users.auth_version`, `email_codes`, `auth_rate_limits`), shu komandani **yangi
+kodni deploy qilishdan oldin** ishga tushiring: eski kod yangi ustunlar bilan
+ham ishlayveradi.
+
 Eski Render bazasidan backup bo'lsa, ma'lumotlarni shu bosqichdan keyin
 `psql`/`pg_restore` bilan Supabase'ga yuklang.
 
@@ -42,7 +47,8 @@ Eski Render bazasidan backup bo'lsa, ma'lumotlarni shu bosqichdan keyin
 | `AEM_GOOGLE_CLIENT_IDS` | Google OAuth client ID |
 | `AEM_OWNER_EMAILS` | admin email(lar) |
 | `CRON_SECRET` | kamida 16 belgili tasodifiy satr |
-| `AEM_EMAIL_*` | email yuborish kerak bo'lsa (`.env.example` ga qarang) |
+| `AEM_EMAIL_HOST`, `AEM_EMAIL_HOST_USER`, `AEM_EMAIL_HOST_PASSWORD`, `AEM_DEFAULT_FROM_EMAIL` | email serveri (`.env.example` ga qarang). **Parol bilan ro'yxatdan o'tish va parolni tiklash shusiz ishlamaydi**: ikkalasi ham emailga kod yuboradi |
+| `AEM_AUTH_EMAILS_PER_IP_PER_HOUR` | ixtiyoriy, bitta tarmoqdan bir soatda so'raladigan kodlar soni (standart: 100) |
 | `REDIS_URL` | ixtiyoriy, Upstash Redis (real-time WebSocket uchun) |
 
 Vercel avtomatik `VERCEL=1` qo'yadi: shu bilan `DEBUG=False`, xavfsiz cookie'lar,

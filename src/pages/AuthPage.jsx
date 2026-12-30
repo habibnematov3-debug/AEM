@@ -5,15 +5,22 @@ import {
   fetchAuthProviders,
   getDefaultRouteForRole,
   getGoogleClientId,
+  requestPasswordReset,
+  resendSignUpCode,
+  signUpUser,
   warmUpBackend,
 } from '../api/aemApi'
+import EmailCodeForm from '../components/EmailCodeForm'
+import NewPasswordField from '../components/NewPasswordField'
 import PageSEO from '../components/PageSEO'
 import TileField from '../components/TileField'
 import { useI18n } from '../i18n/LanguageContext'
+import { forgetPendingCode, readPendingCode, rememberPendingCode } from '../utils/pendingCode'
 import '../styles/auth.css'
 
 const initialSignIn = { email: '', password: '' }
 const initialSignUp = { fullName: '', email: '', password: '' }
+const MODES = ['signin', 'signup', 'reset']
 const GOOGLE_SCRIPT_ID = 'google-identity-services'
 
 function loadGoogleIdentityScript(languageCode = 'en') {
@@ -50,19 +57,21 @@ function loadGoogleIdentityScript(languageCode = 'en') {
   })
 }
 
-function estimatePasswordStrength(password) {
-  let score = 0
-
-  if (password.length >= 8) score += 1
-  if (/[A-Za-z]/.test(password) && /\d/.test(password)) score += 1
-  if (/[A-Z]/.test(password) && /[a-z]/.test(password)) score += 1
-
-  if (score <= 1) return 'weak'
-  if (score === 2) return 'good'
-  return 'strong'
+// The API names the problem; the page says it in the visitor's language.
+function describeError(error, t) {
+  const { code, password, retry_after: retryAfter } = error?.payload ?? {}
+  if (code === 'rate_limited') {
+    const minutes = Math.ceil(retryAfter / 60)
+    return minutes < 90
+      ? t('auth.codeErrors.rate_limited_minutes', { count: minutes })
+      : t('auth.codeErrors.rate_limited_hours', { count: Math.ceil(minutes / 60) })
+  }
+  if (code) return t(`auth.codeErrors.${code}`)
+  if (password) return t('auth.codeErrors.password_rejected')
+  return error?.message
 }
 
-function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onSignUp }) {
+function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onConfirmSignUp, onConfirmPasswordReset }) {
   const { t, languageCode } = useI18n()
   const [searchParams, setSearchParams] = useSearchParams()
   // After signing in, return to the page that sent the visitor here
@@ -71,18 +80,22 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onSignUp }) {
   const safeRedirect = /^\/(?!\/)/.test(redirectParam) ? redirectParam : ''
   const routeAfterAuth = (role) => safeRedirect || getDefaultRouteForRole(role)
   const googleButtonRef = useRef(null)
-  const mode = searchParams.get('mode') === 'signup' ? 'signup' : 'signin'
+  const mode = MODES.includes(searchParams.get('mode')) ? searchParams.get('mode') : 'signin'
   const tilesRef = useRef(null)
   const [signInData, setSignInData] = useState(initialSignIn)
   const [signUpData, setSignUpData] = useState(initialSignUp)
+  const [resetEmail, setResetEmail] = useState('')
+  // A sign-up or reset waiting for the code from the email: { mode, verificationId, email, sentAt }.
+  const [pendingCode, setPendingCode] = useState(readPendingCode)
+  const isCodeStep = pendingCode?.mode === mode
   const [showSignInPassword, setShowSignInPassword] = useState(false)
-  const [showSignUpPassword, setShowSignUpPassword] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [feedback, setFeedback] = useState({ type: '', message: '' })
   const [authProvidersStatus, setAuthProvidersStatus] = useState('loading')
   // The server decides which email domains can sign up (Gmail and the university).
   const [allowedEmailDomains, setAllowedEmailDomains] = useState([])
   const allowedDomainsText = allowedEmailDomains.map((domain) => `@${domain}`).join(', ')
+  const [emailCodesEnabled, setEmailCodesEnabled] = useState(true)
   const [googleBackendEnabled, setGoogleBackendEnabled] = useState(false)
   const [googleStatus, setGoogleStatus] = useState('idle')
   const googleClientId = getGoogleClientId()
@@ -90,30 +103,13 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onSignUp }) {
   const googleEnabled = Boolean(
     googleClientConfigured && googleBackendEnabled && typeof onGoogleSignIn === 'function',
   )
+  const showsGoogle = mode !== 'reset' && !isCodeStep
+  const showsEmailForm = emailCodesEnabled || mode !== 'signup' || isCodeStep
   const googleIsPreparing = googleEnabled && googleStatus !== 'ready' && googleStatus !== 'error'
 
-  const passwordStrength = useMemo(
-    () => estimatePasswordStrength(signUpData.password),
-    [signUpData.password],
-  )
-
-  const passwordRules = useMemo(
-    () => [
-      {
-        label: t('auth.passwordRuleLength'),
-        valid: signUpData.password.length >= 8,
-      },
-      {
-        label: t('auth.passwordRuleLetter'),
-        valid: /[A-Za-z]/.test(signUpData.password),
-      },
-      {
-        label: t('auth.passwordRuleNumber'),
-        valid: /\d/.test(signUpData.password),
-      },
-    ],
-    [signUpData.password, t],
-  )
+  useEffect(() => {
+    if (currentUser) forgetPendingCode()
+  }, [currentUser])
 
   useEffect(() => {
     let cancelled = false
@@ -129,6 +125,7 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onSignUp }) {
 
         setGoogleBackendEnabled(Boolean(providers.google?.backendEnabled))
         setAllowedEmailDomains(providers.allowedEmailDomains)
+        setEmailCodesEnabled(providers.emailCodesEnabled)
         setAuthProvidersStatus('ready')
       } catch {
         if (!cancelled) {
@@ -246,14 +243,14 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onSignUp }) {
       cancelled = true
       googleButtonNode.innerHTML = ''
     }
-  }, [googleClientId, googleEnabled, languageCode, mode])
+  }, [googleClientId, googleEnabled, languageCode, mode, showsGoogle])
 
   function switchMode(nextMode) {
     setSearchParams(
       (current) => {
         const next = new URLSearchParams(current)
-        if (nextMode === 'signup') next.set('mode', 'signup')
-        else next.delete('mode')
+        if (nextMode === 'signin') next.delete('mode')
+        else next.set('mode', nextMode)
         return next
       },
       { replace: true },
@@ -302,6 +299,34 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onSignUp }) {
     }
   }
 
+  // Runs one request while the form is locked; shows its error and returns null if it fails.
+  async function submit(request) {
+    setIsSubmitting(true)
+    setFeedback({ type: '', message: '' })
+    await warmUpBackend()
+
+    try {
+      return await request()
+    } catch (error) {
+      setFeedback({ type: 'error', message: describeError(error, t) })
+      return null
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  function waitForCode(sent) {
+    const pending = { ...sent, mode, sentAt: Date.now() }
+    rememberPendingCode(pending)
+    setPendingCode(pending)
+    tilesRef.current?.turn(24)
+  }
+
+  function dropPendingCode() {
+    forgetPendingCode()
+    setPendingCode(null)
+  }
+
   async function handleSignUpSubmit(event) {
     event.preventDefault()
 
@@ -309,6 +334,7 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onSignUp }) {
       ...signUpData,
       fullName: signUpData.fullName.trim(),
       email: normalizeEmail(signUpData.email),
+      languageCode,
     }
 
     if (!normalizedData.fullName) {
@@ -333,18 +359,55 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onSignUp }) {
       return
     }
 
-    setIsSubmitting(true)
-    setFeedback({ type: '', message: '' })
-    await warmUpBackend()
+    const sent = await submit(() => signUpUser(normalizedData))
+    if (sent) waitForCode(sent)
+  }
 
-    const result = await onSignUp(normalizedData)
-    if (!result.ok) {
-      setFeedback({ type: 'error', message: result.message })
-      setIsSubmitting(false)
+  async function handleResetSubmit(event) {
+    event.preventDefault()
+    const sent = await submit(() => requestPasswordReset({ email: normalizeEmail(resetEmail), languageCode }))
+    if (sent) waitForCode(sent)
+  }
+
+  async function handleResendCode() {
+    const sent = await submit(() =>
+      mode === 'reset'
+        ? requestPasswordReset({ email: pendingCode.email, languageCode })
+        : resendSignUpCode(pendingCode.verificationId).catch((error) => {
+            // The server no longer has this sign-up, so the form must be filled in again.
+            if (error.payload?.code === 'request_expired') dropPendingCode()
+            throw error
+          }),
+    )
+    if (sent) {
+      waitForCode(sent)
+      setFeedback({ type: 'info', message: t('auth.codeResent') })
+    }
+  }
+
+  async function handleCodeSubmit({ code, password }) {
+    if (mode === 'reset' && password.length < 8) {
+      setFeedback({ type: 'error', message: t('auth.passwordTooShort') })
       return
     }
 
-    setIsSubmitting(false)
+    const confirm = mode === 'reset' ? onConfirmPasswordReset : onConfirmSignUp
+    await submit(async () => {
+      const result = await confirm({ verificationId: pendingCode.verificationId, code, password })
+      if (result.ok) return result
+
+      if (result.error.payload?.code === 'account_exists') {
+        dropPendingCode()
+        switchMode('signin')
+      }
+      throw result.error
+    })
+    // The signed-in user arrives through props and redirects below.
+  }
+
+  function openPasswordReset() {
+    setResetEmail(signInData.email)
+    switchMode('reset')
   }
 
   if (currentUser) {
@@ -352,11 +415,18 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onSignUp }) {
   }
 
   const isSignUp = mode === 'signup'
+  const isReset = mode === 'reset'
+  const title = isCodeStep
+    ? t('auth.codeTitle')
+    : t(isReset ? 'auth.resetTitle' : isSignUp ? 'auth.signupTitle' : 'auth.signinTitle')
+  const helper = isCodeStep
+    ? t(isReset ? 'auth.codeHelperReset' : 'auth.codeHelperSignup', { email: pendingCode.email })
+    : t(isReset ? 'auth.resetHelper' : isSignUp ? 'auth.signupHelper' : 'auth.signinHelper')
 
   return (
     <section className="auth-page">
       <PageSEO
-        title={t(isSignUp ? 'auth.signupTitle' : 'auth.signinTitle')}
+        title={title}
         description={t('landing.seoDescription')}
         path="/auth"
         noindex
@@ -368,39 +438,88 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onSignUp }) {
 
       <div className="auth-panel">
         <div className="auth-card">
-          <h1>{t(isSignUp ? 'auth.signupTitle' : 'auth.signinTitle')}</h1>
-          <p className="auth-card__helper">{t(isSignUp ? 'auth.signupHelper' : 'auth.signinHelper')}</p>
+          <h1>{title}</h1>
+          <p className="auth-card__helper">{helper}</p>
 
           {feedback.message ? (
-            <div className="auth-feedback" role="alert">
+            <div
+              className={feedback.type === 'info' ? 'auth-feedback auth-feedback--info' : 'auth-feedback'}
+              role={feedback.type === 'info' ? 'status' : 'alert'}
+            >
               {feedback.message}
             </div>
           ) : null}
 
-          <div className="auth-google">
-            {googleEnabled ? (
-              <div
-                ref={googleButtonRef}
-                className={googleStatus === 'ready' ? 'auth-google__button' : 'auth-google__button auth-google__button--hidden'}
-              />
-            ) : null}
-            {!googleEnabled || googleStatus !== 'ready' ? (
-              <button type="button" className="auth-google__placeholder" disabled>
-                {authProvidersStatus === 'loading' || googleIsPreparing ? t('auth.googleLoading') : t('auth.googleButton')}
-              </button>
-            ) : null}
-            <p className={googleHelperMessage?.tone === 'error' ? 'auth-google__note auth-google__note--error' : 'auth-google__note'}>
-              {googleHelperMessage && authProvidersStatus !== 'loading' && !googleIsPreparing
-                ? googleHelperMessage.text
-                : t('auth.googleLead')}
+          {showsGoogle ? (
+            <div className="auth-google">
+              {googleEnabled ? (
+                <div
+                  ref={googleButtonRef}
+                  className={googleStatus === 'ready' ? 'auth-google__button' : 'auth-google__button auth-google__button--hidden'}
+                />
+              ) : null}
+              {!googleEnabled || googleStatus !== 'ready' ? (
+                <button type="button" className="auth-google__placeholder" disabled>
+                  {authProvidersStatus === 'loading' || googleIsPreparing ? t('auth.googleLoading') : t('auth.googleButton')}
+                </button>
+              ) : null}
+              <p className={googleHelperMessage?.tone === 'error' ? 'auth-google__note auth-google__note--error' : 'auth-google__note'}>
+                {googleHelperMessage && authProvidersStatus !== 'loading' && !googleIsPreparing
+                  ? googleHelperMessage.text
+                  : t('auth.googleLead')}
+              </p>
+            </div>
+          ) : null}
+
+          {showsGoogle && showsEmailForm ? (
+            <p className="auth-divider">
+              <span>{t('auth.emailDivider')}</span>
             </p>
-          </div>
+          ) : null}
 
-          <p className="auth-divider">
-            <span>{t('auth.emailDivider')}</span>
-          </p>
+          {!showsEmailForm ? <p className="auth-form__note">{t('auth.emailSignUpOff')}</p> : null}
 
-          {isSignUp ? (
+          {isCodeStep ? (
+            <EmailCodeForm
+              key={pendingCode.sentAt}
+              asksPassword={isReset}
+              sentAt={pendingCode.sentAt}
+              isSubmitting={isSubmitting}
+              onType={() => tilesRef.current?.turn(2)}
+              onSubmit={handleCodeSubmit}
+              onResend={handleResendCode}
+              onUseOtherEmail={() => {
+                dropPendingCode()
+                setFeedback({ type: '', message: '' })
+              }}
+            />
+          ) : null}
+
+          {isReset && !isCodeStep ? (
+            <form className="auth-form" onSubmit={handleResetSubmit}>
+              <label>
+                <span>{t('common.email')}</span>
+                <input
+                  type="email"
+                  autoComplete="email"
+                  disabled={isSubmitting}
+                  value={resetEmail}
+                  onChange={(event) => {
+                    tilesRef.current?.turn(2)
+                    setResetEmail(event.target.value)
+                  }}
+                  placeholder={t('auth.emailPlaceholder')}
+                  required
+                />
+              </label>
+
+              <button type="submit" className="button button--primary" disabled={isSubmitting}>
+                {t(isSubmitting ? 'auth.resetSubmitting' : 'auth.resetSubmit')}
+              </button>
+            </form>
+          ) : null}
+
+          {isSignUp && showsEmailForm && !isCodeStep ? (
             <form className="auth-form" onSubmit={handleSignUpSubmit}>
               <label>
                 <span>{t('common.fullName')}</span>
@@ -432,51 +551,20 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onSignUp }) {
                 ) : null}
               </label>
 
-              <label>
-                <span>{t('common.password')}</span>
-                <span className="auth-password">
-                  <input
-                    type={showSignUpPassword ? 'text' : 'password'}
-                    autoComplete="new-password"
-                    disabled={isSubmitting}
-                    value={signUpData.password}
-                    onChange={(event) => updateSignUpField('password', event.target.value)}
-                    placeholder={t('auth.passwordCreatePlaceholder')}
-                    aria-describedby="signup-password-rules"
-                    required
-                  />
-                  <button
-                    type="button"
-                    disabled={isSubmitting}
-                    onClick={() => setShowSignUpPassword((current) => !current)}
-                    aria-label={`${t(showSignUpPassword ? 'common.hide' : 'common.show')} ${t('common.password')}`}
-                  >
-                    {t(showSignUpPassword ? 'common.hide' : 'common.show')}
-                  </button>
-                </span>
-              </label>
-
-              <div id="signup-password-rules" className="auth-password-help">
-                {signUpData.password ? (
-                  <p className={`auth-strength auth-strength--${passwordStrength}`}>
-                    <i aria-hidden="true" />
-                    {t(`auth.passwordStrength${passwordStrength[0].toUpperCase()}${passwordStrength.slice(1)}`)}
-                  </p>
-                ) : null}
-                <ul>
-                  {passwordRules.map((rule) => (
-                    <li key={rule.label} className={rule.valid ? 'is-met' : undefined}>
-                      {rule.label}
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              <NewPasswordField
+                label={t('common.password')}
+                value={signUpData.password}
+                onChange={(value) => updateSignUpField('password', value)}
+                disabled={isSubmitting}
+              />
 
               <button type="submit" className="button button--primary" disabled={isSubmitting}>
                 {isSubmitting ? t('auth.signupSubmitting') : t('auth.signupSubmit')}
               </button>
             </form>
-          ) : (
+          ) : null}
+
+          {mode === 'signin' ? (
             <form className="auth-form" onSubmit={handleSignInSubmit}>
               <label>
                 <span>{t('common.email')}</span>
@@ -517,16 +605,26 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onSignUp }) {
               <button type="submit" className="button button--primary" disabled={isSubmitting}>
                 {isSubmitting ? t('auth.signinSubmitting') : t('auth.signinSubmit')}
               </button>
-              {googleEnabled ? <p className="auth-form__hint">{t('auth.forgotHint')}</p> : null}
+              {emailCodesEnabled ? (
+                <p className="auth-form__hint">
+                  <button type="button" disabled={isSubmitting} onClick={openPasswordReset}>
+                    {t('auth.forgotPassword')}
+                  </button>
+                </p>
+              ) : googleEnabled ? (
+                <p className="auth-form__hint">{t('auth.forgotHint')}</p>
+              ) : null}
             </form>
-          )}
+          ) : null}
 
-          <p className="auth-card__footer">
-            {t(isSignUp ? 'auth.signupFooterPrompt' : 'auth.signinFooterPrompt')}{' '}
-            <button type="button" disabled={isSubmitting} onClick={() => switchMode(isSignUp ? 'signin' : 'signup')}>
-              {t(isSignUp ? 'auth.signupFooterAction' : 'auth.signinFooterAction')}
-            </button>
-          </p>
+          {!isCodeStep ? (
+            <p className="auth-card__footer">
+              {t(isReset ? 'auth.resetFooterPrompt' : isSignUp ? 'auth.signupFooterPrompt' : 'auth.signinFooterPrompt')}{' '}
+              <button type="button" disabled={isSubmitting} onClick={() => switchMode(mode === 'signin' ? 'signup' : 'signin')}>
+                {t(mode === 'signin' ? 'auth.signinFooterAction' : 'auth.signupFooterAction')}
+              </button>
+            </p>
+          ) : null}
           <Link to="/students" className="auth-card__browse">
             {t('auth.backToEvents')}
           </Link>

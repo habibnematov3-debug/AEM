@@ -39,6 +39,8 @@
   font-weight: 600;
 }
 
+.auth-feedback--info { background: var(--blue-light); color: var(--text); }
+
 .auth-google__button { min-height: 44px; display: flex; }
 .auth-google__button--hidden { height: 0; min-height: 0; overflow: hidden; }
 
@@ -79,6 +81,8 @@
 .auth-form input::placeholder { color: var(--text-3); }
 .auth-form small { color: var(--text-2); font-size: 0.95rem; }
 
+.auth-form .auth-form__code { font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 0.3em; }
+
 .auth-password { position: relative; display: block; }
 .auth-password input { padding-right: 110px; }
 
@@ -113,9 +117,11 @@
 
 .auth-form .button { width: 100%; min-height: 52px; margin-top: 4px; font-size: 1.12rem; }
 .auth-form__hint { margin: 0; color: var(--text-2); font-size: 0.98rem; }
+.auth-form__note { margin: 24px 0 0; }
 
 .auth-card__footer { margin: 24px 0 0; padding-top: 18px; border-top: 1px solid var(--border-subtle); }
 
+.auth-form__hint button,
 .auth-card__footer button {
   padding: 8px 4px;
   border: 0;
@@ -126,6 +132,11 @@
   text-underline-offset: 3px;
   cursor: pointer;
 }
+
+.auth-form__hint button,
+.auth-card__footer--split button { padding-inline: 0; }
+.auth-card__footer--split { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; }
+.auth-card__footer button:disabled { color: var(--text-2); text-decoration: none; cursor: default; }
 
 .auth-card__browse { display: inline-block; padding: 8px 0; color: var(--accent); font-weight: 700; }
 .auth-card__browse:hover { text-decoration: underline; text-underline-offset: 3px; }

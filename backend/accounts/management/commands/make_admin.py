@@ -1,4 +1,8 @@
 from django.core.management.base import BaseCommand
+from django.db import transaction
+from django.utils import timezone
+
+from accounts.account_security import revoke_sessions
 from accounts.models import AEMUser
 from accounts.views import ensure_user_settings
 
@@ -32,6 +36,7 @@ class Command(BaseCommand):
             )
             if password:
                 user.set_password(password)
+                user.email_verified_at = timezone.now()
             else:
                 user.set_unusable_password()
             user.save()
@@ -46,9 +51,14 @@ class Command(BaseCommand):
             user.is_active = True
             if name:
                 user.full_name = name
-            if password:
-                user.set_password(password)
-            user.save()
+            with transaction.atomic():
+                if password:
+                    # The operator vouches for the mailbox by choosing its password;
+                    # an older password and its sessions end.
+                    user.set_password(password)
+                    user.email_verified_at = user.email_verified_at or timezone.now()
+                    revoke_sessions(user)
+                user.save()
             ensure_user_settings(user)
             self.stdout.write(
                 self.style.SUCCESS(

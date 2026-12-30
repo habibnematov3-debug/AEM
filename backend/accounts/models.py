@@ -1,5 +1,5 @@
 from django.conf import settings
-from django.contrib.auth.hashers import check_password, make_password
+from django.contrib.auth.hashers import check_password, is_password_usable, make_password
 from django.db import models
 from django.utils import timezone
 
@@ -17,6 +17,11 @@ class AEMUser(models.Model):
     password_hash = models.CharField(max_length=128)
     role = models.CharField(max_length=20, choices=Roles.choices, default=Roles.STUDENT)
     is_active = models.BooleanField(default=True)
+    # When someone proved they can read this mailbox (Google, or an emailed code).
+    # Empty only for password accounts made before codes existed.
+    email_verified_at = models.DateTimeField(blank=True, null=True)
+    # Part of every sign-in token; raising it signs the account out everywhere.
+    auth_version = models.PositiveIntegerField(default=0)
     last_seen_at = models.DateTimeField(blank=True, null=True)
     created_at = models.DateTimeField(default=timezone.now)
     updated_at = models.DateTimeField(default=timezone.now)
@@ -39,6 +44,9 @@ class AEMUser(models.Model):
     def set_unusable_password(self):
         self.password_hash = make_password(None)
 
+    def has_usable_password(self):
+        return is_password_usable(self.password_hash)
+
     def check_password(self, raw_password):
         return check_password(raw_password, self.password_hash)
 
@@ -49,6 +57,44 @@ class AEMUser(models.Model):
             if update_fields is not None:
                 kwargs['update_fields'] = set(update_fields) | {'role'}
         super().save(*args, **kwargs)
+
+
+class EmailCode(models.Model):
+    """A one-time code sent to a mailbox, and the sign-up that waits for it."""
+
+    class Purposes(models.TextChoices):
+        SIGNUP = 'signup', 'Sign-up'
+        PASSWORD_RESET = 'password_reset', 'Password reset'
+
+    id = models.BigAutoField(primary_key=True)
+    # Known only to the browser that asked for the code.
+    public_id = models.CharField(max_length=64, unique=True)
+    purpose = models.CharField(max_length=20, choices=Purposes.choices)
+    email = models.EmailField(max_length=254)
+    code_hash = models.CharField(max_length=64)
+    attempts = models.PositiveIntegerField(default=0)
+    # Sign-up only. No password hash means the address already had an account.
+    full_name = models.CharField(max_length=150, blank=True, default='')
+    password_hash = models.CharField(max_length=128, blank=True, null=True)
+    language_code = models.CharField(max_length=10, default='en')
+    expires_at = models.DateTimeField()
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = 'email_codes'
+        managed = False
+
+
+class AuthRateLimit(models.Model):
+    """Request counter shared by all server instances (see auth_throttle.py)."""
+
+    key = models.CharField(max_length=64, primary_key=True)
+    window_started_at = models.DateTimeField()
+    hits = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        db_table = 'auth_rate_limits'
+        managed = False
 
 
 class UserSettings(models.Model):

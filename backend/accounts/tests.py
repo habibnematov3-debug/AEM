@@ -1,7 +1,11 @@
 import json
+import re
 from datetime import time, timedelta
+from io import StringIO
 from unittest.mock import MagicMock, patch
 
+from django.core import mail, signing
+from django.core.management import call_command
 from django.db import connection
 from django.db import ProgrammingError
 from django.test import Client, TestCase, override_settings
@@ -9,10 +13,19 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from .auth_tokens import issue_auth_token
+from .auth_tokens import AUTH_TOKEN_SALT, issue_auth_token
 from .core_schema import ensure_core_schema
 from .google_auth import GoogleTokenVerificationError
-from .models import AEMUser, Event, EventLike, Notification, Participation, UserSettings
+from .models import (
+    AEMUser,
+    AuthRateLimit,
+    EmailCode,
+    Event,
+    EventLike,
+    Notification,
+    Participation,
+    UserSettings,
+)
 from .participation_ops import calculate_no_show_count
 from .serializers import AdminUserUpdateSerializer, EventSerializer
 
@@ -328,6 +341,8 @@ class CoreSchemaBootstrapTests(TestCase):
             'ALTER TABLE notifications ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()',
             executed_sql,
         )
+        self.assertIn('ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified_at TIMESTAMPTZ NULL', executed_sql)
+        self.assertIn('CREATE TABLE IF NOT EXISTS email_codes', executed_sql)
         self.assertIn(
             'ALTER TABLE events ADD COLUMN IF NOT EXISTS rejection_reason TEXT NULL',
             executed_sql,
@@ -791,11 +806,21 @@ class EventLifecycleRulesTests(UnmanagedModelTablesMixin, TestCase):
 
 
 @override_settings(
+    AEM_EMAIL_ENABLED=True,
     AEM_ALLOWED_EMAIL_DOMAINS=('ajou.uz',),
     AEM_OWNER_EMAILS=('owner@ajou.uz', 'owner@gmail.com'),
 )
 class UniversityEmailSignUpTests(UnmanagedModelTablesMixin, TestCase):
-    required_models = (AEMUser, UserSettings, Event, Participation, EventLike, Notification)
+    required_models = (
+        AEMUser,
+        UserSettings,
+        Event,
+        Participation,
+        EventLike,
+        Notification,
+        EmailCode,
+        AuthRateLimit,
+    )
 
     def setUp(self):
         self.client = Client()
@@ -809,8 +834,8 @@ class UniversityEmailSignUpTests(UnmanagedModelTablesMixin, TestCase):
 
     def test_university_email_can_sign_up(self):
         response = self.sign_up('202300001@ajou.uz')
-        self.assertIn(response.status_code, (200, 201))
-        self.assertTrue(AEMUser.objects.filter(email='202300001@ajou.uz').exists())
+        self.assertEqual(response.status_code, 202)
+        self.assertEqual(mail.outbox[0].to, ['202300001@ajou.uz'])
 
     def test_other_email_is_rejected(self):
         response = self.sign_up('someone@gmail.com')
@@ -893,7 +918,7 @@ class UniversityEmailSignUpTests(UnmanagedModelTablesMixin, TestCase):
     @override_settings(AEM_ALLOWED_EMAIL_DOMAINS=('gmail.com', 'ajou.uz'))
     def test_gmail_and_university_addresses_can_sign_up_when_both_are_allowed(self):
         for email in ('someone@gmail.com', '202300002@ajou.uz'):
-            self.assertIn(self.sign_up(email).status_code, (200, 201), email)
+            self.assertEqual(self.sign_up(email).status_code, 202, email)
         for email in ('someone@mail.example', 'someone@notgmail.com'):
             response = self.sign_up(email)
             self.assertEqual(response.status_code, 400, email)
@@ -991,3 +1016,405 @@ class ImageUploadAPIViewTests(UnmanagedModelTablesMixin, TestCase):
         self.assertTrue(body['public_url'].endswith('.jpg'))
         object_path = mock_sign.call_args.args[0]
         self.assertTrue(object_path.startswith(f'event/{self.user.id}/'))
+
+
+@override_settings(
+    AEM_EMAIL_ENABLED=True,
+    AEM_ALLOWED_EMAIL_DOMAINS=('gmail.com', 'ajou.uz'),
+    AEM_OWNER_EMAILS=('owner@ajou.uz',),
+    AEM_AUTH_EMAILS_PER_IP_PER_HOUR=100,
+    PASSWORD_HASHERS=['django.contrib.auth.hashers.MD5PasswordHasher'],
+)
+class AuthFlowTestCase(UnmanagedModelTablesMixin, TestCase):
+    required_models = (
+        AEMUser,
+        UserSettings,
+        Event,
+        Participation,
+        EventLike,
+        Notification,
+        EmailCode,
+        AuthRateLimit,
+    )
+    PASSWORD = 'StrongPass123'
+
+    def post(self, name, data, client=None, **extra):
+        return (client or self.client).post(
+            reverse(name),
+            data=json.dumps(data),
+            content_type='application/json',
+            **extra,
+        )
+
+    def make_user(self, email='student@gmail.com', *, password=PASSWORD, verified=False, **fields):
+        now = timezone.now()
+        user = AEMUser(
+            full_name='Student',
+            email=email,
+            role=AEMUser.Roles.STUDENT,
+            email_verified_at=now if verified else None,
+            last_seen_at=now,
+            created_at=now,
+            updated_at=now,
+            **fields,
+        )
+        if password:
+            user.set_password(password)
+        else:
+            user.set_unusable_password()
+        user.save()
+        return user
+
+    def sign_up(self, email='new@gmail.com', *, password=PASSWORD, **extra):
+        return self.post('signup', {'full_name': 'New Student', 'email': email, 'password': password}, **extra)
+
+    def confirm(self, response, code, **data):
+        name = 'password-reset-confirm' if 'password' in data else 'signup-confirm'
+        return self.post(name, {'verification_id': response.json()['verification_id'], 'code': code, **data})
+
+    def log_in(self, email, password, client=None):
+        return self.post('login', {'email': email, 'password': password}, client=client)
+
+    def google_sign_in(self, email, sub='google-sub-owner'):
+        profile = {'sub': sub, 'email': email, 'full_name': 'Mailbox Owner', 'profile_image_url': None}
+        with patch('accounts.views.verify_google_id_token', return_value=profile):
+            return self.post('google-auth', {'credential': 'token'}, client=Client())
+
+    def token_status(self, token):
+        return Client().get(reverse('current-user'), HTTP_AUTHORIZATION=f'Bearer {token}').status_code
+
+    def mailed_code(self, index=-1):
+        return re.search(r'\b\d{6}\b', mail.outbox[index].subject).group()
+
+    def wrong_code(self):
+        return '000000' if self.mailed_code() != '000000' else '111111'
+
+
+class SignUpConfirmationTests(AuthFlowTestCase):
+    def test_account_and_session_start_only_after_the_code(self):
+        response = self.sign_up()
+
+        self.assertEqual(response.status_code, 202)
+        self.assertNotIn('auth_token', response.json())
+        self.assertFalse(AEMUser.objects.filter(email='new@gmail.com').exists())
+        self.assertEqual(self.client.get(reverse('current-user')).status_code, 401)
+        self.assertEqual(self.log_in('new@gmail.com', self.PASSWORD).status_code, 400)
+
+        confirmed = self.confirm(response, self.mailed_code())
+
+        self.assertEqual(confirmed.status_code, 201)
+        self.assertEqual(self.token_status(confirmed.json()['auth_token']), 200)
+        self.assertEqual(self.client.get(reverse('current-user')).status_code, 200)
+        user = AEMUser.objects.get(email='new@gmail.com')
+        self.assertIsNotNone(user.email_verified_at)
+        self.assertTrue(UserSettings.objects.filter(user=user).exists())
+        self.assertEqual(self.log_in('new@gmail.com', self.PASSWORD).status_code, 200)
+
+    def test_code_works_once_and_nothing_pending_is_kept(self):
+        response = self.sign_up()
+        code = self.mailed_code()
+        self.assertEqual(self.confirm(response, code).status_code, 201)
+
+        again = self.confirm(response, code)
+
+        self.assertEqual((again.status_code, again.json()['code']), (400, 'code_expired'))
+        self.assertFalse(EmailCode.objects.exists())
+
+    def test_code_pasted_with_a_space_is_accepted(self):
+        response = self.sign_up()
+        code = self.mailed_code()
+        self.assertEqual(self.confirm(response, f' {code[:3]} {code[3:]} ').status_code, 201)
+
+    def test_five_wrong_codes_end_the_code_and_a_new_one_works(self):
+        response = self.sign_up()
+        old_code = self.mailed_code()
+        answers = [self.confirm(response, self.wrong_code()).json()['code'] for _ in range(5)]
+        self.assertEqual(answers, ['code_invalid'] * 4 + ['code_expired'])
+        self.assertEqual(self.confirm(response, old_code).json()['code'], 'code_expired')
+
+        resent = self.post('signup-resend', {'verification_id': response.json()['verification_id']})
+
+        self.assertEqual(resent.status_code, 202)
+        self.assertEqual(self.confirm(resent, self.mailed_code()).status_code, 201)
+
+    def test_code_stops_working_after_fifteen_minutes(self):
+        response = self.sign_up()
+        EmailCode.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
+        self.assertEqual(self.confirm(response, self.mailed_code()).json()['code'], 'code_expired')
+
+    def test_day_old_request_cannot_be_resent(self):
+        response = self.sign_up()
+        EmailCode.objects.update(created_at=timezone.now() - timedelta(days=1, seconds=1))
+        resent = self.post('signup-resend', {'verification_id': response.json()['verification_id']})
+        self.assertEqual((resent.status_code, resent.json()['code']), (400, 'request_expired'))
+
+    def test_existing_address_gets_the_same_answer_and_only_the_email_tells(self):
+        user = self.make_user('taken@gmail.com')
+        new = self.sign_up('free@gmail.com')
+        taken = self.sign_up('taken@gmail.com', password='Different456')
+
+        self.assertEqual(taken.status_code, new.status_code)
+        self.assertEqual(taken.json().keys(), new.json().keys())
+        self.assertIsNone(re.search(r'\d{6}', mail.outbox[-1].subject + mail.outbox[-1].body))
+        self.assertIn('already', mail.outbox[-1].subject)
+        self.assertEqual(self.confirm(taken, '000000').json()['code'], 'code_invalid')
+        user.refresh_from_db()
+        self.assertTrue(user.check_password(self.PASSWORD))
+
+    def test_code_of_a_strangers_sign_up_does_not_confirm_mine(self):
+        strangers = self.sign_up('victim@gmail.com', password='StrangerPass1')
+        strangers_code = self.mailed_code()
+        mine = self.sign_up('victim@gmail.com', password='MyOwnPass123')
+        my_code = self.mailed_code()
+        if strangers_code != my_code:
+            self.assertEqual(self.confirm(mine, strangers_code).json()['code'], 'code_invalid')
+
+        self.assertEqual(self.confirm(mine, my_code).status_code, 201)
+
+        self.assertEqual(self.confirm(strangers, strangers_code).json()['code'], 'account_exists')
+        self.assertEqual(self.log_in('victim@gmail.com', 'StrangerPass1').status_code, 400)
+        self.assertEqual(self.log_in('victim@gmail.com', 'MyOwnPass123').status_code, 200)
+
+    def test_nothing_starts_when_email_is_off_or_failing(self):
+        with override_settings(AEM_EMAIL_ENABLED=False):
+            response = self.sign_up()
+            self.assertEqual((response.status_code, response.json()['code']), (503, 'email_unavailable'))
+            self.assertFalse(self.client.get(reverse('auth-providers')).json()['email_codes'])
+        with patch('accounts.notifications.send_mail', side_effect=OSError('smtp down')):
+            self.assertEqual(self.sign_up().status_code, 503)
+        self.assertFalse(AEMUser.objects.exists())
+
+    def test_sign_up_emails_are_limited_per_mailbox(self):
+        for _ in range(5):
+            self.assertEqual(self.sign_up('busy@gmail.com').status_code, 202)
+
+        blocked = self.sign_up('BUSY@gmail.com')
+
+        self.assertEqual((blocked.status_code, blocked.json()['code']), (429, 'rate_limited'))
+        self.assertGreater(blocked.json()['retry_after'], 0)
+        self.assertEqual(len(mail.outbox), 5)
+        self.assertEqual(self.sign_up('other@gmail.com').status_code, 202)
+
+        AuthRateLimit.objects.update(window_started_at=timezone.now() - timedelta(hours=1, seconds=1))
+        self.assertEqual(self.sign_up('busy@gmail.com').status_code, 202)
+
+    def test_resending_counts_towards_the_limit(self):
+        response = self.sign_up()
+        data = {'verification_id': response.json()['verification_id']}
+        statuses = [self.post('signup-resend', data).status_code for _ in range(5)]
+        self.assertEqual(statuses, [202, 202, 202, 202, 429])
+
+    @override_settings(AEM_AUTH_EMAILS_PER_IP_PER_HOUR=2, IS_HOSTED=True)
+    def test_emails_are_limited_per_network(self):
+        def from_ip(email, ip):
+            return self.sign_up(email, HTTP_X_FORWARDED_FOR=ip).status_code
+
+        self.assertEqual(from_ip('a@gmail.com', '203.0.113.7'), 202)
+        self.assertEqual(from_ip('b@gmail.com', '203.0.113.7'), 202)
+        self.assertEqual(from_ip('c@gmail.com', '203.0.113.7'), 429)
+        self.assertEqual(from_ip('c@gmail.com', '203.0.113.8'), 202)
+        # Addresses of one IPv6 subscriber count together.
+        statuses = [from_ip(f'v6-{n}@gmail.com', f'2001:db8:1:2::{n}') for n in range(1, 4)]
+        self.assertEqual(statuses, [202, 202, 429])
+
+    def test_email_and_account_use_the_visitors_language(self):
+        response = self.post(
+            'signup',
+            {'full_name': 'Yangi Talaba', 'email': 'uz@gmail.com', 'password': self.PASSWORD, 'language_code': 'uz'},
+        )
+        self.assertIn('kodingiz', mail.outbox[-1].subject)
+        # Text typed by the requester must not reach someone else's mailbox.
+        self.assertNotIn('Yangi Talaba', mail.outbox[-1].body)
+        self.assertEqual(
+            self.confirm(response, self.mailed_code()).json()['user']['settings']['language_code'],
+            'uz',
+        )
+
+
+class AccountTakeoverTests(AuthFlowTestCase):
+    def assert_stranger_is_out(self, user, token, strangers_client):
+        self.assertEqual(self.log_in(user.email, self.PASSWORD, client=Client()).status_code, 400)
+        self.assertEqual(self.token_status(token), 401)
+        self.assertEqual(strangers_client.get(reverse('current-user')).status_code, 401)
+
+        from .ws_auth import resolve_token_user
+
+        self.assertTrue(resolve_token_user(token).is_anonymous)
+
+    def test_google_sign_in_ends_a_strangers_password_and_sessions(self):
+        user = self.make_user('victim@gmail.com')
+        strangers_client = Client()
+        token = self.log_in(user.email, self.PASSWORD, client=strangers_client).json()['auth_token']
+        self.assertEqual(self.token_status(token), 200)
+        self.assertEqual(strangers_client.get(reverse('current-user')).status_code, 200)
+
+        response = self.google_sign_in('victim@gmail.com')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['user']['id'], user.id)
+        self.assertEqual(self.token_status(response.json()['auth_token']), 200)
+        self.assert_stranger_is_out(user, token, strangers_client)
+        user.refresh_from_db()
+        self.assertIsNotNone(user.email_verified_at)
+        # The next Google sign-in ends nothing.
+        self.assertEqual(self.google_sign_in('victim@gmail.com').status_code, 200)
+        self.assertEqual(self.token_status(response.json()['auth_token']), 200)
+
+    def test_account_linked_to_google_before_the_guard_is_cleaned_too(self):
+        user = self.make_user('victim@gmail.com', google_sub='google-sub-owner')
+        strangers_client = Client()
+        token = self.log_in(user.email, self.PASSWORD, client=strangers_client).json()['auth_token']
+
+        self.assertEqual(self.google_sign_in('victim@gmail.com').status_code, 200)
+
+        self.assert_stranger_is_out(user, token, strangers_client)
+
+    def test_password_reset_ends_a_strangers_password_and_sessions(self):
+        user = self.make_user('victim@gmail.com')
+        strangers_client = Client()
+        token = self.log_in(user.email, self.PASSWORD, client=strangers_client).json()['auth_token']
+
+        request = self.post('password-reset', {'email': user.email})
+        self.assertEqual(self.confirm(request, self.mailed_code(), password='OwnersPass456').status_code, 200)
+
+        self.assert_stranger_is_out(user, token, strangers_client)
+
+    def test_open_live_connection_is_closed(self):
+        self.make_user('victim@gmail.com')
+        with patch('accounts.account_security._close_live_connections') as close:
+            with self.captureOnCommitCallbacks(execute=True):
+                self.google_sign_in('victim@gmail.com')
+        close.assert_called_once()
+
+    def test_confirmed_account_keeps_its_password_after_google(self):
+        request = self.sign_up('mine@gmail.com')
+        token = self.confirm(request, self.mailed_code()).json()['auth_token']
+
+        self.assertEqual(self.google_sign_in('mine@gmail.com').status_code, 200)
+
+        self.assertEqual(self.token_status(token), 200)
+        self.assertEqual(self.log_in('mine@gmail.com', self.PASSWORD).status_code, 200)
+
+    def test_accounts_from_before_confirmation_are_not_locked_out(self):
+        user = self.make_user('early@ajou.uz')
+        old_token = signing.dumps({'user_id': user.id}, salt=AUTH_TOKEN_SALT, compress=True)
+
+        self.assertEqual(self.token_status(old_token), 200)
+        self.assertEqual(self.log_in(user.email, self.PASSWORD).status_code, 200)
+
+    def test_google_only_account_stays_signed_in(self):
+        user = self.make_user('google@gmail.com', password=None, google_sub='google-sub-owner')
+        token = issue_auth_token(user)
+
+        self.assertEqual(self.google_sign_in('google@gmail.com').status_code, 200)
+
+        self.assertEqual(self.token_status(token), 200)
+        user.refresh_from_db()
+        self.assertIsNotNone(user.email_verified_at)
+
+    def test_password_set_by_make_admin_survives_google(self):
+        user = self.make_user('admin@gmail.com')
+        token = issue_auth_token(user)
+        call_command('make_admin', user.email, password='OperatorPass789', stdout=StringIO())
+
+        self.assertEqual(self.token_status(token), 401)
+        self.assertEqual(self.google_sign_in('admin@gmail.com').status_code, 200)
+        self.assertEqual(self.log_in(user.email, 'OperatorPass789').status_code, 200)
+
+
+class PasswordResetTests(AuthFlowTestCase):
+    NEW_PASSWORD = 'BrandNewPass456'
+
+    def test_answer_does_not_reveal_whether_an_account_exists(self):
+        self.make_user('known@gmail.com')
+        known = self.post('password-reset', {'email': 'known@gmail.com'})
+        unknown = self.post('password-reset', {'email': 'unknown@gmail.com'})
+
+        self.assertEqual((known.status_code, unknown.status_code), (202, 202))
+        self.assertEqual(known.json().keys(), unknown.json().keys())
+        self.assertEqual(known.json()['message'], unknown.json()['message'])
+        # Both send one email, so the time to answer is the same as well.
+        self.assertEqual([message.to for message in mail.outbox], [['known@gmail.com'], ['unknown@gmail.com']])
+        self.assertIsNone(re.search(r'\d{6}', mail.outbox[1].subject + mail.outbox[1].body))
+        self.assertEqual(
+            self.confirm(known, self.wrong_code_for(0), password=self.NEW_PASSWORD).json(),
+            self.confirm(unknown, '000000', password=self.NEW_PASSWORD).json(),
+        )
+
+    def wrong_code_for(self, index):
+        return '000000' if self.mailed_code(index) != '000000' else '111111'
+
+    def test_limit_is_the_same_with_and_without_an_account(self):
+        self.make_user('known@gmail.com')
+        for email in ('known@gmail.com', 'unknown@gmail.com'):
+            statuses = [self.post('password-reset', {'email': email}).status_code for _ in range(6)]
+            self.assertEqual(statuses, [202] * 5 + [429], email)
+
+    def test_new_password_signs_in_and_ends_other_sessions(self):
+        user = self.make_user('student@gmail.com', verified=True)
+        old_token = issue_auth_token(user)
+        request = self.post('password-reset', {'email': 'Student@gmail.com'})
+
+        response = self.confirm(request, self.mailed_code(), password=self.NEW_PASSWORD)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.token_status(response.json()['auth_token']), 200)
+        self.assertEqual(self.token_status(old_token), 401)
+        self.assertEqual(self.log_in(user.email, self.PASSWORD).status_code, 400)
+        self.assertEqual(self.log_in(user.email, self.NEW_PASSWORD).status_code, 200)
+
+    def test_google_account_can_add_a_password_and_keep_it(self):
+        user = self.make_user('google@gmail.com', password=None, google_sub='google-sub-owner')
+        request = self.post('password-reset', {'email': user.email})
+        self.confirm(request, self.mailed_code(), password=self.NEW_PASSWORD)
+
+        self.assertEqual(self.google_sign_in(user.email).status_code, 200)
+
+        self.assertEqual(self.log_in(user.email, self.NEW_PASSWORD).status_code, 200)
+
+    def test_weak_password_does_not_use_up_the_code(self):
+        self.make_user('student@gmail.com')
+        request = self.post('password-reset', {'email': 'student@gmail.com'})
+        for _ in range(6):
+            weak = self.confirm(request, self.mailed_code(), password='password')
+            self.assertEqual(weak.status_code, 400)
+            self.assertIn('password', weak.json())
+
+        self.assertEqual(self.confirm(request, self.mailed_code(), password=self.NEW_PASSWORD).status_code, 200)
+
+    def test_guessing_ends_the_code(self):
+        user = self.make_user('student@gmail.com')
+        request = self.post('password-reset', {'email': user.email})
+        for _ in range(5):
+            self.confirm(request, self.wrong_code(), password=self.NEW_PASSWORD)
+
+        response = self.confirm(request, self.mailed_code(), password=self.NEW_PASSWORD)
+
+        self.assertEqual(response.json()['code'], 'code_expired')
+        user.refresh_from_db()
+        self.assertTrue(user.check_password(self.PASSWORD))
+
+    def test_older_reset_codes_end_after_the_change(self):
+        self.make_user('student@gmail.com')
+        first = self.post('password-reset', {'email': 'student@gmail.com'})
+        second = self.post('password-reset', {'email': 'student@gmail.com'})
+        self.assertEqual(self.confirm(second, self.mailed_code(1), password=self.NEW_PASSWORD).status_code, 200)
+
+        response = self.confirm(first, self.mailed_code(0), password='AnotherPass789')
+
+        self.assertEqual(response.json()['code'], 'code_expired')
+
+    def test_deactivated_account_stays_closed(self):
+        user = self.make_user('closed@gmail.com', is_active=False)
+        request = self.post('password-reset', {'email': user.email})
+
+        response = self.confirm(request, self.mailed_code(), password=self.NEW_PASSWORD)
+
+        self.assertEqual((response.status_code, response.json()['code']), (403, 'account_inactive'))
+        user.refresh_from_db()
+        self.assertTrue(user.check_password(self.PASSWORD))
+
+    def test_reset_code_cannot_confirm_a_sign_up(self):
+        self.make_user('student@gmail.com')
+        request = self.post('password-reset', {'email': 'student@gmail.com'})
+        self.assertEqual(self.confirm(request, self.mailed_code()).json()['code'], 'code_expired')

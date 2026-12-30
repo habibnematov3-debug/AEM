@@ -2,6 +2,8 @@ import { Suspense, lazy, useEffect, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigationType } from 'react-router-dom'
 
 import {
+  confirmPasswordReset,
+  confirmSignUp,
   createEvent,
   deleteEvent,
   fetchAdminDashboard,
@@ -19,7 +21,6 @@ import {
   participateInEvent,
   signInUser,
   signInWithGoogleCredential,
-  signUpUser,
   unlikeEvent,
   updateCurrentUserProfile,
   updateEvent,
@@ -460,42 +461,13 @@ function App() {
     }
   }
 
-  async function handleSignIn(credentials) {
+  async function signInWith(request, data) {
     try {
-      const result = await signInUser(credentials)
+      const result = await request(data)
       setCurrentUser(withVisitorLanguage(result.user))
       return result
     } catch (error) {
-      return {
-        ok: false,
-        message: error.message,
-      }
-    }
-  }
-
-  async function handleGoogleSignIn(credential) {
-    try {
-      const result = await signInWithGoogleCredential(credential)
-      setCurrentUser(withVisitorLanguage(result.user))
-      return result
-    } catch (error) {
-      return {
-        ok: false,
-        message: error.message,
-      }
-    }
-  }
-
-  async function handleSignUp(payload) {
-    try {
-      const result = await signUpUser(payload)
-      setCurrentUser(withVisitorLanguage(result.user))
-      return result
-    } catch (error) {
-      return {
-        ok: false,
-        message: error.message,
-      }
+      return { ok: false, message: error.message, error }
     }
   }
 
@@ -638,9 +610,10 @@ function App() {
                 element={
                   <AuthPage
                     currentUser={currentUser}
-                    onSignIn={handleSignIn}
-                    onGoogleSignIn={handleGoogleSignIn}
-                    onSignUp={handleSignUp}
+                    onSignIn={(credentials) => signInWith(signInUser, credentials)}
+                    onGoogleSignIn={(credential) => signInWith(signInWithGoogleCredential, credential)}
+                    onConfirmSignUp={(data) => signInWith(confirmSignUp, data)}
+                    onConfirmPasswordReset={(data) => signInWith(confirmPasswordReset, data)}
                   />
                 }
               />

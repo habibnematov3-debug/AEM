@@ -33,6 +33,20 @@ class AEMUser(models.Model):
     def __str__(self):
         return f'{self.full_name} <{self.email}>'
 
+    @classmethod
+    def find_by_email(cls, email, *, lock=False):
+        """The account of exactly this address, ignoring letter case.
+
+        Always use this to decide whose account an address opens. A database
+        may treat look-alike letters as equal when it ignores case (the
+        dotless i in gma\u0131l.com and a plain i), and then a stranger's
+        domain would find someone else's account.
+        """
+        address = email.strip().lower()
+        users = cls.objects.select_for_update() if lock else cls.objects.all()
+        matches = users.filter(email__iexact=address).order_by('id')
+        return next((user for user in matches if user.email.lower() == address), None)
+
     @property
     def is_owner(self):
         normalized_email = (self.email or '').strip().lower()

@@ -24,7 +24,7 @@ class Command(BaseCommand):
             self.stderr.write(self.style.ERROR('Email must not be empty.'))
             return
 
-        user = AEMUser.objects.filter(email__iexact=email).first()
+        user = AEMUser.find_by_email(email)
 
         if user is None:
             default_name = name or email.split('@')[0].capitalize()

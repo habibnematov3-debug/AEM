@@ -81,7 +81,7 @@
 }
 
 /* The shell already sets the side margins; inner pages must not add their own. */
-.page-shell > :is(.joined-events-page, .organizer-events-page, .profile-page, .admin-page, .admin-users-page) {
+.page-shell > :is(.joined-events-page, .organizer-events-page, .profile-page) {
   padding: 0;
 }
 
@@ -136,17 +136,4 @@
 
   .tab-bar__item--active { color: var(--accent); }
   .tab-bar__item--active svg { fill: var(--blue-light); }
-
-  .tab-bar__badge {
-    position: absolute;
-    top: 5px;
-    left: calc(50% + 7px);
-    min-width: 18px;
-    padding: 2px 5px;
-    border-radius: 9px;
-    background: var(--red);
-    color: #fff;
-    font-size: 0.7rem;
-    text-align: center;
-  }
 }

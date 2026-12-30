@@ -1,4 +1,4 @@
-import { externalAdminUrl } from '../utils/site'
+import { isAdminSite } from '../utils/site'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8000'
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? ''
@@ -311,12 +311,8 @@ export function buildAbsoluteCheckInResultUrl(eventId, token) {
   return new URL(path, window.location.origin).toString()
 }
 
-export function getDefaultRouteForRole(role) {
-  if (role === 'admin' && !externalAdminUrl) {
-    return '/admin'
-  }
-
-  return '/students'
+export function getDefaultRoute() {
+  return isAdminSite ? '/' : '/students'
 }
 
 export async function warmUpBackend() {
@@ -979,7 +975,47 @@ function normalizeBroadcast(raw = {}) {
 
 export async function fetchAdminBroadcasts() {
   const payload = await apiRequest('/api/admin/broadcasts/')
-  return (payload.results ?? []).map(normalizeBroadcast)
+  return {
+    broadcasts: (payload.results ?? []).map(normalizeBroadcast),
+    audience: payload.audience ?? {},
+  }
+}
+
+export async function cancelAdminBroadcast(broadcastId) {
+  await apiRequest(`/api/admin/broadcasts/${broadcastId}/`, { method: 'DELETE' })
+}
+
+export async function fetchAdminHistory() {
+  const payload = await apiRequest('/api/admin/activity/')
+  return (payload.results ?? []).map((row) => ({
+    id: String(row.id),
+    adminName: row.admin_name ?? '',
+    action: row.action ?? '',
+    targetType: row.target_type ?? '',
+    targetId: String(row.target_id ?? ''),
+    details: row.details ?? {},
+    reason: row.reason ?? '',
+    createdAt: row.created_at ?? null,
+  }))
+}
+
+export async function fetchAdminParticipants(eventId) {
+  const payload = await apiRequest(`/api/admin/events/${eventId}/participants/`)
+  return (payload.participants ?? []).map((row) => ({
+    id: String(row.id),
+    name: row.name ?? '',
+    email: row.email ?? '',
+    status: row.status ?? 'joined',
+    joinedAt: row.joined_at ?? null,
+    checkedInAt: row.checked_in_at ?? null,
+  }))
+}
+
+export async function removeAdminParticipant(eventId, participationId) {
+  await apiRequest(`/api/admin/events/${eventId}/participants/`, {
+    method: 'DELETE',
+    body: JSON.stringify({ participation_id: participationId }),
+  })
 }
 
 export async function createAdminBroadcast({

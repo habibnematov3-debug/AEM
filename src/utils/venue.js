@@ -31,6 +31,8 @@ const PATTERNS = [
   ['c', /asosiy zal|main hall|главн|konferens|conference|конференц|majlislar|актов/],
   ['gate', /darvoza|kirish|gate|entrance|вход|ворота/],
 ]
+// Room numbers start with the block: "A208", "b-104".
+const ROOM = /(?:^|[^\p{L}\d])([a-f])[\s-]?\d{3}(?!\d)/u
 const BLOCK = /(?:^|[^\p{L}])([a-f])[\s-]*(?:blok|block|bino|building|korpus|блок|корпус|здани)|(?:blok|block|bino|building|korpus|блок|корпус)[\s-]*([a-f])(?![\p{L}])/u
 // Used when the place is not on the map: a view that suits the topic.
 const BY_CATEGORY = { sports: 'garden', music: 'garden', culture: 'fountain', opening: 'gate', networking: 'cafe' }
@@ -51,7 +53,7 @@ export function findVenue(event) {
   const text = String(event?.location ?? '').toLowerCase()
   const named = PATTERNS.find(([, pattern]) => pattern.test(text))?.[0]
   const letter = text.match(BLOCK)
-  const key = named ?? letter?.[1] ?? letter?.[2]
+  const key = named ?? letter?.[1] ?? letter?.[2] ?? text.match(ROOM)?.[1]
   return key ? VENUES[key] : null
 }
 

@@ -6,6 +6,7 @@ from unittest.mock import MagicMock, patch
 
 from django.contrib.auth.hashers import MD5PasswordHasher
 from django.core import mail, signing
+from django.core.cache import cache
 from django.core.management import call_command
 from django.db import connection
 from django.db import ProgrammingError
@@ -18,11 +19,14 @@ from .auth_tokens import AUTH_TOKEN_SALT, issue_auth_token
 from .core_schema import ensure_core_schema
 from .google_auth import GoogleTokenVerificationError
 from .models import (
+    AdminAuditLog,
     AEMUser,
     AuthRateLimit,
+    BroadcastMessage,
     EmailCode,
     Event,
     EventLike,
+    MessageDelivery,
     Notification,
     Participation,
     UserSettings,
@@ -1670,3 +1674,129 @@ class PasswordGuessLimitTests(AuthFlowTestCase):
         self.confirm(request, self.mailed_code(), password='BrandNewPass456')
 
         self.assertEqual(self.log_in('student@gmail.com', 'BrandNewPass456', client=Client()).status_code, 200)
+
+
+class AdminPanelTests(UnmanagedModelTablesMixin, TestCase):
+    required_models = (
+        AEMUser,
+        UserSettings,
+        Event,
+        Participation,
+        EventLike,
+        Notification,
+        BroadcastMessage,
+        MessageDelivery,
+        AdminAuditLog,
+    )
+
+    def setUp(self):
+        cache.clear()
+        self.now = timezone.now()
+        self.admin = self.make_user('admin@example.com', AEMUser.Roles.ADMIN)
+        self.organizer = self.make_user('lead@example.com', AEMUser.Roles.STUDENT)
+        self.event = self.make_event()
+
+    def make_user(self, email, role):
+        return AEMUser.objects.create(
+            full_name=email.split('@')[0],
+            email=email,
+            password_hash='not-used',
+            role=role,
+            is_active=True,
+            last_seen_at=self.now,
+            created_at=self.now,
+            updated_at=self.now,
+        )
+
+    def make_event(self, status=Event.ModerationStatuses.PENDING):
+        return Event.objects.create(
+            creator=self.organizer,
+            title='Chess tournament',
+            description='Open to all levels.',
+            category='sports',
+            location='A208',
+            image_url='',
+            event_date=timezone.localdate() + timedelta(days=3),
+            start_time=time(14, 0),
+            end_time=time(16, 0),
+            moderation_status=status,
+            created_at=self.now,
+            updated_at=self.now,
+        )
+
+    def call(self, method, path, data=None, user=None):
+        return self.client.generic(
+            method,
+            path,
+            data=json.dumps(data or {}),
+            content_type='application/json',
+            HTTP_AUTHORIZATION=f'Bearer {issue_auth_token(user or self.admin)}',
+        )
+
+    def actions(self):
+        return list(AdminAuditLog.objects.order_by('id').values_list('action', flat=True))
+
+    def test_admin_edits_another_persons_event_without_a_new_review(self):
+        Event.objects.filter(id=self.event.id).update(moderation_status=Event.ModerationStatuses.APPROVED)
+        response = self.call('PATCH', f'/api/events/{self.event.id}/', {'location': 'A blok, 208-xona'})
+        self.assertEqual(response.status_code, 200)
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.location, 'A blok, 208-xona')
+        self.assertEqual(self.event.moderation_status, Event.ModerationStatuses.APPROVED)
+        self.assertEqual(self.event.creator_id, self.organizer.id)
+        self.assertEqual(self.actions(), ['event_edited'])
+
+    def test_other_students_still_cannot_edit(self):
+        stranger = self.make_user('stranger@example.com', AEMUser.Roles.STUDENT)
+        response = self.call('PATCH', f'/api/events/{self.event.id}/', {'location': 'Elsewhere'}, user=stranger)
+        self.assertEqual(response.status_code, 403)
+
+    def test_history_records_reviews_users_and_deletions(self):
+        second = self.make_event()
+        self.call('PATCH', f'/api/admin/events/{self.event.id}/moderate/', {'moderation_status': 'approved'})
+        self.call(
+            'PATCH',
+            f'/api/admin/events/{second.id}/moderate/',
+            {'moderation_status': 'rejected', 'rejection_reason': 'No place given'},
+        )
+        self.call('PATCH', f'/api/admin/users/{self.organizer.id}/', {'is_active': False})
+        self.call('DELETE', '/api/admin/events/', {'event_ids': [second.id]})
+
+        rows = self.call('GET', '/api/admin/activity/').json()['results']
+        self.assertEqual(
+            [row['action'] for row in rows],
+            ['event_deleted', 'user_status_changed', 'event_rejected', 'event_approved'],
+        )
+        self.assertEqual(rows[0]['target_id'], second.id)
+        self.assertEqual(rows[2]['reason'], 'No place given')
+        self.assertEqual(rows[3]['admin_name'], 'admin')
+
+    def test_history_is_for_admins_only(self):
+        self.assertEqual(self.call('GET', '/api/admin/activity/', user=self.organizer).status_code, 403)
+
+    def test_failed_history_write_does_not_undo_the_action(self):
+        with patch('accounts.views.AdminAuditLog.objects.create', side_effect=ProgrammingError('no table')):
+            response = self.call(
+                'PATCH', f'/api/admin/events/{self.event.id}/moderate/', {'moderation_status': 'approved'},
+            )
+        self.assertEqual(response.status_code, 200)
+        self.event.refresh_from_db()
+        self.assertEqual(self.event.moderation_status, Event.ModerationStatuses.APPROVED)
+
+    def test_scheduled_announcement_can_be_cancelled_but_a_sent_one_cannot(self):
+        message = {'subject': 'Hello', 'body': 'Text', 'recipient_filter': 'admins'}
+        later = (timezone.now() + timedelta(days=1)).isoformat()
+        scheduled = self.call('POST', '/api/admin/broadcasts/', {**message, 'scheduled_at': later}).json()
+        self.assertEqual(self.call('DELETE', f"/api/admin/broadcasts/{scheduled['id']}/").status_code, 200)
+        self.assertFalse(BroadcastMessage.objects.filter(id=scheduled['id']).exists())
+
+        cache.clear()
+        sent = self.call('POST', '/api/admin/broadcasts/', message).json()
+        self.assertEqual(sent['status'], 'sent')
+        self.assertEqual(self.call('DELETE', f"/api/admin/broadcasts/{sent['id']}/").status_code, 400)
+        self.assertTrue(BroadcastMessage.objects.filter(id=sent['id']).exists())
+        self.assertEqual(self.actions(), ['broadcast_scheduled', 'broadcast_cancelled', 'broadcast_sent'])
+
+    def test_announcements_list_tells_how_many_people_each_choice_reaches(self):
+        audience = self.call('GET', '/api/admin/broadcasts/').json()['audience']
+        self.assertEqual(audience, {'all': 2, 'students': 1, 'organizers': 0, 'admins': 1})

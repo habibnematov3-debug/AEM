@@ -1,0 +1,210 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+
+import { fetchAdminUsers, updateAdminUser } from '../api/aemApi'
+import { formatDisplayDate } from '../i18n/formatDate'
+import { useI18n } from '../i18n/LanguageContext'
+import { useAdmin } from './AdminContext'
+import { downloadCsv, matchesText } from './adminEvents'
+import { Icon, PageHead, SearchField, Tabs } from './parts'
+
+const FILTERS = {
+  all: () => true,
+  admins: (user) => user.role === 'admin',
+  blocked: (user) => !user.isActive,
+}
+const newest = (field) => (a, b) => String(b[field] ?? '').localeCompare(String(a[field] ?? ''))
+const SORTS = {
+  sortNew: newest('createdAt'),
+  sortActive: newest('lastSeenAt'),
+  sortName: (a, b) => a.name.localeCompare(b.name),
+}
+const PAGE_SIZE = 50
+
+function UsersPage() {
+  const { languageCode, t } = useI18n()
+  const { ask, attempt, currentUser, say } = useAdmin()
+  const [users, setUsers] = useState(null)
+  const [hasFailed, setHasFailed] = useState(false)
+  const [filter, setFilter] = useState('all')
+  const [sort, setSort] = useState('sortNew')
+  const [query, setQuery] = useState('')
+  const [limit, setLimit] = useState(PAGE_SIZE)
+
+  const load = useCallback(() => {
+    fetchAdminUsers()
+      .then((list) => {
+        setUsers(list)
+        setHasFailed(false)
+      })
+      .catch(() => setHasFailed(true))
+  }, [])
+  useEffect(load, [load])
+
+  const list = useMemo(
+    () =>
+      (users ?? [])
+        .filter((user) => FILTERS[filter](user) && matchesText([user.name, user.email], query))
+        .sort(SORTS[sort]),
+    [filter, query, sort, users],
+  )
+
+  const date = (value) => formatDisplayDate(value, languageCode, { day: 'numeric', month: 'short', year: 'numeric' })
+  const roleText = (user) => t(`admin.users.${user.isOwner ? 'owner' : user.role === 'admin' ? 'admin' : 'user'}`)
+
+  function change(user, updates, titleKey) {
+    const save = () =>
+      attempt(async () => {
+        const result = await updateAdminUser(user.id, updates)
+        setUsers((current) => current.map((row) => (row.id === result.user.id ? result.user : row)))
+        say(t('admin.users.saved', { name: user.name }))
+      })
+    if (!titleKey) return save()
+    ask({
+      title: t(`admin.users.${titleKey}Title`, { name: user.name }),
+      text: <p>{t(`admin.users.${titleKey}Text`)}</p>,
+      action: t(`admin.users.${titleKey}`),
+      danger: titleKey !== 'makeAdmin',
+      onConfirm: save,
+    })
+    return undefined
+  }
+
+  function handleDownload() {
+    downloadCsv(`aem-users-${new Date().toISOString().slice(0, 10)}.csv`, [
+      [t('admin.people.columns.name'), t('admin.people.columns.email'), t('admin.users.role'), t('admin.users.joinedSite'), t('admin.users.lastSeen')],
+      ...list.map((user) => [
+        user.name,
+        user.email,
+        user.isActive ? roleText(user) : t('admin.users.blockedTag'),
+        (user.createdAt ?? '').slice(0, 10),
+        (user.lastSeenAt ?? '').slice(0, 10),
+      ]),
+    ])
+  }
+
+  return (
+    <>
+      <PageHead title={t('admin.users.title')}>
+        <button type="button" className="adm-button" disabled={!list.length} onClick={handleDownload}>
+          <Icon name="download" />
+          {t('admin.downloadList')}
+        </button>
+      </PageHead>
+
+      <div className="adm-tools">
+        <Tabs
+          label={t('admin.users.role')}
+          value={filter}
+          onChange={setFilter}
+          options={Object.keys(FILTERS).map((value) => ({
+            value,
+            label: t(`admin.users.${value}`),
+            count: (users ?? []).filter(FILTERS[value]).length,
+          }))}
+        />
+        <select className="adm-select" value={sort} onChange={(event) => setSort(event.target.value)} aria-label={t('admin.users.sort')}>
+          {Object.keys(SORTS).map((key) => (
+            <option key={key} value={key}>
+              {t(`admin.users.${key}`)}
+            </option>
+          ))}
+        </select>
+        <SearchField value={query} onChange={setQuery} placeholder={t('admin.users.search')} />
+      </div>
+      {currentUser.isOwner ? null : <p className="adm-quiet">{t('admin.users.ownerOnly')}</p>}
+
+      {hasFailed ? (
+        <div className="adm-failed" role="alert">
+          <span>{t('admin.loadError')}</span>
+          <button type="button" className="adm-button" onClick={load}>
+            {t('admin.retry')}
+          </button>
+        </div>
+      ) : !users ? (
+        <div className="adm-skeleton" aria-label={t('common.loadingPage')} />
+      ) : list.length ? (
+        <table className="adm-table adm-table--users">
+          <thead>
+            <tr>
+              <th>{t('admin.users.person')}</th>
+              <th>{t('admin.users.role')}</th>
+              <th>{t('admin.users.activity')}</th>
+              <th>{t('admin.users.lastSeen')}</th>
+              <th>
+                <span className="sr-only">{t('admin.menu')}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.slice(0, limit).map((user) => {
+              const isMe = user.id === currentUser.id
+              const isAdmin = user.role === 'admin'
+              const canChangeRole = currentUser.isOwner && !user.isOwner && !isMe
+              const canBlock = !isMe && !user.isOwner && (currentUser.isOwner || !isAdmin)
+              return (
+                <tr key={user.id}>
+                  <td className="adm-table__main">
+                    <div className="adm-person">
+                      {user.profileImageUrl ? <img src={user.profileImageUrl} alt="" /> : <span aria-hidden="true">{user.name.trim().charAt(0).toUpperCase() || '?'}</span>}
+                      <div>
+                        <strong>{user.name}</strong>
+                        <span className="adm-quiet">{user.email}</span>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <span className={isAdmin ? 'adm-tag adm-tag--live' : 'adm-tag'}>
+                      {roleText(user)}
+                      {isMe ? ` (${t('admin.users.you')})` : ''}
+                    </span>
+                    {user.isActive ? null : <span className="adm-tag adm-tag--rejected">{t('admin.users.blockedTag')}</span>}
+                  </td>
+                  <td>
+                    {t('admin.users.joined', { count: user.joinedEventsCount })},{' '}
+                    {t('admin.users.created', { count: user.createdEventsCount })}
+                  </td>
+                  <td className="adm-table__nowrap">
+                    {user.isOnline ? t('admin.users.online') : user.lastSeenAt ? date(user.lastSeenAt) : t('admin.users.never')}
+                    <span className="adm-quiet">
+                      {t('admin.users.joinedSite')}: {date(user.createdAt)}
+                    </span>
+                  </td>
+                  <td className="adm-table__actions">
+                    {canChangeRole ? (
+                      <button
+                        type="button"
+                        className="adm-button"
+                        onClick={() => change(user, { role: isAdmin ? 'student' : 'admin' }, isAdmin ? 'removeAdmin' : 'makeAdmin')}
+                      >
+                        {t(isAdmin ? 'admin.users.removeAdmin' : 'admin.users.makeAdmin')}
+                      </button>
+                    ) : null}
+                    {canBlock ? (
+                      <button
+                        type="button"
+                        className={user.isActive ? 'adm-button adm-button--danger-quiet' : 'adm-button'}
+                        onClick={() => change(user, { is_active: !user.isActive }, user.isActive ? 'block' : '')}
+                      >
+                        {t(user.isActive ? 'admin.users.block' : 'admin.users.unblock')}
+                      </button>
+                    ) : null}
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      ) : (
+        <p className="adm-empty">{t('admin.nothingFound')}</p>
+      )}
+
+      {list.length > limit ? (
+        <button type="button" className="adm-button adm-more" onClick={() => setLimit(limit + PAGE_SIZE)}>
+          {t('admin.showMore', { count: list.length - limit })}
+        </button>
+      ) : null}
+    </>
+  )
+}
+
+export default UsersPage

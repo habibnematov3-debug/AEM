@@ -355,6 +355,11 @@ class AdminAuditLog(models.Model):
         EVENT_REJECTED = 'event_rejected', 'Event Rejected'
         USER_ROLE_CHANGED = 'user_role_changed', 'User Role Changed'
         USER_STATUS_CHANGED = 'user_status_changed', 'User Status Changed'
+        EVENT_EDITED = 'event_edited', 'Event Edited'
+        PARTICIPANT_REMOVED = 'participant_removed', 'Participant Removed'
+        BROADCAST_SENT = 'broadcast_sent', 'Broadcast Sent'
+        BROADCAST_SCHEDULED = 'broadcast_scheduled', 'Broadcast Scheduled'
+        BROADCAST_CANCELLED = 'broadcast_cancelled', 'Broadcast Cancelled'
 
     id = models.BigAutoField(primary_key=True)
     admin = models.ForeignKey(

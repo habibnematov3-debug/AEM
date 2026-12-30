@@ -3,7 +3,7 @@ import { Navigate, useSearchParams } from 'react-router-dom'
 
 import {
   fetchAuthProviders,
-  getDefaultRouteForRole,
+  getDefaultRoute,
   getGoogleClientId,
   requestPasswordReset,
   resendSignUpCode,
@@ -78,7 +78,7 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onConfirmSignUp, onCo
   // (for example a shared event link). Only same-site paths are allowed.
   const redirectParam = searchParams.get('redirect') || ''
   const safeRedirect = /^\/(?!\/)/.test(redirectParam) ? redirectParam : ''
-  const routeAfterAuth = (role) => safeRedirect || getDefaultRouteForRole(role)
+  const routeAfterAuth = safeRedirect || getDefaultRoute()
   const googleButtonRef = useRef(null)
   const mode = MODES.includes(searchParams.get('mode')) ? searchParams.get('mode') : 'signin'
   const [signInData, setSignInData] = useState(initialSignIn)
@@ -405,7 +405,7 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onConfirmSignUp, onCo
   }
 
   if (currentUser) {
-    return <Navigate to={routeAfterAuth(currentUser.role)} replace />
+    return <Navigate to={routeAfterAuth} replace />
   }
 
   const isSignUp = mode === 'signup'

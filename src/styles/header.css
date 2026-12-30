@@ -49,18 +49,6 @@
 .site-header__link:hover { color: var(--text); }
 .site-header__link--active { background: var(--blue-light); color: var(--accent); }
 
-.site-header__badge {
-  min-width: 20px;
-  padding: 3px 6px;
-  border-radius: 10px;
-  background: var(--red);
-  color: #fff;
-  font-size: 0.75rem;
-  font-weight: 700;
-  line-height: 1.1;
-  text-align: center;
-}
-
 .site-header__spacer { flex: 1; }
 
 .site-header__search {

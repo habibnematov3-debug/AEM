@@ -1,3 +1,4 @@
+import { adminText } from './adminText'
 import { eventText } from './eventText'
 import { siteText } from './siteText'
 
@@ -10,7 +11,6 @@ const translations = {
       organizer: 'Organizer',
       events: 'Events',
       myEvents: 'My Events',
-      adminPanel: 'Admin Panel',
       users: 'Users',
       search: 'Search',
       status: 'Status',
@@ -56,7 +56,6 @@ const translations = {
       brandEyebrow: 'Ajou Event Manager',
       searchLabel: 'Search events',
       searchPlaceholder: 'Search events...',
-      pendingAdminBadge: '{count} pending events',
       profile: 'Profile',
       notifications: 'Notifications',
       notificationsSubtitle: 'Recent updates and reminder messages.',
@@ -214,204 +213,6 @@ const translations = {
         pending: 'Waiting for admin review. This event is hidden from students until approval.',
         approved: 'Visible to students on the main events page.',
         rejected: 'Rejected by admin. Edit the event and submit an improved version if needed.',
-      },
-    },
-    adminPage: {
-      eyebrow: 'Platform control',
-      title: 'Admin Dashboard',
-      subtitle: 'Review pending event submissions and manage platform visibility, {name}.',
-      manageUsers: 'Manage Users',
-      sendReminders: 'Send Reminders',
-      sendingReminders: 'Sending...',
-      remindersSuccess: 'Reminders sent: {count}.',
-      remindersError: 'Could not send reminders.',
-      loadError: 'Could not load the admin dashboard.',
-      approveSuccess: 'Event approved successfully.',
-      rejectSuccess: 'Event rejected successfully.',
-      moderationError: 'Could not update the moderation status.',
-      moderationEyebrow: 'Moderation queue',
-      moderationTitle: 'Review submitted events',
-      pendingAlert: '{count} pending now',
-      searchPlaceholder: 'Search events, organizer, or location...',
-      recentEventsTitle: 'Latest created events',
-      recentUsersTitle: 'Newest users',
-      recentActivityTitle: 'Recent joins',
-      noRecentEvents: 'No recent events yet.',
-      noRecentUsers: 'No recent users yet.',
-      noRecentActivity: 'No recent participations yet.',
-      loadingTitle: 'Loading admin data...',
-      loadingDescription: 'Fetching the latest dashboard stats and moderation queue.',
-      emptyTitle: 'No events match this filter',
-      emptyDescription: 'Try another moderation filter or check back later.',
-      approve: 'Approve',
-      reject: 'Reject',
-      delete: 'Delete',
-      deleteSelected: 'Delete selected ({count})',
-      deleting: 'Deleting...',
-      deleteSuccess: 'Event deleted successfully.',
-      deleteSelectedSuccess: '{count} events deleted successfully.',
-      deleteError: 'Could not delete the event.',
-      deleteSelectedError: 'Could not delete selected events.',
-      deleteConfirm: 'Are you sure you want to delete this event? This action cannot be undone.',
-      deleteSelectedConfirm: 'Delete {count} selected events? This cannot be undone.',
-      selectAll: 'Select all',
-      selectEvent: 'Select event',
-      moderating: 'Updating...',
-      filters: {
-        pending: 'Pending',
-        approved: 'Approved',
-        rejected: 'Rejected',
-        all: 'All',
-      },
-      statuses: {
-        pending: 'Pending',
-        approved: 'Approved',
-        rejected: 'Rejected',
-      },
-      breakdownUpcoming: 'Upcoming',
-      breakdownInProgress: 'In progress',
-      breakdownFinished: 'Finished',
-      breakdownTitle: 'Event status breakdown',
-      breakdownApproved: 'Approved',
-      breakdownPending: 'Pending',
-      breakdownRejected: 'Rejected',
-      snapshotEyebrow: 'Platform snapshot',
-      snapshotTitle: 'Live admin overview',
-      snapshotUsersNote: 'registered',
-      snapshotEventsNote: 'all time',
-      snapshotApprovedNote: '{rate}% of events',
-      snapshotAttendedNote: 'check-ins',
-      snapshotWaitlistedNote: 'in queue',
-      snapshotNoShowsNote: '{rate}% miss rate',
-      lifecycleTitle: 'Event lifecycle',
-      lifecycleActive: 'Active',
-      lifecycleFinished: 'Finished',
-      lifecycleInProgress: 'In progress',
-      funnelTitle: 'Participation funnel',
-      funnelJoined: 'Joined',
-      funnelAttended: 'Attended',
-      funnelNoShow: 'No-show',
-      funnelWaitlist: 'Waitlist',
-      timelineTitle: 'Recent activity timeline — last 7 days',
-      timelineJoins: 'New joins',
-      timelineCheckIns: 'Check-ins',
-      attendanceRateTitle: 'Attendance rate',
-      attendanceRateSubtitle: 'of closed-event participants attended',
-      approvalRateLabel: 'Approval rate',
-      completionRateLabel: 'Completion rate',
-      activeEventsLabel: 'Active events',
-      stats: {
-        users: 'Users',
-        events: 'Events',
-        pending: 'Pending',
-        approved: 'Approved',
-        rejected: 'Rejected',
-        inProgress: 'In Progress',
-        finished: 'Finished',
-        waitlisted: 'Waitlisted',
-        attended: 'Attended',
-        noShows: 'No-shows',
-      },
-      broadcast: {
-        sectionEyebrow: 'Messaging',
-        sectionTitle: 'Broadcast announcements',
-        sectionSubtitle:
-          'Send email and in-app notifications to targeted users. Line breaks are preserved; HTML is stripped for safety.',
-        subjectLabel: 'Subject',
-        bodyLabel: 'Message',
-        bodyHint: 'Plain text. Targeted users receive an in-app notification and an email when they have email alerts on.',
-        recipientLabel: 'Recipients',
-        recipientAll: 'All active users',
-        recipientStudents: 'Students only',
-        recipientOrganizers: 'Organizers only',
-        recipientAdmins: 'Admins only',
-        priorityLabel: 'Priority',
-        priorityNormal: 'Normal',
-        priorityHigh: 'High (adds [Important] to email subject)',
-        templateLabel: 'Quick template',
-        templateNone: 'None (blank)',
-        templateMaintenance: 'Planned maintenance',
-        templateWelcome: 'Welcome message',
-        scheduleLabel: 'Send later (optional)',
-        scheduleHint: 'Leave empty to send immediately. Scheduled sends require the server job process_scheduled_broadcasts.',
-        submitSend: 'Send now',
-        submitSchedule: 'Schedule',
-        sending: 'Sending…',
-        sentSuccess: 'Broadcast queued successfully.',
-        loadError: 'Could not load broadcast history.',
-        sendError: 'Could not send this broadcast.',
-        sendFailed: 'Broadcast was created but failed to deliver. Check the error logs.',
-        rateLimited: 'Please wait about a minute between sends.',
-        historyTitle: 'Recent broadcasts',
-        historyEmpty: 'No broadcasts yet.',
-        statusScheduled: 'Scheduled',
-        statusSent: 'Sent',
-        statusDraft: 'Draft',
-        statusFailed: 'Failed',
-        viewAnalytics: 'View analytics',
-        analyticsTitle: 'Delivery analytics',
-        analyticsDeliveries: 'In-app deliveries',
-        analyticsEmails: 'Emails sent',
-        analyticsReads: 'Read in app',
-        analyticsHint: 'Read counts update when users open notifications from the bell menu.',
-        readRate: 'Read rate (approx.)',
-        selectBroadcast: 'Select a broadcast from the list to see analytics.',
-        subjectBodyRequired: 'Please enter both a subject and a message.',
-        scheduleRequired: 'Pick a date and time to schedule a broadcast.',
-      },
-    },
-    adminUsersPage: {
-      eyebrow: 'User management',
-      title: 'Admin Users',
-      subtitle: 'Review accounts, assign roles, and control platform access.',
-      ownerMode: 'You are signed in as the owner account. Only you can grant or remove admin access.',
-      ownerOnlyHint: 'Only the owner account can grant or remove admin access.',
-      backToDashboard: 'Back to Dashboard',
-      searchPlaceholder: 'Search by name or email...',
-      loadError: 'Could not load the users list.',
-      updateError: 'Could not update this user.',
-      roleUpdated: 'User role updated successfully.',
-      statusUpdated: 'User access updated successfully.',
-      loadingTitle: 'Loading users...',
-      loadingDescription: 'Fetching the latest admin user data.',
-      emptyTitle: 'No users match this filter',
-      emptyDescription: 'Try another role filter or create a new account first.',
-      roleLabel: 'Role',
-      activityLabel: 'Access',
-      memberSince: 'Member Since',
-      lastActive: 'Last Active',
-      neverSeen: 'Never seen',
-      createdEvents: 'Created Events',
-      joinedEvents: 'Joined Events',
-      updateRole: 'Set as {role}',
-      activate: 'Activate',
-      deactivate: 'Deactivate',
-      updating: 'Updating...',
-      roleFilters: {
-        all: 'All users',
-        admin: 'Admins',
-        student: 'Users',
-      },
-      activityFilters: {
-        all: 'All access',
-        active: 'Active',
-        inactive: 'Inactive',
-      },
-      roles: {
-        admin: 'Admin',
-        student: 'User',
-      },
-      owner: 'Owner',
-      ownerAccount: 'Owner Account',
-      promoteAdmin: 'Promote to Admin',
-      removeAdmin: 'Remove Admin Access',
-      activity: {
-        active: 'Active',
-        inactive: 'Inactive',
-      },
-      presence: {
-        online: 'Online now',
-        offline: 'Offline',
       },
     },
     profile: {
@@ -1199,38 +1000,6 @@ translations.uz.common.retry = 'Qayta urinish'
 translations.en.eventCard.join = 'Join'
 translations.ru.eventCard.join = '\u041f\u0440\u0438\u0441\u043e\u0435\u0434\u0438\u043d\u0438\u0442\u044c\u0441\u044f'
 translations.uz.eventCard.join = 'Qoshilish'
-translations.en.adminPage.snapshotEyebrow = 'Platform snapshot'
-translations.en.adminPage.snapshotTitle = 'Live admin overview'
-translations.en.adminPage.snapshotUsersNote = 'registered'
-translations.en.adminPage.snapshotEventsNote = 'all time'
-translations.en.adminPage.snapshotApprovedNote = '{rate}% of events'
-translations.en.adminPage.snapshotAttendedNote = 'check-ins'
-translations.en.adminPage.snapshotWaitlistedNote = 'in queue'
-translations.en.adminPage.snapshotNoShowsNote = '{rate}% miss rate'
-translations.en.adminPage.breakdownTitle = 'Event status breakdown'
-translations.en.adminPage.breakdownApproved = 'Approved'
-translations.en.adminPage.breakdownFinished = 'Finished'
-translations.en.adminPage.breakdownPending = 'Pending'
-translations.en.adminPage.breakdownRejected = 'Rejected'
-translations.en.adminPage.breakdownUpcoming = 'Upcoming'
-translations.en.adminPage.breakdownInProgress = 'In progress'
-translations.en.adminPage.approvalRateLabel = 'Approval rate'
-translations.en.adminPage.completionRateLabel = 'Completion rate'
-translations.en.adminPage.activeEventsLabel = 'Active events'
-translations.en.adminPage.funnelTitle = 'Participation funnel'
-translations.en.adminPage.funnelJoined = 'Joined'
-translations.en.adminPage.funnelAttended = 'Attended'
-translations.en.adminPage.funnelNoShow = 'No-show'
-translations.en.adminPage.funnelWaitlist = 'Waitlist'
-translations.en.adminPage.timelineTitle = 'Recent activity timeline — last 7 days'
-translations.en.adminPage.timelineJoins = 'New joins'
-translations.en.adminPage.timelineCheckIns = 'Check-ins'
-translations.en.adminPage.attendanceRateTitle = 'Attendance rate'
-translations.en.adminPage.attendanceRateSubtitle = 'of closed-event participants attended'
-translations.en.adminPage.lifecycleTitle = 'Event lifecycle'
-translations.en.adminPage.lifecycleActive = 'Active'
-translations.en.adminPage.lifecycleFinished = 'Finished'
-translations.en.adminPage.lifecycleInProgress = 'In progress'
 translations.en.common.admin = 'Admin'
 translations.en.header.menu = 'Open menu'
 translations.en.header.mainNavigation = 'Main navigation'
@@ -1242,7 +1011,6 @@ translations.en.auth.fallbackName = 'there'
 translations.en.auth.genericSignInError = 'Sign in failed. Please try again.'
 translations.en.eventForm.previewAlt = 'Event preview'
 
-translations.ru.common.adminPanel = 'Админ-панель'
 translations.ru.common.users = 'Пользователи'
 translations.ru.common.search = 'Поиск'
 translations.ru.common.status = 'Статус'
@@ -1254,7 +1022,6 @@ translations.ru.header.notificationsSubtitle = 'Последние обновл�
 translations.ru.header.notificationsLoading = 'Загрузка уведомлений...'
 translations.ru.header.notificationsEmpty = 'Уведомлений пока нет.'
 translations.ru.header.markAllRead = 'Отметить все как прочитанные'
-translations.ru.header.pendingAdminBadge = '{count} событий ожидают'
 translations.ru.header.menu = 'Открыть меню'
 translations.ru.header.mainNavigation = 'Главная навигация'
 translations.ru.header.mobileNavigation = 'Мобильная навигация'
@@ -1264,41 +1031,7 @@ translations.ru.auth.googlePreparing = 'Подготавливаем вход ч
 translations.ru.auth.fallbackName = 'друг'
 translations.ru.auth.genericSignInError = 'Не удалось войти. Попробуйте снова.'
 translations.ru.eventForm.previewAlt = 'Предпросмотр события'
-translations.ru.adminPage = translations.ru.adminPage ?? {}
-translations.ru.adminPage.snapshotEyebrow = 'Срез платформы'
-translations.ru.adminPage.snapshotTitle = 'Живая сводка админ-панели'
-translations.ru.adminPage.snapshotUsersNote = 'зарегистрировано'
-translations.ru.adminPage.snapshotEventsNote = 'за все время'
-translations.ru.adminPage.snapshotApprovedNote = '{rate}% событий'
-translations.ru.adminPage.snapshotAttendedNote = 'чекинов'
-translations.ru.adminPage.snapshotWaitlistedNote = 'в очереди'
-translations.ru.adminPage.snapshotNoShowsNote = '{rate}% неявок'
-translations.ru.adminPage.breakdownTitle = 'Распределение статусов событий'
-translations.ru.adminPage.breakdownApproved = 'Одобрено'
-translations.ru.adminPage.breakdownFinished = 'Завершено'
-translations.ru.adminPage.breakdownPending = 'На проверке'
-translations.ru.adminPage.breakdownRejected = 'Отклонено'
-translations.ru.adminPage.breakdownUpcoming = 'Предстоящие'
-translations.ru.adminPage.breakdownInProgress = 'В процессе'
-translations.ru.adminPage.approvalRateLabel = 'Доля одобрения'
-translations.ru.adminPage.completionRateLabel = 'Доля завершения'
-translations.ru.adminPage.activeEventsLabel = 'Активные события'
-translations.ru.adminPage.funnelTitle = 'Воронка участия'
-translations.ru.adminPage.funnelJoined = 'Записались'
-translations.ru.adminPage.funnelAttended = 'Посетили'
-translations.ru.adminPage.funnelNoShow = 'Не пришли'
-translations.ru.adminPage.funnelWaitlist = 'Лист ожидания'
-translations.ru.adminPage.timelineTitle = 'Лента активности за последние 7 дней'
-translations.ru.adminPage.timelineJoins = 'Новые записи'
-translations.ru.adminPage.timelineCheckIns = 'Чекины'
-translations.ru.adminPage.attendanceRateTitle = 'Уровень посещаемости'
-translations.ru.adminPage.attendanceRateSubtitle = 'доля посетивших среди завершенных событий'
-translations.ru.adminPage.lifecycleTitle = 'Жизненный цикл событий'
-translations.ru.adminPage.lifecycleActive = 'Активные'
-translations.ru.adminPage.lifecycleFinished = 'Завершенные'
-translations.ru.adminPage.lifecycleInProgress = 'В процессе'
 
-translations.uz.common.adminPanel = 'Admin paneli'
 translations.uz.common.users = 'Foydalanuvchilar'
 translations.uz.common.search = 'Qidiruv'
 translations.uz.common.status = 'Holat'
@@ -1310,7 +1043,6 @@ translations.uz.header.notificationsSubtitle = 'So‘nggi yangilanishlar va esla
 translations.uz.header.notificationsLoading = 'Bildirishnomalar yuklanmoqda...'
 translations.uz.header.notificationsEmpty = 'Hozircha bildirishnoma yo‘q.'
 translations.uz.header.markAllRead = 'Barchasini o‘qilgan deb belgilash'
-translations.uz.header.pendingAdminBadge = '{count} ta tadbir kutilmoqda'
 translations.uz.header.menu = 'Menyuni ochish'
 translations.uz.header.mainNavigation = 'Asosiy navigatsiya'
 translations.uz.header.mobileNavigation = 'Mobil navigatsiya'
@@ -1320,39 +1052,6 @@ translations.uz.auth.googlePreparing = 'Google orqali kirish tayyorlanmoqda...'
 translations.uz.auth.fallbackName = 'do‘st'
 translations.uz.auth.genericSignInError = 'Kirish amalga oshmadi. Qayta urinib ko‘ring.'
 translations.uz.eventForm.previewAlt = 'Tadbir oldindan ko‘rish rasmi'
-translations.uz.adminPage = translations.uz.adminPage ?? {}
-translations.uz.adminPage.snapshotEyebrow = 'Platforma holati'
-translations.uz.adminPage.snapshotTitle = 'Jonli admin ko‘rinishi'
-translations.uz.adminPage.snapshotUsersNote = 'ro‘yxatdan o‘tgan'
-translations.uz.adminPage.snapshotEventsNote = 'jami'
-translations.uz.adminPage.snapshotApprovedNote = 'tadbirlarning {rate}%'
-translations.uz.adminPage.snapshotAttendedNote = 'check-in'
-translations.uz.adminPage.snapshotWaitlistedNote = 'navbatda'
-translations.uz.adminPage.snapshotNoShowsNote = '{rate}% kelmaganlar'
-translations.uz.adminPage.breakdownTitle = 'Tadbir holatlari taqsimoti'
-translations.uz.adminPage.breakdownApproved = 'Tasdiqlangan'
-translations.uz.adminPage.breakdownFinished = 'Yakunlangan'
-translations.uz.adminPage.breakdownUpcoming = 'Kelayotgan'
-translations.uz.adminPage.breakdownInProgress = 'Jarayonda'
-translations.uz.adminPage.breakdownPending = 'Kutilmoqda'
-translations.uz.adminPage.breakdownRejected = 'Rad etilgan'
-translations.uz.adminPage.approvalRateLabel = 'Tasdiqlash darajasi'
-translations.uz.adminPage.completionRateLabel = 'Yakunlash darajasi'
-translations.uz.adminPage.activeEventsLabel = 'Faol tadbirlar'
-translations.uz.adminPage.funnelTitle = 'Qatnashuv voronkasi'
-translations.uz.adminPage.funnelJoined = 'Qo‘shilgan'
-translations.uz.adminPage.funnelAttended = 'Kelgan'
-translations.uz.adminPage.funnelNoShow = 'Kelmagan'
-translations.uz.adminPage.funnelWaitlist = 'Kutish ro‘yxati'
-translations.uz.adminPage.timelineTitle = 'So‘nggi 7 kun faollik jadvali'
-translations.uz.adminPage.timelineJoins = 'Yangi qo‘shilganlar'
-translations.uz.adminPage.timelineCheckIns = 'Check-inlar'
-translations.uz.adminPage.attendanceRateTitle = 'Davomat darajasi'
-translations.uz.adminPage.attendanceRateSubtitle = 'yakunlangan tadbir ishtirokchilaridan kelganlar ulushi'
-translations.uz.adminPage.lifecycleTitle = 'Tadbir hayotiy sikli'
-translations.uz.adminPage.lifecycleActive = 'Faol'
-translations.uz.adminPage.lifecycleFinished = 'Yakunlangan'
-translations.uz.adminPage.lifecycleInProgress = 'Jarayonda'
 
 const LANGUAGE_STORAGE_KEY = 'aem-language'
 const supportedLanguages = ['en', 'ru', 'uz']
@@ -1414,101 +1113,12 @@ export function getLanguageLocale(languageCode) {
   }
 }
 
-// Admin panel redesign
-translations.en.adminPage.approveSelected = 'Approve selected ({count})'
-translations.en.adminPage.approveSelectedSuccess = '{count} event(s) approved.'
-translations.en.adminPage.participants = 'Participants'
-translations.en.adminPage.capacityLabel = 'Capacity'
-translations.en.adminPage.broadcast = { ...(translations.en.adminPage.broadcast || {}), newAnnouncement: 'New announcement', hideComposer: 'Close' }
-translations.ru.adminPage.approveSelected = 'Одобрить выбранные ({count})'
-translations.ru.adminPage.approveSelectedSuccess = 'Одобрено событий: {count}.'
-translations.ru.adminPage.participants = 'Участники'
-translations.ru.adminPage.capacityLabel = 'Мест'
-translations.ru.adminPage.broadcast = { ...(translations.ru.adminPage.broadcast || {}), newAnnouncement: 'Новое объявление', hideComposer: 'Закрыть' }
-translations.uz.adminPage.approveSelected = 'Tanlanganlarni tasdiqlash ({count})'
-translations.uz.adminPage.approveSelectedSuccess = '{count} ta tadbir tasdiqlandi.'
-translations.uz.adminPage.participants = 'Qatnashchilar'
-translations.uz.adminPage.capacityLabel = 'Joylar'
-translations.uz.adminPage.broadcast = { ...(translations.uz.adminPage.broadcast || {}), newAnnouncement: 'Yangi e‘lon', hideComposer: 'Yopish' }
 
 // Profile photo: plain-language link option
 translations.en.profile.useImageLink = 'Use an image link instead'
 translations.ru.profile.useImageLink = 'Указать ссылку на изображение'
 translations.uz.profile.useImageLink = 'Rasm havolasini kiritish'
 
-// Admin overview (plain-language dashboard)
-translations.en.adminPage.overview = {
-  title: 'Overview',
-  subtitle: 'How the platform is doing right now.',
-  pendingAttention: '{count} event(s) are waiting for your review.',
-  reviewNow: 'Review now',
-  allCaughtUp: 'All caught up — no events are waiting for review.',
-  usersLabel: 'Students',
-  usersExplain: 'People who have an account.',
-  liveLabel: 'Live events',
-  liveExplain: 'Approved and not finished yet. {finished} already finished.',
-  signupsLabel: 'Event sign-ups',
-  signupsExplain: 'Places students have taken across all events.',
-  signupsExplainWaitlist: 'Places taken across all events, plus {count} on waiting lists.',
-  turnoutLabel: 'Turnout',
-  turnoutExplain: '{attended} of {total} signed-up students came to finished events.',
-  turnoutEmpty: 'Shown after the first event with check-ins ends.',
-  activityTitle: 'Sign-ups this week',
-  activitySummary: '{joins} sign-ups and {checkIns} check-ins in the last 7 days.',
-  activityEmpty: 'No sign-ups in the last 7 days yet.',
-  activityAria: '{joins} event sign-ups in the last 7 days, by day',
-  newEvents: 'Newest events',
-  newUsers: 'Newest students',
-  latestSignups: 'Latest sign-ups',
-}
-translations.ru.adminPage.overview = {
-  title: 'Обзор',
-  subtitle: 'Как сейчас работает платформа.',
-  pendingAttention: 'Событий ждут вашей проверки: {count}.',
-  reviewNow: 'Проверить',
-  allCaughtUp: 'Всё проверено — новых событий на проверке нет.',
-  usersLabel: 'Студенты',
-  usersExplain: 'Люди с аккаунтом на платформе.',
-  liveLabel: 'Активные события',
-  liveExplain: 'Одобрены и ещё не завершились. Уже прошло: {finished}.',
-  signupsLabel: 'Записи на события',
-  signupsExplain: 'Сколько мест заняли студенты во всех событиях.',
-  signupsExplainWaitlist: 'Занятые места во всех событиях, ещё {count} в листе ожидания.',
-  turnoutLabel: 'Явка',
-  turnoutExplain: 'Пришли {attended} из {total} записавшихся на завершённые события.',
-  turnoutEmpty: 'Появится после первого завершённого события с отметками.',
-  activityTitle: 'Записи за неделю',
-  activitySummary: 'За 7 дней: записей — {joins}, отметок — {checkIns}.',
-  activityEmpty: 'За последние 7 дней записей пока нет.',
-  activityAria: 'Записи на события за 7 дней по дням: {joins}',
-  newEvents: 'Новые события',
-  newUsers: 'Новые студенты',
-  latestSignups: 'Последние записи',
-}
-translations.uz.adminPage.overview = {
-  title: 'Umumiy holat',
-  subtitle: 'Platforma hozir qanday ishlayapti.',
-  pendingAttention: '{count} ta tadbir sizning tekshiruvingizni kutyapti.',
-  reviewNow: 'Tekshirish',
-  allCaughtUp: 'Hammasi tekshirilgan — kutayotgan tadbir yo‘q.',
-  usersLabel: 'Talabalar',
-  usersExplain: 'Akkaunti bor foydalanuvchilar.',
-  liveLabel: 'Faol tadbirlar',
-  liveExplain: 'Tasdiqlangan va hali tugamagan. {finished} tasi tugagan.',
-  signupsLabel: 'Tadbirlarga yozilishlar',
-  signupsExplain: 'Talabalar barcha tadbirlarda egallagan joylar.',
-  signupsExplainWaitlist: 'Barcha tadbirlardagi band joylar, yana {count} kishi navbatda.',
-  turnoutLabel: 'Qatnashish',
-  turnoutExplain: 'Tugagan tadbirlarga yozilgan {total} kishidan {attended} tasi keldi.',
-  turnoutEmpty: 'Belgilangan birinchi tadbir tugagach ko‘rinadi.',
-  activityTitle: 'Shu haftadagi yozilishlar',
-  activitySummary: 'Oxirgi 7 kunda {joins} ta yozilish va {checkIns} ta kelish belgisi.',
-  activityEmpty: 'Oxirgi 7 kunda hali yozilish yo‘q.',
-  activityAria: 'Oxirgi 7 kundagi yozilishlar kunlar bo‘yicha: {joins}',
-  newEvents: 'Yangi tadbirlar',
-  newUsers: 'Yangi talabalar',
-  latestSignups: 'Oxirgi yozilishlar',
-}
 
 // Singular like count ("1 like")
 for (const [lang, one, many] of [
@@ -1916,7 +1526,7 @@ for (const [lang, text] of Object.entries(eventFormText)) {
   translations[lang].eventForm = { ...(translations[lang].eventForm || {}), ...text }
 }
 
-for (const source of [eventText, siteText]) {
+for (const source of [adminText, eventText, siteText]) {
   for (const [lang, sections] of Object.entries(source)) {
     for (const [section, text] of Object.entries(sections)) {
       translations[lang][section] = { ...(translations[lang][section] || {}), ...text }

@@ -23,7 +23,6 @@ export const siteText = {
       tabEvents: 'Events',
       tabTickets: 'Tickets',
       tabCreate: 'My events',
-      tabAdmin: 'Admin',
       tabProfile: 'Profile',
       signIn: 'Sign in',
       campus: '3D campus',
@@ -70,7 +69,6 @@ export const siteText = {
       },
     },
     campus: { title: 'Campus in 3D' },
-    adminSite: { onlyAdmins: 'This page is for admins only', back: 'Back to the site' },
     landing: {
       seoTitle: 'Events at Ajou University in Tashkent',
       seoDescription:
@@ -192,7 +190,6 @@ export const siteText = {
       tabEvents: 'События',
       tabTickets: 'Билеты',
       tabCreate: 'Мои события',
-      tabAdmin: 'Админ',
       tabProfile: 'Профиль',
       signIn: 'Войти',
       notifications: 'Уведомления',
@@ -248,7 +245,6 @@ export const siteText = {
       googleUnavailable: 'Вход через Google сейчас недоступен. Попробуйте позже.',
     },
     campus: { title: 'Кампус в 3D' },
-    adminSite: { onlyAdmins: 'Раздел только для администраторов', back: 'На сайт' },
     landing: {
       seoTitle: 'События университета Аджу в Ташкенте',
       seoDescription:
@@ -365,7 +361,6 @@ export const siteText = {
       tabEvents: 'Tadbirlar',
       tabTickets: 'Chiptalar',
       tabCreate: 'Tadbirlarim',
-      tabAdmin: 'Admin',
       tabProfile: 'Profil',
       signIn: 'Kirish',
       notifications: 'Bildirishnomalar',
@@ -421,7 +416,6 @@ export const siteText = {
       googleUnavailable: 'Google orqali kirish hozir ishlamayapti. Keyinroq urinib ko‘ring.',
     },
     campus: { title: 'Kampus 3D da' },
-    adminSite: { onlyAdmins: 'Bu bo‘lim faqat adminlar uchun', back: 'Saytga qaytish' },
     landing: {
       seoTitle: 'Toshkent shahridagi Ajou universiteti tadbirlari',
       seoDescription:

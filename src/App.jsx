@@ -6,18 +6,16 @@ import {
   confirmSignUp,
   createEvent,
   deleteEvent,
-  fetchAdminDashboard,
   fetchCurrentUser,
   fetchEvents,
   fetchMyNotifications,
   fetchOrganizerEvents,
-  getDefaultRouteForRole,
+  getDefaultRoute,
   getStoredCurrentUser,
   likeEvent,
   logoutUser,
   markAllNotificationsRead,
   markNotificationRead,
-  moderateAdminEvent,
   participateInEvent,
   signInUser,
   signInWithGoogleCredential,
@@ -31,7 +29,7 @@ import TabBar from './components/TabBar'
 import { LanguageProvider, useI18n } from './i18n/LanguageContext'
 import { getStoredLanguageCode } from './i18n/translations'
 import { signInPath } from './utils/joinIntent'
-import { externalAdminUrl, isAdminSite, publicSiteUrl } from './utils/site'
+import { adminSiteUrl, isAdminSite } from './utils/site'
 import './styles/app.css'
 import './styles/pages.css'
 
@@ -42,8 +40,7 @@ const CampusPage = lazy(() => import('./pages/CampusPage'))
 const StudentsPage = lazy(() => import('./pages/StudentsPage'))
 const JoinedEventsPage = lazy(() => import('./pages/JoinedEventsPage'))
 const OrganizerPage = lazy(() => import('./pages/OrganizerPage'))
-const AdminPage = lazy(() => import('./pages/AdminPage'))
-const AdminUsersPage = lazy(() => import('./pages/AdminUsersPage'))
+const AdminSite = lazy(() => import('./admin/AdminSite'))
 const EventCheckInScanPage = lazy(() => import('./pages/EventCheckInScanPage'))
 const EventCheckInResultPage = lazy(() => import('./pages/EventCheckInResultPage'))
 const EventDetailsPage = lazy(() => import('./pages/EventDetailsPage'))
@@ -78,8 +75,8 @@ function HomeRoute({ currentUser, authReady, children }) {
   const location = useLocation()
   const redirect = new URLSearchParams(location.search).get('redirect')
 
-  if (currentUser || isAdminSite) {
-    return <Navigate to={isAdminSite ? '/admin' : getDefaultRouteForRole(currentUser.role)} replace />
+  if (currentUser) {
+    return <Navigate to={getDefaultRoute()} replace />
   }
   // Older links open the sign-in form at "/?redirect=...".
   if (redirect) {
@@ -107,48 +104,15 @@ function RequireAuth({ currentUser, authReady, children }) {
   return children
 }
 
-// The admin panel moved to its own address; old links follow it there.
+// The admin panel has its own address; old /admin links follow it there.
 function LeaveForAdminSite() {
   const { pathname, search } = useLocation()
 
   useEffect(() => {
-    window.location.replace(`${externalAdminUrl}${pathname}${search}`)
+    window.location.replace(`${adminSiteUrl}${pathname.replace(/^\/admin/, '') || '/'}${search}`)
   }, [pathname, search])
 
   return <LoadingCard />
-}
-
-function RequireRole({ currentUser, authReady, allowedRoles, children }) {
-  const { t } = useI18n()
-  const location = useLocation()
-
-  if (externalAdminUrl) {
-    return <LeaveForAdminSite />
-  }
-
-  if (!authReady) {
-    return <LoadingCard />
-  }
-
-  if (!currentUser) {
-    return <Navigate to={signInPath(`${location.pathname}${location.search}`)} replace />
-  }
-
-  if (!allowedRoles.includes(currentUser.role)) {
-    if (isAdminSite) {
-      return (
-        <div className="route-card" role="alert">
-          <h2>{t('adminSite.onlyAdmins')}</h2>
-          <a href={publicSiteUrl} className="button button--primary">
-            {t('adminSite.back')}
-          </a>
-        </div>
-      )
-    }
-    return <Navigate to={getDefaultRouteForRole(currentUser.role)} replace />
-  }
-
-  return children
 }
 
 function SkipToMain() {
@@ -176,7 +140,6 @@ function App() {
   const [currentUser, setCurrentUser] = useState(null)
   const [events, setEvents] = useState([])
   const [authReady, setAuthReady] = useState(false)
-  const [adminPendingCount, setAdminPendingCount] = useState(0)
   const [notifications, setNotifications] = useState([])
   const [notificationsLoading, setNotificationsLoading] = useState(false)
   const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0)
@@ -188,7 +151,7 @@ function App() {
     location.pathname === '/campus' ||
     /^\/events\/[^/]+$/.test(location.pathname)
   // Which list the current page needs: everyone's events or the organizer's own.
-  const eventsScope = location.pathname === '/organizer' ? 'organizer' : isPublicListPage ? 'public' : ''
+  const eventsScope = isAdminSite ? '' : location.pathname === '/organizer' ? 'organizer' : isPublicListPage ? 'public' : ''
   const [loadedScope, setLoadedScope] = useState('')
   const [eventsFailed, setEventsFailed] = useState(false)
   const [eventsReloadKey, setEventsReloadKey] = useState(0)
@@ -205,9 +168,7 @@ function App() {
 
   // Pages for visitors set their own title through PageSEO; these do not.
   useEffect(() => {
-    if (location.pathname.startsWith('/admin')) {
-      document.title = 'Admin | AEM Ajou University'
-    } else if (location.pathname === '/profile') {
+    if (location.pathname === '/profile') {
       document.title = 'Profile | AEM Ajou University'
     }
   }, [location.pathname])
@@ -246,7 +207,6 @@ function App() {
     function handleUnauthorized() {
       setCurrentUser(null)
       setLoadedScope((scope) => (scope === 'organizer' ? '' : scope))
-      setAdminPendingCount(0)
       setAuthReady(true)
     }
 
@@ -275,7 +235,7 @@ function App() {
     let isMounted = true
     let refreshIntervalId = 0
 
-    if (!authReady || !currentUser?.id) {
+    if (isAdminSite || !authReady || !currentUser?.id) {
       setNotifications([])
       setUnreadNotificationsCount(0)
       setNotificationsLoading(false)
@@ -317,37 +277,6 @@ function App() {
       window.clearInterval(refreshIntervalId)
     }
   }, [authReady, currentUser?.id])
-
-  useEffect(() => {
-    let isMounted = true
-    let refreshIntervalId = 0
-
-    if (!authReady || currentUser?.role !== 'admin') {
-      setAdminPendingCount(0)
-      return undefined
-    }
-
-    async function refreshAdminPendingCount() {
-      try {
-        const dashboard = await fetchAdminDashboard()
-        if (isMounted) {
-          setAdminPendingCount(dashboard.stats.pending)
-        }
-      } catch {
-        if (isMounted) {
-          setAdminPendingCount(0)
-        }
-      }
-    }
-
-    refreshAdminPendingCount()
-    refreshIntervalId = window.setInterval(refreshAdminPendingCount, 60000)
-
-    return () => {
-      isMounted = false
-      window.clearInterval(refreshIntervalId)
-    }
-  }, [authReady, currentUser?.role])
 
   const currentUserId = currentUser?.id ?? ''
 
@@ -448,7 +377,6 @@ function App() {
   async function handleLogout() {
     await logoutUser()
     setCurrentUser(null)
-    setAdminPendingCount(0)
   }
 
   async function handleCreateEvent(eventData) {
@@ -477,15 +405,6 @@ function App() {
     setEvents((currentEvents) =>
       currentEvents.filter((event) => event.id !== result.deletedEventId),
     )
-    return result
-  }
-
-  async function handleModerateEvent(eventId, moderationStatus, rejectionReason = '') {
-    const result = await moderateAdminEvent(eventId, moderationStatus, rejectionReason)
-    setEvents((currentEvents) =>
-      currentEvents.map((event) => (event.id === result.event.id ? result.event : event)),
-    )
-    setAdminPendingCount(result.stats.pending)
     return result
   }
 
@@ -532,15 +451,40 @@ function App() {
   }
 
   const activeLanguageCode = currentUser?.settings?.languageCode ?? guestLanguage
+  const authPage = (
+    <AuthPage
+      currentUser={currentUser}
+      onSignIn={(credentials) => signInWith(signInUser, credentials)}
+      onGoogleSignIn={(credential) => signInWith(signInWithGoogleCredential, credential)}
+      onConfirmSignUp={(data) => signInWith(confirmSignUp, data)}
+      onConfirmPasswordReset={(data) => signInWith(confirmPasswordReset, data)}
+    />
+  )
+
+  if (isAdminSite) {
+    return (
+      <LanguageProvider languageCode={activeLanguageCode}>
+        <SkipToMain />
+        <Suspense fallback={<LoadingCard />}>
+          <AdminSite
+            currentUser={currentUser}
+            authReady={authReady}
+            authPage={authPage}
+            onChangeLanguage={handleChangeLanguage}
+            onLogout={handleLogout}
+          />
+        </Suspense>
+      </LanguageProvider>
+    )
+  }
 
   return (
     <LanguageProvider languageCode={activeLanguageCode}>
-      <div className={currentUser && !isAdminSite ? 'app-shell app-shell--tabs' : 'app-shell'}>
+      <div className={currentUser ? 'app-shell app-shell--tabs' : 'app-shell'}>
         <SkipToMain />
         <ScrollToTop />
         <Header
           currentUser={currentUser}
-          adminPendingCount={adminPendingCount}
           searchValue={studentSearch}
           onSearchChange={setStudentSearch}
           onChangeLanguage={handleChangeLanguage}
@@ -567,15 +511,7 @@ function App() {
               />
               <Route
                 path="/auth"
-                element={
-                  <AuthPage
-                    currentUser={currentUser}
-                    onSignIn={(credentials) => signInWith(signInUser, credentials)}
-                    onGoogleSignIn={(credential) => signInWith(signInWithGoogleCredential, credential)}
-                    onConfirmSignUp={(data) => signInWith(confirmSignUp, data)}
-                    onConfirmPasswordReset={(data) => signInWith(confirmPasswordReset, data)}
-                  />
-                }
+                element={authPage}
               />
               <Route
                 path="/students"
@@ -619,25 +555,7 @@ function App() {
                   </RequireAuth>
                 }
               />
-              <Route
-                path="/admin"
-                element={
-                  <RequireRole currentUser={currentUser} authReady={authReady} allowedRoles={['admin']}>
-                    <AdminPage
-                      onModerateEvent={handleModerateEvent}
-                      onLoadStats={fetchAdminDashboard}
-                    />
-                  </RequireRole>
-                }
-              />
-              <Route
-                path="/admin/users"
-                element={
-                  <RequireRole currentUser={currentUser} authReady={authReady} allowedRoles={['admin']}>
-                    <AdminUsersPage currentUser={currentUser} />
-                  </RequireRole>
-                }
-              />
+              <Route path="/admin/*" element={<LeaveForAdminSite />} />
               <Route
                 path="/events/:eventId/check-in"
                 element={
@@ -683,7 +601,7 @@ function App() {
             </Routes>
           </Suspense>
         </main>
-        {currentUser && !isAdminSite ? <TabBar currentUser={currentUser} adminPendingCount={adminPendingCount} /> : null}
+        {currentUser ? <TabBar /> : null}
       </div>
     </LanguageProvider>
   )

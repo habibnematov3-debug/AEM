@@ -5,7 +5,6 @@ import { useI18n } from '../i18n/LanguageContext'
 import { formatDisplayDate } from '../i18n/formatDate'
 import { useWebSocket } from '../hooks/useWebSocket'
 import { signInPath } from '../utils/joinIntent'
-import { externalAdminUrl, isAdminSite, publicSiteUrl } from '../utils/site'
 import LanguageSelect from './LanguageSelect'
 import '../styles/header.css'
 
@@ -93,7 +92,6 @@ function NotificationsPanel({ notifications, loading, hasUnread, onMarkRead, onM
 
 function Header({
   currentUser,
-  adminPendingCount = 0,
   searchValue = '',
   onSearchChange = () => {},
   onChangeLanguage = () => {},
@@ -112,7 +110,6 @@ function Header({
 
   const { pathname } = location
   const isSignedIn = Boolean(currentUser?.id)
-  const isAdmin = currentUser?.role === 'admin'
   const isEventPage = /^\/events\/[^/]+$/.test(pathname)
   const showSearch = SEARCHABLE_PATHS.includes(pathname) || isEventPage
   const unreadTotal = unreadNotificationsCount + liveUnreadCount
@@ -120,22 +117,16 @@ function Header({
   const profileImageUrl = currentUser?.profileImageUrl ?? ''
   const profileLabel = currentUser?.name || t('header.profile')
 
-  const adminItem = { to: '/admin', label: t('common.adminPanel'), active: pathname === '/admin', badge: adminPendingCount }
-  const navItems = isAdminSite
-    ? isAdmin
-      ? [adminItem, { to: '/admin/users', label: t('common.users') }]
-      : []
-    : [
-        { to: '/students', label: t('common.events'), active: pathname === '/students' || pathname.startsWith('/events/') },
-        { to: '/campus', label: t('header.campus') },
-        ...(isSignedIn
-          ? [
-              { to: '/joined-events', label: t('header.tabTickets') },
-              { to: '/organizer', label: t('common.myEvents') },
-            ]
-          : []),
-        ...(isAdmin ? [{ ...adminItem, active: pathname.startsWith('/admin'), href: externalAdminUrl }] : []),
-      ]
+  const navItems = [
+    { to: '/students', label: t('common.events'), active: pathname === '/students' || pathname.startsWith('/events/') },
+    { to: '/campus', label: t('header.campus') },
+    ...(isSignedIn
+      ? [
+          { to: '/joined-events', label: t('header.tabTickets') },
+          { to: '/organizer', label: t('common.myEvents') },
+        ]
+      : []),
+  ]
 
   useEffect(() => {
     if (!isNotificationsOpen) {
@@ -176,40 +167,21 @@ function Header({
   return (
     <header className="site-header">
       <div className="site-header__inner">
-        <Link to={isAdminSite ? '/admin' : isSignedIn ? '/students' : '/'} className="site-header__brand">
+        <Link to={isSignedIn ? '/students' : '/'} className="site-header__brand">
           <img src="/logo.png" alt="" width="40" height="40" />
-          <span>{isAdminSite ? 'AEM Admin' : t('common.appName')}</span>
+          <span>{t('common.appName')}</span>
         </Link>
 
         <nav className="site-header__nav" aria-label={t('header.mainNavigation')}>
           {navItems.map((item) => {
             const className =
               item.active ?? pathname === item.to ? 'site-header__link site-header__link--active' : 'site-header__link'
-            const content = (
-              <>
-                <span>{item.label}</span>
-                {item.badge ? (
-                  <span className="site-header__badge" aria-label={t('header.pendingAdminBadge', { count: item.badge })}>
-                    {formatBadge(item.badge)}
-                  </span>
-                ) : null}
-              </>
-            )
-            return item.href ? (
-              <a key={item.to} href={item.href} className={className}>
-                {content}
-              </a>
-            ) : (
+            return (
               <NavLink key={item.to} to={item.to} className={className}>
-                {content}
+                {item.label}
               </NavLink>
             )
           })}
-          {isAdminSite ? (
-            <a href={publicSiteUrl} className="site-header__link">
-              {t('adminSite.back')}
-            </a>
-          ) : null}
         </nav>
 
         {showSearch ? (

@@ -36,7 +36,7 @@ from .email_codes import (
 from .email_policy import allowed_email_domains, is_allowed_signup_email, signup_email_error_message
 from .google_auth import GoogleTokenVerificationError, verify_google_id_token
 from .image_uploads import ImageUploadError, create_signed_image_upload, image_uploads_configured
-from .broadcast_ops import execute_broadcast_send
+from .broadcast_ops import execute_broadcast_send, recipients_queryset
 from .broadcast_schema import ensure_broadcast_schema
 from .event_ops import apply_post_edit_rules, notify_event_cancelled, snapshot_event
 from .models import AEMUser, AdminAuditLog, BroadcastMessage, EmailCode, Event, EventLike, MessageDelivery, Notification, Participation, UserSettings
@@ -516,7 +516,7 @@ def _build_admin_dashboard_payload(current_user):
 
     return {
         'stats': get_admin_dashboard_stats(),
-        'activity_timeline': get_admin_activity_timeline(),
+        'activity_timeline': get_admin_activity_timeline(days=14),
         'recent_events': EventSerializer(
             recent_events,
             many=True,
@@ -610,14 +610,16 @@ def get_event_deletion_details(event):
 def log_admin_action(admin, action, target_type, target_id, target_details, reason=None):
     """Log an admin action to the audit trail."""
     try:
-        AdminAuditLog.objects.create(
-            admin=admin,
-            action=action,
-            target_type=target_type,
-            target_id=target_id,
-            target_details=target_details,
-            reason=reason,
-        )
+        # Its own savepoint: a failed log line must not undo the action itself.
+        with transaction.atomic():
+            AdminAuditLog.objects.create(
+                admin=admin,
+                action=action,
+                target_type=target_type,
+                target_id=target_id,
+                target_details=target_details,
+                reason=reason,
+            )
     except Exception as e:
         logger = logging.getLogger(__name__)
         logger.error(f"Failed to log admin action: {e}")
@@ -984,7 +986,7 @@ class EventDetailAPIView(APIView):
         if current_user is None:
             return auth_required_response(request)
 
-        if event.creator_id != current_user.id:
+        if event.creator_id != current_user.id and not is_admin(current_user):
             return Response(
                 {'detail': 'You are not allowed to edit this event.'},
                 status=status.HTTP_403_FORBIDDEN,
@@ -1004,6 +1006,15 @@ class EventDetailAPIView(APIView):
                 )
         except DatabaseError as exc:
             return _core_schema_error_response('Event update failed due to schema mismatch.', exc)
+
+        if event.creator_id != current_user.id:
+            log_admin_action(
+                admin=current_user,
+                action=AdminAuditLog.Actions.EVENT_EDITED,
+                target_type='event',
+                target_id=updated_event.id,
+                target_details={'title': updated_event.title},
+            )
 
         message = 'Event updated successfully.'
         if edit_result['sent_back_to_review']:
@@ -1882,13 +1893,14 @@ class AdminEventListAPIView(APIView):
         deleted_count = 0
         for event in deletable_events:
             event_details = get_event_deletion_details(event)
+            deleted_event_id = event.id  # delete() clears event.id
             notify_event_cancelled(event)
             event.delete()
             log_admin_action(
                 admin=current_user,
                 action=AdminAuditLog.Actions.EVENT_DELETED,
                 target_type='event',
-                target_id=event.id,
+                target_id=deleted_event_id,
                 target_details=event_details,
             )
             deleted_count += 1
@@ -1924,6 +1936,19 @@ class AdminEventModerationAPIView(APIView):
         if updated_event.moderation_status != previous_status:
             transaction.on_commit(
                 lambda: notify_event_moderation(updated_event, updated_event.moderation_status),
+            )
+            approved = updated_event.moderation_status == Event.ModerationStatuses.APPROVED
+            log_admin_action(
+                admin=current_user,
+                action=(
+                    AdminAuditLog.Actions.EVENT_APPROVED
+                    if approved
+                    else AdminAuditLog.Actions.EVENT_REJECTED
+                ),
+                target_type='event',
+                target_id=updated_event.id,
+                target_details={'title': updated_event.title},
+                reason=None if approved else updated_event.rejection_reason,
             )
 
         return Response(
@@ -2141,7 +2166,7 @@ class AdminEventParticipantsAPIView(APIView):
         # Log the action
         log_admin_action(
             admin=current_user,
-            action='participant_removed',
+            action=AdminAuditLog.Actions.PARTICIPANT_REMOVED,
             target_type='participation',
             target_id=participation_id,
             target_details={
@@ -2232,7 +2257,26 @@ class AdminUserUpdateAPIView(APIView):
             context={'current_user': current_user},
         )
         serializer.is_valid(raise_exception=True)
+        previous_role, previous_active = user.role, user.is_active
         updated_user = serializer.save()
+
+        details = {'name': updated_user.full_name, 'email': updated_user.email}
+        if updated_user.role != previous_role:
+            log_admin_action(
+                admin=current_user,
+                action=AdminAuditLog.Actions.USER_ROLE_CHANGED,
+                target_type='user',
+                target_id=updated_user.id,
+                target_details={**details, 'role': updated_user.role},
+            )
+        if updated_user.is_active != previous_active:
+            log_admin_action(
+                admin=current_user,
+                action=AdminAuditLog.Actions.USER_STATUS_CHANGED,
+                target_type='user',
+                target_id=updated_user.id,
+                target_details={**details, 'is_active': updated_user.is_active},
+            )
 
         return Response(
             {
@@ -2291,7 +2335,13 @@ class AdminBroadcastListCreateAPIView(APIView):
                     status=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 )
         return Response(
-            {'results': BroadcastMessageSerializer(broadcasts, many=True).data},
+            {
+                'results': BroadcastMessageSerializer(broadcasts, many=True).data,
+                'audience': {
+                    choice: recipients_queryset(choice).count()
+                    for choice in BroadcastMessage.RecipientFilter.values
+                },
+            },
             status=status.HTTP_200_OK,
         )
 
@@ -2371,6 +2421,19 @@ class AdminBroadcastListCreateAPIView(APIView):
                 broadcast.updated_at = timezone.now()
                 broadcast.save(update_fields=['status', 'updated_at'])
             broadcast.refresh_from_db()
+
+        if broadcast.status != BroadcastMessage.Status.FAILED:
+            log_admin_action(
+                admin=current_user,
+                action=(
+                    AdminAuditLog.Actions.BROADCAST_SCHEDULED
+                    if is_future
+                    else AdminAuditLog.Actions.BROADCAST_SENT
+                ),
+                target_type='broadcast',
+                target_id=broadcast.id,
+                target_details={'title': broadcast.subject},
+            )
 
         cache.set(rate_key, True, timeout=60)
 
@@ -2452,6 +2515,82 @@ class AdminBroadcastDetailAPIView(APIView):
                     'read_receipts': delivery_stats['read_receipts'] or 0,
                     'emails_sent': delivery_stats['emails_sent'] or 0,
                 },
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+    def delete(self, request, broadcast_id):
+        """Cancel an announcement that is still waiting for its time."""
+        current_user = get_session_user(request)
+        if current_user is None:
+            return auth_required_response(request)
+
+        if not is_admin(current_user):
+            return Response({'detail': 'Admin access required.'}, status=status.HTTP_403_FORBIDDEN)
+
+        broadcast = get_object_or_404(BroadcastMessage, pk=broadcast_id)
+        # The status is part of the delete, so one already being sent stays.
+        deleted, _ = BroadcastMessage.objects.filter(
+            pk=broadcast_id,
+            status=BroadcastMessage.Status.SCHEDULED,
+        ).delete()
+        if not deleted:
+            return Response(
+                {'detail': 'Only a scheduled announcement can be cancelled.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        log_admin_action(
+            admin=current_user,
+            action=AdminAuditLog.Actions.BROADCAST_CANCELLED,
+            target_type='broadcast',
+            target_id=broadcast_id,
+            target_details={'title': broadcast.subject},
+        )
+        return Response({'message': 'Announcement cancelled.'}, status=status.HTTP_200_OK)
+
+
+@method_decorator(csrf_exempt, name='dispatch')
+class AdminActivityAPIView(APIView):
+    """The latest admin actions, newest first."""
+
+    authentication_classes = []
+    permission_classes = []
+    LIMIT = 200
+
+    def get(self, request):
+        current_user = get_session_user(request)
+        if current_user is None:
+            return auth_required_response(request)
+
+        if not is_admin(current_user):
+            return Response({'detail': 'Admin access required.'}, status=status.HTTP_403_FORBIDDEN)
+
+        try:
+            rows = _execute_with_repair(
+                lambda: list(
+                    AdminAuditLog.objects.select_related('admin').order_by('-created_at', '-id')[: self.LIMIT],
+                ),
+            )
+        except DatabaseError as exc:
+            return _core_schema_error_response('Admin history is not ready.', exc)
+
+        return Response(
+            {
+                'results': [
+                    {
+                        'id': row.id,
+                        'admin_name': row.admin.full_name,
+                        'action': row.action,
+                        'target_type': row.target_type,
+                        'target_id': row.target_id,
+                        'details': row.target_details,
+                        'reason': row.reason,
+                        'created_at': row.created_at,
+                    }
+                    for row in rows
+                ],
             },
             status=status.HTTP_200_OK,
         )

@@ -156,7 +156,7 @@ function EventDetailsPage({
         return
       }
 
-      const canViewParticipants = currentUser.role === 'admin' || currentUser.id === event.creatorId
+      const canViewParticipants = currentUser.id === event.creatorId
       if (!canViewParticipants) {
         setParticipants([])
         setParticipantsStatus('idle')
@@ -341,7 +341,6 @@ function EventDetailsPage({
   const hasJoined = Boolean(event.isJoined)
   const isWaitlisted = Boolean(event.isWaitlisted)
   const isFull = Boolean(event.capacity) && event.spotsRemaining !== null && event.spotsRemaining <= 0
-  const canViewParticipants = isSignedIn && (isCreator || currentUser.role === 'admin')
   const organizerText = event.creatorName || event.organizerName || t('common.unknownOrganizer')
   const joinLabel = isFull ? t('eventDetails.joinQueue') : t('eventDetails.participate')
   const suggestions = events
@@ -500,11 +499,11 @@ function EventDetailsPage({
             <EventCheckInPass event={event} holder={currentUser.name} printing={justJoined} />
           ) : null}
 
-          {isPubliclyAvailable && !isFinished ? <ShareEventPanel event={event} withQr={canViewParticipants} /> : null}
+          {isPubliclyAvailable && !isFinished ? <ShareEventPanel event={event} withQr={isCreator} /> : null}
         </div>
       </article>
 
-      {canViewParticipants ? (
+      {isCreator ? (
         <section className="event-details-participants">
           <div className="event-details-participants__top">
             <div>

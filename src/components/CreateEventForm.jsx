@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 
 import { isSupabaseUploadConfigured, uploadEventImageToSupabase } from '../api/aemApi'
 import { useI18n } from '../i18n/LanguageContext'
+import { isAdminSite } from '../utils/site'
 import { getPlaceNames } from '../utils/venue'
 import EventPoster from './EventPoster'
 import SearchableCategorySelect from './SearchableCategorySelect'
@@ -388,14 +389,15 @@ function CreateEventForm({
         </header>
 
         <div className="create-event-panel__body">
-          {isEditMode && moderationStatus === 'rejected' ? (
+          {/* An admin's changes are not reviewed, so these notes are for organizers. */}
+          {!isAdminSite && isEditMode && moderationStatus === 'rejected' ? (
             <div className="create-event-form__notice create-event-form__notice--rejected create-event-form__full">
               <strong>{t('eventForm.rejectedTitle')}</strong>
               <span>{initialValues?.rejectionReason || t('organizerPage.row.noReason')}</span>
               <span>{t('eventForm.rejectedHelp')}</span>
             </div>
           ) : null}
-          {isEditMode && moderationStatus === 'approved' ? (
+          {!isAdminSite && isEditMode && moderationStatus === 'approved' ? (
             <div className="create-event-form__notice create-event-form__full">{t('eventForm.editApprovedNote')}</div>
           ) : null}
 
@@ -584,7 +586,7 @@ function CreateEventForm({
 
         <footer className="create-event-form__actions create-event-form__actions--sticky">
           <p className="create-event-form__next-step">
-            {isEditMode ? t('eventForm.editNextStep') : t('eventForm.createNextStep')}
+            {isEditMode ? t('eventForm.editNextStep') : isAdminSite ? '' : t('eventForm.createNextStep')}
           </p>
           <div className="create-event-form__action-buttons">
             <button type="button" className="create-event-form__secondary" onClick={onCancel} disabled={busy}>
@@ -595,7 +597,7 @@ function CreateEventForm({
                 ? t('eventForm.saving')
                 : isEditMode
                   ? t('eventForm.saveChanges')
-                  : t('eventForm.submitCreate')}
+                  : t(isAdminSite ? 'admin.event.publish' : 'eventForm.submitCreate')}
             </button>
           </div>
         </footer>

@@ -2,6 +2,7 @@
 // Merged into the main translations in translations.js.
 export const siteText = {
   en: {
+    crash: { title: 'This page did not open', text: 'Check your connection and reload the page.', reload: 'Reload', details: 'Technical details' },
     common: { loadingPage: 'Loading…' },
     categories: {
       general: 'General',
@@ -174,6 +175,7 @@ export const siteText = {
     },
   },
   ru: {
+    crash: { title: 'Страница не открылась', text: 'Проверьте интернет и обновите страницу.', reload: 'Обновить', details: 'Технические данные' },
     common: { loadingPage: 'Загружаем…', retry: 'Повторить' },
     categories: {
       general: 'Общее',
@@ -350,6 +352,7 @@ export const siteText = {
     },
   },
   uz: {
+    crash: { title: 'Sahifa ochilmadi', text: 'Internetni tekshirib, sahifani yangilang.', reload: 'Yangilash', details: 'Texnik ma’lumot' },
     common: { loadingPage: 'Yuklanmoqda…', retry: 'Qayta urinish' },
     categories: {
       general: 'Umumiy',

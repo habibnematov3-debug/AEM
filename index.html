@@ -2,6 +2,60 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!-- Start-up guard: on a weak connection the page must never stay blank. If the
+         main script or style fails, it is fetched again twice; after that, or after a
+         long wait, the visitor gets a message and a button. -->
+    <style>
+      #boot { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; background: #005bac; color: #fff; font: 600 18px/1.45 system-ui, sans-serif; text-align: center; }
+      #boot b { font-size: 44px; line-height: 1; }
+      #boot p { max-width: 24em; margin: 0; }
+      #boot i { width: 26px; height: 26px; background: #f2b437; animation: boot 1.2s infinite cubic-bezier(.2, .9, .25, 1); }
+      #boot button { min-height: 48px; padding: 0 24px; border: 0; border-radius: 6px; background: #f2b437; color: #0a1f3d; font: inherit; cursor: pointer; }
+      @keyframes boot { from { transform: rotate(45deg); } to { transform: rotate(135deg); } }
+    </style>
+    <script>
+      (function () {
+        var KEY = 'aem-boot-retries', MAX = 2, SLOW_MS = 12000, busy = false;
+        var TEXT = {
+          uz: ['Internet sekin ishlayapti. Sahifa hali yuklanmoqda.', 'Sahifa yuklanmadi. Internetni tekshirib, qayta urinib ko\u2018ring.', 'Qayta urinish'],
+          ru: ['Медленный интернет. Страница ещё загружается.', 'Страница не загрузилась. Проверьте интернет и попробуйте снова.', 'Повторить'],
+          en: ['Your connection is slow. The page is still loading.', 'The page did not load. Check your connection and try again.', 'Try again']
+        };
+        function read(store, key) { try { return window[store].getItem(key); } catch (e) { return null; } }
+        function write(value) { try { sessionStorage.setItem(KEY, value); } catch (e) { MAX = 0; } }
+        function say(index) {
+          var box = document.getElementById('boot');
+          if (!box) return;
+          var text = TEXT[read('localStorage', 'aem-language')] || TEXT[(navigator.language || '').slice(0, 2)] || TEXT.en;
+          box.innerHTML = '<b>AEM</b><p role="alert"></p><button type="button"></button>';
+          box.querySelector('p').textContent = text[index];
+          box.querySelector('button').textContent = text[2];
+          box.querySelector('button').onclick = function () { write(0); reload(); };
+        }
+        // Ask the network again, not the cache: a wrong copy may have been stored.
+        function reload() {
+          var files = [].map.call(document.querySelectorAll('script[src], link[rel=stylesheet], link[rel=modulepreload]'), function (el) { return el.src || el.href; });
+          var done = function () { location.reload(); };
+          var wait = new Promise(function (resolve) { setTimeout(resolve, 8000); });
+          Promise.race([wait, Promise.all(files.filter(function (url) { return url.indexOf(location.origin) === 0; }).map(function (url) { return fetch(url, { cache: 'reload' }).catch(function () {}); }))]).then(done, done);
+        }
+        function failed() {
+          if (busy || !document.getElementById('boot')) return;
+          busy = true;
+          var tries = Number(read('sessionStorage', KEY)) || 0;
+          if (tries >= MAX) return say(1);
+          write(tries + 1);
+          setTimeout(reload, 600 * (tries + 1));
+        }
+        var slow = setTimeout(function () { if (!busy) say(0); }, SLOW_MS);
+        window.addEventListener('error', function (event) {
+          var el = event.target;
+          if (el && (el.tagName === 'SCRIPT' || (el.tagName === 'LINK' && el.rel === 'stylesheet')) && (el.src || el.href).indexOf(location.origin) === 0) failed();
+        }, true);
+        // While a retry is under way the count stays, so retries always come to an end.
+        window.aemBooted = function () { clearTimeout(slow); if (!busy) try { sessionStorage.removeItem(KEY); } catch (e) { /* storage is blocked */ } };
+      })();
+    </script>
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -99,7 +153,7 @@
         </p>
       </main>
     </noscript>
-    <div id="root"></div>
+    <div id="root"><div id="boot"><b>AEM</b><i></i></div></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

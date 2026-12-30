@@ -1,5 +1,8 @@
 import { Component } from 'react'
 
+import { getStoredLanguageCode, translateForLanguage } from '../i18n/translations'
+import '../styles/event-details.css'
+
 class AppErrorBoundary extends Component {
   constructor(props) {
     super(props)
@@ -20,23 +23,21 @@ class AppErrorBoundary extends Component {
 
   render() {
     if (this.state.hasError) {
+      // This sits above the language provider, so the text is looked up directly.
+      const t = (key) => translateForLanguage(getStoredLanguageCode(), key)
       return (
-        <main style={{ padding: '24px', fontFamily: 'system-ui, sans-serif' }}>
-          <h1 style={{ margin: '0 0 12px' }}>Something went wrong</h1>
-          <p style={{ margin: '0 0 8px' }}>
-            The page crashed during rendering. Reload the page after fixing the error.
-          </p>
-          <pre
-            style={{
-              whiteSpace: 'pre-wrap',
-              background: '#f7f7f7',
-              border: '1px solid #ddd',
-              borderRadius: '8px',
-              padding: '12px',
-            }}
-          >
-            {this.state.message}
-          </pre>
+        <main className="page-shell">
+          <section className="event-page event-page--message" role="alert">
+            <h1>{t('crash.title')}</h1>
+            <p>{t('crash.text')}</p>
+            <button type="button" className="button button--primary" onClick={() => window.location.reload()}>
+              {t('crash.reload')}
+            </button>
+            <details>
+              <summary>{t('crash.details')}</summary>
+              <p>{this.state.message}</p>
+            </details>
+          </section>
         </main>
       )
     }

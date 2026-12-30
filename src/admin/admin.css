@@ -297,3 +297,17 @@ a.adm-link { color: var(--accent); }
 @media (prefers-reduced-motion: reduce) {
   .adm-drawer, .adm-drawer__panel, .adm-notice { animation: none; }
 }
+
+/* Under the place field of the event form: free and busy rooms */
+.create-event-form__place-help:empty { display: none; }
+.adm-rooms { display: grid; gap: 10px; }
+.adm-rooms p { margin: 0; }
+.adm-rooms__busy { display: flex; gap: 8px; padding: 10px 14px; border-radius: 12px; background: var(--amber-light); color: #6b4000; font-weight: 550; line-height: 1.35; }
+.adm-rooms__busy .adm-icon { flex: none; width: 20px; height: 20px; }
+.adm-rooms__free { color: var(--green); font-weight: 600; }
+.adm-rooms summary { width: fit-content; min-height: 32px; color: var(--accent); font-weight: 600; cursor: pointer; }
+.adm-rooms ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+.adm-rooms li button { display: grid; align-content: center; min-height: 46px; padding: 6px 12px; border: 1px solid var(--border); border-radius: 10px; background: #fff; color: var(--text); font-weight: 600; line-height: 1.25; text-align: left; cursor: pointer; }
+.adm-rooms li button:hover { border-color: var(--accent); color: var(--accent); }
+.adm-rooms li button[aria-pressed='true'] { border-color: var(--accent); background: var(--blue-light); color: var(--accent-dark); }
+.adm-rooms li span { color: var(--text-2); font-size: 0.82rem; font-weight: 450; }

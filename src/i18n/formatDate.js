@@ -56,3 +56,12 @@ export function getWeekdayNames(languageCode) {
       : date.toLocaleDateString(getLanguageLocale(languageCode), { weekday: 'short' })
   })
 }
+
+/** "21–25-dekabr", "21–25 декабря", "December 21 – 25". */
+export function formatDayRange(start, end, languageCode) {
+  if (languageCode !== 'uz') {
+    return new Intl.DateTimeFormat(getLanguageLocale(languageCode), { day: 'numeric', month: 'long' }).formatRange(start, end)
+  }
+  const last = `${end.getDate()}-${UZ_MONTHS[end.getMonth()]}`
+  return start.getMonth() === end.getMonth() ? `${start.getDate()}–${last}` : `${start.getDate()}-${UZ_MONTHS[start.getMonth()]} – ${last}`
+}

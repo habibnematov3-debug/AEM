@@ -28,12 +28,14 @@ from accounts.views import (
     NotificationReadAllAPIView,
     NotificationReadAPIView,
     RecommendedEventsAPIView,
+    TimetableAPIView,
 )
 
 from accounts.cron_views import process_scheduled_broadcasts_cron, send_event_reminders_cron
 
 urlpatterns = [
     path('api/health/', HealthCheckAPIView.as_view(), name='health-check'),
+    path('api/timetable/', TimetableAPIView.as_view(), name='timetable'),
     path('api/uploads/image/', ImageUploadAPIView.as_view(), name='image-upload'),
     path('api/cron/event-reminders/', send_event_reminders_cron, name='cron-event-reminders'),
     path('api/cron/scheduled-broadcasts/', process_scheduled_broadcasts_cron, name='cron-scheduled-broadcasts'),

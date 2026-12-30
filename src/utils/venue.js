@@ -31,8 +31,8 @@ const PATTERNS = [
   ['c', /asosiy zal|main hall|главн|konferens|conference|конференц|majlislar|актов/],
   ['gate', /darvoza|kirish|gate|entrance|вход|ворота/],
 ]
-// Room numbers start with the block: "A208", "b-104".
-const ROOM = /(?:^|[^\p{L}\d])([a-f])[\s-]?\d{3}(?!\d)/u
+// Rooms carry their block: "A208", "b-104", "208-A", "DS 101-1 (E)".
+const ROOM = /(?:^|[^\p{L}\d])([a-f])[\s-]?\d{3}(?!\d)|(?:^|\D)\d{3}[\s-]?([a-f])(?![\p{L}\d])|\(([a-f])\)$/u
 const BLOCK = /(?:^|[^\p{L}])([a-f])[\s-]*(?:blok|block|bino|building|korpus|блок|корпус|здани)|(?:blok|block|bino|building|korpus|блок|корпус)[\s-]*([a-f])(?![\p{L}])/u
 // Used when the place is not on the map: a view that suits the topic.
 const BY_CATEGORY = { sports: 'garden', music: 'garden', culture: 'fountain', opening: 'gate', networking: 'cafe' }
@@ -48,13 +48,24 @@ export function getPlaceNames(languageCode) {
   return PLACE_NAMES[languageCode] ?? PLACE_NAMES.en
 }
 
+const firstGroup = (match) => match?.slice(1).find(Boolean)
+
 /** The building where the event happens, or null when the text does not name one. */
 export function findVenue(event) {
   const text = String(event?.location ?? '').toLowerCase()
   const named = PATTERNS.find(([, pattern]) => pattern.test(text))?.[0]
-  const letter = text.match(BLOCK)
-  const key = named ?? letter?.[1] ?? letter?.[2] ?? text.match(ROOM)?.[1]
+  const key = named ?? firstGroup(text.match(BLOCK)) ?? firstGroup(text.trim().match(ROOM))
   return key ? VENUES[key] : null
+}
+
+/** The building of a timetable room such as "A-203" or "Sport hall (C)". */
+export function getRoomBlock(room) {
+  const match = String(room ?? '').match(/^([A-F])-|\(([A-F])\)$/)
+  return match?.[1] ?? match?.[2] ?? ''
+}
+
+export function findBlock(letter) {
+  return /^[a-f]$/i.test(letter ?? '') ? VENUES[letter.toLowerCase()] : null
 }
 
 /** Picture for events without their own: the building, or a campus view. */

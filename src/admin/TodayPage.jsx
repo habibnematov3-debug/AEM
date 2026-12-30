@@ -152,17 +152,17 @@ function Numbers({ stats }) {
 
 function TodayPage() {
   const { languageCode, t } = useI18n()
-  const { addEvent, approve, dashboard, editEvent, events, openEvent } = useAdmin()
+  const { addEvent, approve, dashboard, editEvent, events, openEvent, timetables } = useAdmin()
   const [busyId, setBusyId] = useState('')
 
   const { queue, toFix } = useMemo(() => {
-    const withChecks = (events ?? []).map((event) => ({ event, checks: getChecks(event, events) }))
+    const withChecks = (events ?? []).map((event) => ({ event, checks: getChecks(event, events, timetables) }))
     withChecks.sort((a, b) => compareByStart(a.event, b.event))
     return {
       queue: withChecks.filter(({ event }) => event.moderationStatus === 'pending'),
       toFix: withChecks.filter(({ event, checks }) => event.moderationStatus === 'approved' && checks.length),
     }
-  }, [events])
+  }, [events, timetables])
 
   async function handleApprove(event) {
     setBusyId(event.id)

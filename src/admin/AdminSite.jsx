@@ -13,6 +13,7 @@ import {
 import CreateEventForm from '../components/CreateEventForm'
 import LanguageSelect from '../components/LanguageSelect'
 import Modal from '../components/Modal'
+import { useTimetables } from '../hooks/useTimetable'
 import { useI18n } from '../i18n/LanguageContext'
 import { signInPath } from '../utils/joinIntent'
 import { publicSiteUrl } from '../utils/site'
@@ -22,6 +23,7 @@ import EventDrawer from './EventDrawer'
 import EventsPage from './EventsPage'
 import HistoryPage from './HistoryPage'
 import { Confirm, Icon } from './parts'
+import RoomHelp from './RoomHelp'
 import TodayPage from './TodayPage'
 import UsersPage from './UsersPage'
 import '../styles/header.css'
@@ -64,6 +66,7 @@ function Workspace({ currentUser, onChangeLanguage, onLogout }) {
   const [form, setForm] = useState(null)
   const [isFormDirty, setIsFormDirty] = useState(false)
   const [confirm, setConfirm] = useState(null)
+  const { timetables } = useTimetables()
 
   const say = useCallback((text, isError = false) => setNotice({ text, isError, id: Date.now() }), [])
 
@@ -141,6 +144,7 @@ function Workspace({ currentUser, onChangeLanguage, onLogout }) {
       currentUser,
       dashboard,
       events,
+      timetables,
       say,
       attempt,
       reload,
@@ -200,7 +204,7 @@ function Workspace({ currentUser, onChangeLanguage, onLogout }) {
         })
       },
     }
-  }, [currentUser, dashboard, events, openEvent, reload, say, t])
+  }, [currentUser, dashboard, events, openEvent, reload, say, t, timetables])
 
   function closeForm() {
     if (isFormDirty && !window.confirm(t('eventForm.discardConfirm'))) return
@@ -289,6 +293,9 @@ function Workspace({ currentUser, onChangeLanguage, onLogout }) {
               onSubmit={submitForm}
               onDirtyChange={setIsFormDirty}
               titleId="admin-event-form"
+              renderPlaceHelp={(values, setPlace) => (
+                <RoomHelp form={values} eventId={form.mode === 'edit' ? form.initial.id : ''} onPick={setPlace} />
+              )}
             />
           </Modal>
         ) : null}

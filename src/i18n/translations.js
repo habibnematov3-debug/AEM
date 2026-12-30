@@ -1,6 +1,7 @@
 import { adminText } from './adminText'
 import { eventText } from './eventText'
 import { siteText } from './siteText'
+import { timetableText } from './timetableText'
 
 const translations = {
   en: {
@@ -1532,4 +1533,14 @@ for (const source of [adminText, eventText, siteText]) {
       translations[lang][section] = { ...(translations[lang][section] || {}), ...text }
     }
   }
+}
+
+for (const [lang, { admin, ...sections }] of Object.entries(timetableText)) {
+  for (const [section, text] of Object.entries(sections)) {
+    translations[lang][section] = { ...(translations[lang][section] || {}), ...text }
+  }
+  // The admin text is nested, so its parts are added one by one.
+  const target = translations[lang].admin
+  target.check = { ...target.check, ...admin.check }
+  target.rooms = admin.rooms
 }

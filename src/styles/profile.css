@@ -101,6 +101,8 @@
 }
 
 /* Grid */
+.profile-page__events { display: none; }
+
 .profile-page__grid {
   display: grid;
   grid-template-columns: 2fr 1fr;
@@ -388,4 +390,8 @@
 @media (max-width: 768px) {
   .profile-page__meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .profile-page__meta-card { min-width: 0; }
+}
+
+@media (max-width: 900px) {
+  .profile-page__events { display: inline-flex; }
 }

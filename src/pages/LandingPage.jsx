@@ -33,6 +33,9 @@ function LandingPage({ events, eventsLoading }) {
             <Link to="/campus" className="button button--white">
               {t('header.campus')}
             </Link>
+            <Link to="/timetable" className="button button--white">
+              {t('timetable.title')}
+            </Link>
           </div>
         </div>
         <CampusScene events={upcoming} />

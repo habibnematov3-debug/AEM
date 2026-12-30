@@ -332,6 +332,16 @@ export async function warmUpBackend() {
   }
 }
 
+/**
+ * The university timetable. It is the same for everyone, so the request carries
+ * no sign-in: that lets the CDN answer it.
+ */
+export async function fetchTimetables() {
+  const response = await fetch(`${API_BASE_URL}/api/timetable/`, { credentials: 'omit' })
+  if (!response.ok) throw new Error(`Timetable request failed (${response.status})`)
+  return (await response.json()).timetables
+}
+
 async function apiRequest(path, options = {}) {
   const { timeoutMs = API_TIMEOUT_MS, ...requestOptions } = options
   const method = String(options.method ?? 'GET').toUpperCase()

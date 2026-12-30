@@ -1,4 +1,5 @@
 import { compareByStart, getEventEnd, getEventLifecycle, getEventStart } from '../utils/eventTime'
+import { findRoomLessons, getLessonTime } from '../utils/timetable'
 import { findVenue } from '../utils/venue'
 
 const SOON_MS = 48 * 60 * 60 * 1000
@@ -44,7 +45,7 @@ function findClash(event, events) {
 }
 
 /** Things an admin should look at before or after publishing an event. */
-export function getChecks(event, events) {
+export function getChecks(event, events, timetables) {
   const status = getStatus(event)
   if (status === 'rejected' || status === 'finished') return []
 
@@ -56,6 +57,11 @@ export function getChecks(event, events) {
   }
   const clash = findClash(event, events)
   if (clash) checks.push({ key: 'clash', values: { title: clash.title } })
+  const lesson = timetables ? findRoomLessons(event, timetables)[0] : null
+  if (lesson) {
+    const groups = lesson.groups.map((group) => group.name).join(', ')
+    checks.push({ key: 'lesson', values: { subject: lesson.subject, groups, time: getLessonTime(lesson) } })
+  }
   if (!findVenue(event)) checks.push({ key: 'place' })
   if (event.waitlistCount > 0) checks.push({ key: 'waitlist', values: { count: event.waitlistCount } })
   return checks

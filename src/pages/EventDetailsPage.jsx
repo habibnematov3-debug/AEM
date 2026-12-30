@@ -13,6 +13,7 @@ import {
 import Countdown from '../components/Countdown'
 import EventCheckInPass from '../components/EventCheckInPass'
 import EventPoster from '../components/EventPoster'
+import LessonClash from '../components/LessonClash'
 import ShareEventPanel from '../components/ShareEventPanel'
 import PageSEO, { EventStructuredData } from '../components/PageSEO'
 import { formatDisplayDate } from '../i18n/formatDate'
@@ -427,6 +428,8 @@ function EventDetailsPage({
                 <b>{formatModerationStatus(event.moderationStatus, languageCode)}.</b> {t('eventDetails.pendingJoinNote')}
               </p>
             ) : null}
+
+            {isCreator ? null : <LessonClash event={event} />}
 
             <div className="join-panel__actions">
               {isFinished ? (

@@ -5,7 +5,7 @@ import PageSEO from '../components/PageSEO'
 import { formatDisplayDate } from '../i18n/formatDate'
 import { useI18n } from '../i18n/LanguageContext'
 import { compareByStart, getEventLifecycle, shortTime } from '../utils/eventTime'
-import { findVenue } from '../utils/venue'
+import { findBlock, findVenue, getRoomBlock } from '../utils/venue'
 import '../styles/campus-page.css'
 
 // The 3D campus is a separate site served under this address (see vercel.json),
@@ -22,6 +22,9 @@ function CampusPage({ events }) {
   const frameRef = useRef(null)
   const [status, setStatus] = useState('loading')
   const selectedId = searchParams.get('event') ?? ''
+  // The timetable opens this page for one of its rooms.
+  const room = selectedId ? '' : (searchParams.get('room') ?? '')
+  const roomBlock = getRoomBlock(room)
 
   const onMap = useMemo(
     () =>
@@ -32,7 +35,8 @@ function CampusPage({ events }) {
         .sort((a, b) => compareByStart(a.event, b.event)),
     [events],
   )
-  const selectedPlace = onMap.find((item) => item.event.id === selectedId)?.venue.place
+  const roomPlace = findBlock(roomBlock)?.place
+  const selectedPlace = onMap.find((item) => item.event.id === selectedId)?.venue.place ?? roomPlace
 
   // The campus reads its language when it opens.
   const [frameKey] = useState(() => {
@@ -104,8 +108,16 @@ function CampusPage({ events }) {
         </div>
       ) : null}
 
-      {onMap.length ? (
+      {onMap.length || roomPlace !== undefined ? (
         <ul className="campus-events">
+          {roomPlace !== undefined ? (
+            <li className="campus-events__item campus-events__item--on">
+              <button type="button" onClick={() => getCampusButton(`place${roomPlace}`)?.click()}>
+                <strong>{room}</strong>
+                <span>{t('timetable.block', { block: roomBlock })}</span>
+              </button>
+            </li>
+          ) : null}
           {onMap.map(({ event, venue }) => {
             const isSelected = event.id === selectedId
             return (

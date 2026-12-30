@@ -6,6 +6,7 @@ import { getEventLifecycle, toDateKey } from '../utils/eventTime'
 import { rememberJoinIntent, signInPath } from '../utils/joinIntent'
 import { isPlainClick, useOpenEvent } from '../utils/viewNavigate'
 import EventPoster from './EventPoster'
+import LessonClash from './LessonClash'
 
 const FEW_SEATS = 10
 
@@ -148,6 +149,7 @@ function EventWallCard({ event, currentUser, onJoin, onToggleLike, eager = false
           )}
         </div>
       )}
+      {isCreator ? null : <LessonClash event={event} isShort />}
       {errorMessage ? (
         <p className="wall-card__error" role="alert">
           {errorMessage}

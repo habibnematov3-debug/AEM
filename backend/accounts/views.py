@@ -73,6 +73,7 @@ from .serializers import (
     SignUpSerializer,
     UserSerializer,
 )
+from .timetable import TimetableUnavailable, get_timetables
 
 
 logger = logging.getLogger(__name__)
@@ -632,6 +633,29 @@ class HealthCheckAPIView(APIView):
 
     def get(self, request):
         return Response({'status': 'ok'}, status=status.HTTP_200_OK)
+
+
+class TimetableAPIView(APIView):
+    """The university timetable. Public, and the same for everyone."""
+
+    authentication_classes = []
+    permission_classes = []
+
+    def get(self, request):
+        try:
+            timetables = get_timetables()
+        except TimetableUnavailable:
+            logger.exception('The EduPage timetable could not be read')
+            return Response(
+                {'detail': 'The timetable is not available right now.', 'code': 'timetable_unavailable'},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                headers={'Cache-Control': 'no-store'},
+            )
+        # The CDN keeps answering with its copy while it asks for a new one.
+        return Response(
+            {'timetables': timetables},
+            headers={'Cache-Control': 'public, max-age=300, s-maxage=3600, stale-while-revalidate=604800'},
+        )
 
 
 def email_code_error_response(exc):

@@ -119,6 +119,7 @@ function Header({
 
   const navItems = [
     { to: '/students', label: t('common.events'), active: pathname === '/students' || pathname.startsWith('/events/') },
+    { to: '/timetable', label: t('header.timetable') },
     { to: '/campus', label: t('header.campus') },
     ...(isSignedIn
       ? [

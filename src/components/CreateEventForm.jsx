@@ -224,6 +224,7 @@ function CreateEventForm({
   onCancel,
   onSubmit,
   onDirtyChange = () => {},
+  renderPlaceHelp = null,
   titleId,
   currentUserId,
 }) {
@@ -487,6 +488,11 @@ function CreateEventForm({
             </datalist>
             {renderError('location')}
           </label>
+          {renderPlaceHelp ? (
+            <div className="create-event-form__full create-event-form__place-help">
+              {renderPlaceHelp(formData, (place) => updateField('location', place))}
+            </div>
+          ) : null}
 
           <div className="create-event-form__full create-event-form__row">
             <div id={fieldId('category')} tabIndex={-1}>

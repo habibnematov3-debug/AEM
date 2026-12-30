@@ -159,6 +159,10 @@ function ProfilePage({ currentUser, onUpdateProfile, onLogout }) {
             <p>{currentUser?.email ?? t('common.noEmail')}</p>
           </div>
         </div>
+        {/* The header menu has this link too, but phones do not show it. */}
+        <Link to="/organizer" className="button button--white profile-page__events">
+          {t('common.myEvents')}
+        </Link>
       </div>
 
       <div className="profile-page__grid">

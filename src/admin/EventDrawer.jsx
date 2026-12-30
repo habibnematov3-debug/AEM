@@ -189,7 +189,7 @@ function EventDrawer({ event, startMode, onClose, paused }) {
   const titleId = useId()
   const closeRef = useRef(null)
   const panelRef = useRef(null)
-  const { approve, askDelete, editEvent, events } = useAdmin()
+  const { approve, askDelete, editEvent, events, timetables } = useAdmin()
   const [isRejecting, setIsRejecting] = useState(startMode === 'reject')
   const [isBusy, setIsBusy] = useState(false)
   const peopleCount = event.joinedCount + event.waitlistCount
@@ -255,7 +255,7 @@ function EventDrawer({ event, startMode, onClose, paused }) {
             <br />
             {event.location}
           </p>
-          <Checks checks={getChecks(event, events ?? [])} />
+          <Checks checks={getChecks(event, events ?? [], timetables)} />
 
           {isRejecting ? (
             <RejectForm event={event} onDone={() => setIsRejecting(false)} />

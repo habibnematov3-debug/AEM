@@ -14,7 +14,7 @@ const PAGE_SIZE = 50
 function EventsPage() {
   const { t } = useI18n()
   const whenText = useWhenText()
-  const { addEvent, approveMany, askDelete, events, openEvent } = useAdmin()
+  const { addEvent, approveMany, askDelete, events, openEvent, timetables } = useAdmin()
   const [searchParams, setSearchParams] = useSearchParams()
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState(() => new Set())
@@ -144,7 +144,7 @@ function EventsPage() {
                         {event.title}
                       </button>
                       <span className="adm-quiet">{event.creatorName}</span>
-                      <Checks checks={getChecks(event, events)} />
+                      <Checks checks={getChecks(event, events, timetables)} />
                     </div>
                   </div>
                 </td>

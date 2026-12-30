@@ -37,6 +37,7 @@ const NEW_ACCOUNT_WINDOW_MS = 5 * 60 * 1000
 const LandingPage = lazy(() => import('./pages/LandingPage'))
 const AuthPage = lazy(() => import('./pages/AuthPage'))
 const CampusPage = lazy(() => import('./pages/CampusPage'))
+const TimetablePage = lazy(() => import('./pages/TimetablePage'))
 const StudentsPage = lazy(() => import('./pages/StudentsPage'))
 const JoinedEventsPage = lazy(() => import('./pages/JoinedEventsPage'))
 const OrganizerPage = lazy(() => import('./pages/OrganizerPage'))
@@ -149,6 +150,7 @@ function App() {
     location.pathname === '/' ||
     location.pathname === '/students' ||
     location.pathname === '/campus' ||
+    location.pathname === '/timetable' ||
     /^\/events\/[^/]+$/.test(location.pathname)
   // Which list the current page needs: everyone's events or the organizer's own.
   const eventsScope = isAdminSite ? '' : location.pathname === '/organizer' ? 'organizer' : isPublicListPage ? 'public' : ''
@@ -530,6 +532,7 @@ function App() {
                 }
               />
               <Route path="/campus" element={<CampusPage events={pageEvents} />} />
+              <Route path="/timetable" element={<TimetablePage events={pageEvents} />} />
               <Route
                 path="/joined-events"
                 element={

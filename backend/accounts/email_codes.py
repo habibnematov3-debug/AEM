@@ -50,10 +50,6 @@ class EmailCodeError(Exception):
         self.code = code
 
 
-def _find_user(email):
-    return AEMUser.objects.filter(email__iexact=email).first()
-
-
 def _new_code():
     return ''.join(secrets.choice('0123456789') for _ in range(CODE_LENGTH))
 
@@ -100,7 +96,7 @@ def _start(kind, **fields):
 def start_signup(*, full_name, email, password, language_code):
     # Hashed in both cases, so that the response time says nothing either.
     password_hash = make_password(password)
-    account_exists = _find_user(email) is not None
+    account_exists = AEMUser.find_by_email(email) is not None
     return _start(
         SIGNUP_ACCOUNT_EXISTS if account_exists else SIGNUP_CODE,
         purpose=EmailCode.Purposes.SIGNUP,
@@ -134,7 +130,7 @@ def resend_signup_code(row):
 
 def start_password_reset(*, email, language_code):
     return _start(
-        RESET_CODE if _find_user(email) is not None else RESET_NO_ACCOUNT,
+        RESET_CODE if AEMUser.find_by_email(email) is not None else RESET_NO_ACCOUNT,
         purpose=EmailCode.Purposes.PASSWORD_RESET,
         email=email,
         language_code=language_code,
@@ -179,7 +175,7 @@ def confirm_signup(public_id, code):
         with transaction.atomic():
             _use_up(row)
             # Someone may have signed in with Google meanwhile.
-            if _find_user(row.email) is not None:
+            if AEMUser.find_by_email(row.email) is not None:
                 raise EmailCodeError('account_exists')
 
             user = AEMUser.objects.create(
@@ -213,7 +209,7 @@ def confirm_password_reset(public_id, code, password):
     now = timezone.now()
     with transaction.atomic():
         _use_up(row)
-        user = AEMUser.objects.select_for_update().filter(email__iexact=row.email).first()
+        user = AEMUser.find_by_email(row.email, lock=True)
         if user is None:
             raise EmailCodeError('code_invalid')
         if not user.is_active:

@@ -1323,6 +1323,66 @@ class AccountTakeoverTests(AuthFlowTestCase):
         self.assertEqual(self.log_in(user.email, 'OperatorPass789').status_code, 200)
 
 
+class LookalikeEmailTests(AuthFlowTestCase):
+    """``gma\u0131l.com`` (dotless i) is a domain a stranger can own.
+
+    Many databases uppercase that letter to a plain ``I``, so a search that
+    ignores case finds the account of the real gmail.com address.
+    """
+
+    VICTIM = 'victim@gmail.com'
+    LOOKALIKE = 'victim@gma\u0131l.com'
+    COLLATION = 'und-x-icu'
+
+    def setUp(self):
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT 1 FROM pg_collation WHERE collname = %s', [self.COLLATION])
+            if cursor.fetchone() is None:
+                self.skipTest('This PostgreSQL has no Unicode collation to test with.')
+            cursor.execute(f'ALTER TABLE users ALTER COLUMN email TYPE VARCHAR(254) COLLATE "{self.COLLATION}"')
+        # Column and search text both follow Unicode, as on a server whose default
+        # collation does.
+        operators = patch.dict(connection.operators, iexact=f'= UPPER(%s COLLATE "{self.COLLATION}")')
+        operators.start()
+        self.addCleanup(operators.stop)
+        self.user = self.make_user(self.VICTIM, verified=True)
+        # The database really does confuse the two here.
+        self.assertTrue(AEMUser.objects.filter(email__iexact=self.LOOKALIKE).exists())
+
+    def test_reset_for_a_lookalike_address_gets_no_code(self):
+        response = self.post('password-reset', {'email': self.LOOKALIKE})
+
+        self.assertEqual(response.status_code, 202)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIsNone(re.search(r'\d{6}', mail.outbox[0].subject + mail.outbox[0].body))
+
+    def test_reset_for_a_lookalike_address_cannot_change_the_password(self):
+        with patch('accounts.email_codes._new_code', return_value='123456'):
+            request = self.post('password-reset', {'email': self.LOOKALIKE})
+
+        response = self.confirm(request, '123456', password='StrangerPass456')
+
+        self.assertEqual(response.json().get('code'), 'code_invalid')
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password(self.PASSWORD))
+
+    def test_google_account_with_a_lookalike_address_is_not_linked(self):
+        response = self.google_sign_in(self.LOOKALIKE, sub='google-sub-stranger')
+
+        self.assertEqual(response.status_code, 400)
+        self.user.refresh_from_db()
+        self.assertIsNone(self.user.google_sub)
+
+    def test_real_address_still_works_in_any_letter_case(self):
+        request = self.post('password-reset', {'email': 'Victim@Gmail.com'})
+        self.assertEqual(mail.outbox[-1].to, [self.VICTIM])
+        self.assertEqual(self.confirm(request, self.mailed_code(), password='BrandNewPass456').status_code, 200)
+
+        AEMUser.objects.filter(id=self.user.id).update(email='Victim@Gmail.com')
+        response = self.google_sign_in(self.VICTIM)
+        self.assertEqual(response.json()['user']['id'], self.user.id)
+
+
 class PasswordResetTests(AuthFlowTestCase):
     NEW_PASSWORD = 'BrandNewPass456'
 

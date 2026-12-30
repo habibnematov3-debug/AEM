@@ -243,7 +243,7 @@ def get_or_create_google_user(google_profile):
 
     user = AEMUser.objects.select_for_update().filter(google_sub=google_sub).first()
     if user is None:
-        existing_user = AEMUser.objects.select_for_update().filter(email__iexact=email).first()
+        existing_user = AEMUser.find_by_email(email, lock=True)
         if existing_user is not None:
             if existing_user.google_sub and existing_user.google_sub != google_sub:
                 raise GoogleTokenVerificationError(
@@ -274,8 +274,7 @@ def get_or_create_google_user(google_profile):
     else:
         update_fields = []
         if user.email.strip().lower() != email:
-            conflicting_user = AEMUser.objects.filter(email__iexact=email).exclude(id=user.id).first()
-            if conflicting_user is None:
+            if AEMUser.find_by_email(email) is None:
                 user.email = email
                 update_fields.append('email')
 

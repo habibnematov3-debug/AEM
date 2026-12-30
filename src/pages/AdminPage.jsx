@@ -44,7 +44,7 @@ function formatEventDate(eventDate, fallback, languageCode) {
   })
 }
 
-function AdminPage({ currentUser, onModerateEvent, onLoadStats }) {
+function AdminPage({ onModerateEvent, onLoadStats }) {
   const { languageCode, t } = useI18n()
   const [stats, setStats] = useState(null)
   const [events, setEvents] = useState([])
@@ -504,11 +504,9 @@ function AdminPage({ currentUser, onModerateEvent, onLoadStats }) {
 
   return (
     <section className="admin-page">
-      <div className="admin-page__intro" data-tour="admin-intro">
+      <div className="admin-page__intro">
         <div>
-          <p className="admin-page__eyebrow">{t('adminPage.eyebrow')}</p>
           <h1>{t('adminPage.title')}</h1>
-          <p>{t('adminPage.subtitle', { name: currentUser?.name ?? 'Admin' })}</p>
         </div>
 
         <div className="admin-page__intro-actions">
@@ -523,7 +521,6 @@ function AdminPage({ currentUser, onModerateEvent, onLoadStats }) {
           <Link
             to="/admin/users"
             className="admin-page__action-button"
-            data-tour="admin-manage-users"
           >
             {t('adminPage.manageUsers')}
           </Link>
@@ -543,7 +540,7 @@ function AdminPage({ currentUser, onModerateEvent, onLoadStats }) {
       ) : null}
 
       <div className="admin-page__panel" id="moderation-queue">
-        <div className="admin-page__panel-top" data-tour="admin-moderation">
+        <div className="admin-page__panel-top">
           <div>
             <p className="admin-page__section-label">{t('adminPage.moderationEyebrow')}</p>
             <div className="admin-page__panel-heading">
@@ -774,7 +771,7 @@ function AdminPage({ currentUser, onModerateEvent, onLoadStats }) {
         />
       )}
 
-      <div className="admin-broadcast" data-tour="admin-broadcast">
+      <div className="admin-broadcast">
         <div className="admin-broadcast__header admin-broadcast__header--row">
           <div>
             <p className="admin-page__section-label">{t('adminPage.broadcast.sectionEyebrow')}</p>

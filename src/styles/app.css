@@ -33,7 +33,7 @@
 .skip-link:focus {
   outline: none;
   transform: translateY(12px);
-  box-shadow: var(--shadow-lg), 0 0 0 3px rgba(0, 91, 172, 0.35);
+  box-shadow: var(--shadow-lg), 0 0 0 3px rgba(21, 87, 214, 0.35);
 }
 
 /* Main content focus */
@@ -134,7 +134,7 @@
     stroke-linecap: round;
   }
 
-  .tab-bar__item--active { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
+  .tab-bar__item--active { color: var(--accent); }
   .tab-bar__item--active svg { fill: var(--blue-light); }
 
   .tab-bar__badge {

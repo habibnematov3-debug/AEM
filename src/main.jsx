@@ -5,9 +5,9 @@ import { HelmetProvider } from 'react-helmet-async'
 
 import App from './App'
 import AppErrorBoundary from './components/AppErrorBoundary'
-import '@fontsource-variable/sofia-sans'
-import '@fontsource-variable/sofia-sans-extra-condensed'
+import '@fontsource-variable/onest'
 import './styles/global.css'
+import './styles/tones.css'
 
 // After a new release an open tab can ask for files that no longer exist.
 // One reload brings the current version; the pause prevents a reload loop.

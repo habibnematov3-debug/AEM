@@ -6,7 +6,6 @@ import {
   uploadProfileImageToSupabase,
 } from '../api/aemApi'
 import { useI18n } from '../i18n/LanguageContext'
-import { formatDisplayDate } from '../i18n/formatDate'
 import '../styles/profile.css'
 
 function buildFormData(currentUser) {
@@ -19,16 +18,8 @@ function buildFormData(currentUser) {
   }
 }
 
-function formatRole(role) {
-  if (!role) {
-    return 'user'
-  }
-
-  return role.toLowerCase()
-}
-
 function ProfilePage({ currentUser, onUpdateProfile, onLogout }) {
-  const { languageCode, t } = useI18n()
+  const { t } = useI18n()
   const navigate = useNavigate()
   const [formData, setFormData] = useState(() => buildFormData(currentUser))
   const [originalFormData, setOriginalFormData] = useState(() => buildFormData(currentUser))
@@ -71,24 +62,6 @@ function ProfilePage({ currentUser, onUpdateProfile, onLogout }) {
   }, [currentUser])
 
   const previewImageUrl = formData.profileImageUrl?.trim() || ''
-
-  const memberSince = currentUser?.createdAt
-    ? formatDisplayDate(currentUser.createdAt, languageCode, {
-        month: 'long',
-        day: 'numeric',
-        year: 'numeric',
-      })
-    : t('common.tbd')
-
-  const roleValue = formatRole(currentUser?.role)
-  const roleLabel =
-    roleValue === 'student'
-      ? t('common.defaultStudent')
-      : roleValue === 'organizer'
-        ? t('common.organizer')
-        : roleValue === 'admin'
-          ? t('common.admin')
-          : t('common.defaultStudent')
 
   function updateField(field, value) {
     setFormData((current) => ({ ...current, [field]: value }))
@@ -182,28 +155,8 @@ function ProfilePage({ currentUser, onUpdateProfile, onLogout }) {
             )}
           </div>
           <div className="profile-page__copy">
-            <p className="profile-page__eyebrow">{t('profile.accountOverview')}</p>
             <h1>{currentUser?.name ?? t('header.profile')}</h1>
             <p>{currentUser?.email ?? t('common.noEmail')}</p>
-          </div>
-        </div>
-
-        <div className="profile-page__meta">
-          <div className="profile-page__meta-card">
-            <span>{t('common.role')}</span>
-            <strong>{roleLabel}</strong>
-          </div>
-          <div className="profile-page__meta-card">
-            <span>{t('common.createdEvents')}</span>
-            <strong>{currentUser?.createdEventsCount ?? 0}</strong>
-          </div>
-          <div className="profile-page__meta-card">
-            <span>{t('common.joinedEvents')}</span>
-            <strong>{currentUser?.joinedEventsCount ?? 0}</strong>
-          </div>
-          <div className="profile-page__meta-card">
-            <span>{t('common.memberSince')}</span>
-            <strong>{memberSince}</strong>
           </div>
         </div>
       </div>
@@ -212,7 +165,6 @@ function ProfilePage({ currentUser, onUpdateProfile, onLogout }) {
         <article className="profile-card">
           <div className="profile-card__header">
             <div>
-              <p className="profile-card__eyebrow">{t('profile.personalInfo')}</p>
               <h2>{t('profile.profileSettings')}</h2>
             </div>
             <button
@@ -281,26 +233,6 @@ function ProfilePage({ currentUser, onUpdateProfile, onLogout }) {
               </button>
             </div>
 
-            <p className="profile-form__hint">
-              {isSupabaseUploadConfigured()
-                ? t('profile.photoHintConfigured')
-                : t('profile.photoHintFallback')}
-            </p>
-
-            <details className="profile-form__link-option">
-              <summary>{t('profile.useImageLink')}</summary>
-              <label>
-                <span className="sr-only">{t('common.profileImageUrl')}</span>
-                <input
-                  type="url"
-                  placeholder={t('profile.photoUrlPlaceholder')}
-                  value={formData.profileImageUrl}
-                  onChange={(event) => updateField('profileImageUrl', event.target.value)}
-                  disabled={isSaving || isUploadingPhoto}
-                />
-              </label>
-            </details>
-
             <label>
               {t('common.language')}
               <select
@@ -323,7 +255,6 @@ function ProfilePage({ currentUser, onUpdateProfile, onLogout }) {
               />
               <span>
                 {t('profile.notificationsLabel')}
-                <small>{t('profile.notificationsHint')}</small>
               </span>
             </label>
 
@@ -351,12 +282,7 @@ function ProfilePage({ currentUser, onUpdateProfile, onLogout }) {
               <span>{t('profile.shortcutMine')}</span>
               <strong>{currentUser?.createdEventsCount ?? 0}</strong>
             </Link>
-            <Link to="/students">
-              <span>{t('profile.shortcutBrowse')}</span>
-              <strong aria-hidden="true">→</strong>
-            </Link>
           </nav>
-          <p className="profile-card__note">{t('profile.aboutNote')}</p>
         </aside>
       </div>
     </section>

@@ -10,7 +10,7 @@ import EventPoster from './EventPoster'
 const FEW_SEATS = 10
 
 function getStatusLine(event, lifecycle, t) {
-  if (lifecycle === 'finished') return { text: t('wall.finished'), tone: 'quiet' }
+  if (lifecycle === 'finished') return { text: '', tone: 'quiet' }
 
   const today = new Date()
   const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1)
@@ -33,7 +33,7 @@ function getStatusLine(event, lifecycle, t) {
         : t('wall.seatsLeft', { count: seats })
     : event.joinedCount > 0
       ? t('wall.goingCount', { count: event.joinedCount })
-      : t('wall.goingNone')
+      : ''
 
   return {
     text: [dayText, seatText].filter(Boolean).join(', '),
@@ -41,7 +41,7 @@ function getStatusLine(event, lifecycle, t) {
   }
 }
 
-function EventWallCard({ event, currentUser, onJoin, onToggleLike, tour, eager = false }) {
+function EventWallCard({ event, currentUser, onJoin, onToggleLike, eager = false }) {
   const { t } = useI18n()
   const navigate = useNavigate()
   const openEvent = useOpenEvent()
@@ -60,7 +60,7 @@ function EventWallCard({ event, currentUser, onJoin, onToggleLike, tour, eager =
   function handleOpen(clickEvent) {
     if (!isPlainClick(clickEvent)) return
     clickEvent.preventDefault()
-    openEvent(event, posterRef.current?.firstElementChild)
+    openEvent(event, posterRef.current?.querySelector('.poster__cover'))
   }
 
   async function handleJoin() {
@@ -104,7 +104,7 @@ function EventWallCard({ event, currentUser, onJoin, onToggleLike, tour, eager =
   )
 
   return (
-    <article className="wall-card" data-tour={tour}>
+    <article className="wall-card">
       <Link to={path} className="wall-card__poster" ref={posterRef} onClick={handleOpen}>
         <EventPoster event={event} eager={eager} />
       </Link>
@@ -123,15 +123,13 @@ function EventWallCard({ event, currentUser, onJoin, onToggleLike, tour, eager =
         <span className="wall-card__like wall-card__like--static">{heart}</span>
       ) : null}
 
-      {event.isJoined || event.isWaitlisted ? (
+      {lifecycle === 'finished' ? null : event.isJoined || event.isWaitlisted ? (
         <Link
           to={path}
           onClick={handleOpen}
           className={justJoined ? 'wall-card__stub wall-card__stub--new' : 'wall-card__stub'}
         >
-          <span>
-            {lifecycle === 'finished' ? t('wall.finished') : event.isJoined ? t('wall.going') : t('wall.waitlisted')}
-          </span>
+          <span>{event.isJoined ? t('wall.going') : t('wall.waitlisted')}</span>
           <strong>{event.isJoined ? t('wall.ticket') : t('eventDetails.openEvent')}</strong>
         </Link>
       ) : (
@@ -143,11 +141,11 @@ function EventWallCard({ event, currentUser, onJoin, onToggleLike, tour, eager =
             <Link to="/organizer" className="button button--outline button--small">
               {t('wall.manage')}
             </Link>
-          ) : lifecycle !== 'finished' ? (
-            <button type="button" className="button button--primary button--small" onClick={handleJoin} disabled={isJoining}>
+          ) : (
+            <button type="button" className="button button--outline button--small" onClick={handleJoin} disabled={isJoining}>
               {isJoining ? t('wall.joining') : isFull ? t('wall.joinQueue') : t('wall.join')}
             </button>
-          ) : null}
+          )}
         </div>
       )}
       {errorMessage ? (
@@ -159,7 +157,7 @@ function EventWallCard({ event, currentUser, onJoin, onToggleLike, tour, eager =
   )
 }
 
-/** The empty place at the end of the wall: an invitation to put up a poster. */
+/** The empty place after the last event: add your own. */
 export function OpenSlot({ currentUser }) {
   const { t } = useI18n()
   const target = '/organizer?create=1'
@@ -167,11 +165,9 @@ export function OpenSlot({ currentUser }) {
   return (
     <Link to={currentUser?.id ? target : signInPath(target, 'signup')} className="open-slot">
       <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M12 4v16M4 12h16" />
+        <path d="M12 5v14M5 12h14" />
       </svg>
-      <strong>{t('wall.slotTitle')}</strong>
-      <span>{t('wall.slotText')}</span>
-      <em>{t('wall.slotAction')}</em>
+      {t('wall.slotAction')}
     </Link>
   )
 }

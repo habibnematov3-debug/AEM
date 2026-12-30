@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 
 import { isSupabaseUploadConfigured, uploadEventImageToSupabase } from '../api/aemApi'
 import { useI18n } from '../i18n/LanguageContext'
+import { getPlaceNames } from '../utils/venue'
 import EventPoster from './EventPoster'
 import SearchableCategorySelect from './SearchableCategorySelect'
 import '../styles/searchable-category-select.css'
@@ -225,7 +226,7 @@ function CreateEventForm({
   titleId,
   currentUserId,
 }) {
-  const { t } = useI18n()
+  const { languageCode, t } = useI18n()
   const baseId = useId()
   const [formData, setFormData] = useState(() => buildFormState(initialValues))
   const [errors, setErrors] = useState({})
@@ -475,7 +476,13 @@ function CreateEventForm({
               aria-invalid={Boolean(errors.location)}
               aria-describedby={describedBy('location')}
               disabled={busy}
+              list={fieldId('places')}
             />
+            <datalist id={fieldId('places')}>
+              {getPlaceNames(languageCode).map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
             {renderError('location')}
           </label>
 

@@ -106,7 +106,7 @@ function AdminOverview({
   const shortDate = { day: 'numeric', month: 'short' }
 
   return (
-    <section className="admin-overview" data-tour="admin-stats" aria-labelledby="admin-overview-title">
+    <section className="admin-overview" aria-labelledby="admin-overview-title">
       <div className="admin-overview__header">
         <h2 id="admin-overview-title">{t('adminPage.overview.title')}</h2>
         <p>{t('adminPage.overview.subtitle')}</p>

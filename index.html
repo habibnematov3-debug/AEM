@@ -6,12 +6,12 @@
          main script or style fails, it is fetched again twice; after that, or after a
          long wait, the visitor gets a message and a button. -->
     <style>
-      #boot { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; background: #005bac; color: #fff; font: 600 18px/1.45 system-ui, sans-serif; text-align: center; }
+      #boot { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; background: linear-gradient(#cfe5f3, #f5f9fc); color: #10243f; font: 600 18px/1.45 system-ui, sans-serif; text-align: center; }
       #boot b { font-size: 44px; line-height: 1; }
       #boot p { max-width: 24em; margin: 0; }
-      #boot i { width: 26px; height: 26px; background: #f2b437; animation: boot 1.2s infinite cubic-bezier(.2, .9, .25, 1); }
-      #boot button { min-height: 48px; padding: 0 24px; border: 0; border-radius: 6px; background: #f2b437; color: #0a1f3d; font: inherit; cursor: pointer; }
-      @keyframes boot { from { transform: rotate(45deg); } to { transform: rotate(135deg); } }
+      #boot i { width: 26px; height: 26px; border-radius: 50%; background: #1557d6; animation: boot 1.2s infinite cubic-bezier(.2, .9, .25, 1); }
+      #boot button { min-height: 48px; padding: 0 24px; border: 0; border-radius: 12px; background: #1557d6; color: #fff; font: inherit; cursor: pointer; }
+      @keyframes boot { 50% { transform: scale(.55); opacity: .5; } }
     </style>
     <script>
       (function () {
@@ -64,7 +64,7 @@
       content="AEM helps Ajou University students discover campus events, join activities, track participation, and manage organizer workflows from one modern event management platform."
     />
     <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
-    <meta name="theme-color" content="#005bac" />
+    <meta name="theme-color" content="#dcebf5" />
     <meta name="google-site-verification" content="pxMzUV563OxvoDiRLgdKW6hYtu-B3y-c7Vij-frPGrM" />
     
     <!-- SEO Meta Tags -->

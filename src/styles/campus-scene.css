@@ -1,0 +1,85 @@
+/* The 3D campus picture with event pins. */
+
+.campus-scene { --px: 0; --py: 0; position: relative; }
+
+.campus-scene__image {
+  width: 100%;
+  height: auto;
+  /* The render's soft shadow is cut at the picture's edge; fade it out. */
+  mask: linear-gradient(90deg, #0000, #000 5%, #000 95%, #0000) intersect, linear-gradient(#000 88%, #0000);
+  transform: translate(calc(var(--px) * -14px), calc(var(--py) * -8px));
+  transition: transform 500ms ease-out;
+  animation: campusRise 1100ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+@keyframes campusRise {
+  from { transform: translateY(70px) scale(0.94); opacity: 0; }
+}
+
+.campus-pin {
+  position: absolute;
+  z-index: 1;
+  display: block;
+  transform: translate(-50%, -100%) translate(calc(var(--px) * -26px), calc(var(--py) * -14px));
+  transition: transform 500ms ease-out;
+}
+
+.campus-pin > span {
+  position: relative;
+  display: block;
+  max-width: 220px;
+  margin-bottom: 30px;
+  padding: 11px 16px;
+  overflow: visible;
+  border-radius: 15px;
+  background: #fff;
+  color: var(--text);
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  box-shadow: var(--shadow-md);
+  transform-origin: 50% calc(100% + 30px);
+  transition: box-shadow var(--duration-fast), color var(--duration-fast);
+  animation: pinDrop 620ms cubic-bezier(0.2, 1.45, 0.4, 1) calc(700ms + var(--order) * 130ms) backwards;
+}
+
+@keyframes pinDrop {
+  from { transform: translateY(-46px) scale(0.7); opacity: 0; }
+}
+
+.campus-pin b { display: block; color: var(--accent); font-size: 0.86rem; font-weight: 600; }
+.campus-pin em { display: block; overflow: hidden; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
+
+.campus-pin > span::before {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 2px;
+  height: 24px;
+  margin-left: -1px;
+  background: #fff;
+}
+
+.campus-pin > span::after {
+  content: '';
+  position: absolute;
+  top: calc(100% + 18px);
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 2px 6px rgba(16, 36, 63, 0.35);
+}
+
+.campus-pin:hover { z-index: 2; }
+.campus-pin:hover > span { color: var(--accent); box-shadow: var(--shadow-lg); }
+
+@media (max-width: 900px) {
+  .campus-pin > span { max-width: 168px; margin-bottom: 20px; padding: 8px 12px; border-radius: 12px; font-size: 0.9rem; }
+  .campus-pin > span::before { height: 15px; }
+  .campus-pin > span::after { top: calc(100% + 11px); width: 11px; height: 11px; margin-left: -5.5px; border-width: 2px; }
+}

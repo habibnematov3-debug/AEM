@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { Link, Navigate, useSearchParams } from 'react-router-dom'
+import { Navigate, useSearchParams } from 'react-router-dom'
 
 import {
   fetchAuthProviders,
@@ -8,8 +8,8 @@ import {
   warmUpBackend,
 } from '../api/aemApi'
 import PageSEO from '../components/PageSEO'
-import TileField from '../components/TileField'
 import { useI18n } from '../i18n/LanguageContext'
+import { isAdminSite } from '../utils/site'
 import '../styles/auth.css'
 
 const initialSignIn = { email: '', password: '' }
@@ -50,18 +50,6 @@ function loadGoogleIdentityScript(languageCode = 'en') {
   })
 }
 
-function estimatePasswordStrength(password) {
-  let score = 0
-
-  if (password.length >= 8) score += 1
-  if (/[A-Za-z]/.test(password) && /\d/.test(password)) score += 1
-  if (/[A-Z]/.test(password) && /[a-z]/.test(password)) score += 1
-
-  if (score <= 1) return 'weak'
-  if (score === 2) return 'good'
-  return 'strong'
-}
-
 function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onSignUp }) {
   const { t, languageCode } = useI18n()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -72,7 +60,6 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onSignUp }) {
   const routeAfterAuth = (role) => safeRedirect || getDefaultRouteForRole(role)
   const googleButtonRef = useRef(null)
   const mode = searchParams.get('mode') === 'signup' ? 'signup' : 'signin'
-  const tilesRef = useRef(null)
   const [signInData, setSignInData] = useState(initialSignIn)
   const [signUpData, setSignUpData] = useState(initialSignUp)
   const [showSignInPassword, setShowSignInPassword] = useState(false)
@@ -91,11 +78,6 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onSignUp }) {
     googleClientConfigured && googleBackendEnabled && typeof onGoogleSignIn === 'function',
   )
   const googleIsPreparing = googleEnabled && googleStatus !== 'ready' && googleStatus !== 'error'
-
-  const passwordStrength = useMemo(
-    () => estimatePasswordStrength(signUpData.password),
-    [signUpData.password],
-  )
 
   const passwordRules = useMemo(
     () => [
@@ -259,21 +241,17 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onSignUp }) {
       { replace: true },
     )
     setFeedback({ type: '', message: '' })
-    tilesRef.current?.turn(24)
   }
 
   function normalizeEmail(value) {
     return value.trim().toLowerCase()
   }
 
-  // Each keystroke turns a tile in the pattern beside the form.
   function updateSignInField(field, value) {
-    tilesRef.current?.turn(2)
     setSignInData((current) => ({ ...current, [field]: value }))
   }
 
   function updateSignUpField(field, value) {
-    tilesRef.current?.turn(2)
     setSignUpData((current) => ({ ...current, [field]: value }))
   }
 
@@ -361,15 +339,13 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onSignUp }) {
         path="/auth"
         noindex
       />
-      <div className="auth-wall tone-ajou">
-        <TileField cols={8} rows={10} seed="ajou-tashkent" order={0.96} settle handleRef={tilesRef} />
-        <p>{t('auth.wallCaption')}</p>
+      <div className="auth-wall">
+        <img src="/venues/garden.webp" alt="" />
       </div>
 
       <div className="auth-panel">
         <div className="auth-card">
           <h1>{t(isSignUp ? 'auth.signupTitle' : 'auth.signinTitle')}</h1>
-          <p className="auth-card__helper">{t(isSignUp ? 'auth.signupHelper' : 'auth.signinHelper')}</p>
 
           {feedback.message ? (
             <div className="auth-feedback" role="alert">
@@ -389,11 +365,11 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onSignUp }) {
                 {authProvidersStatus === 'loading' || googleIsPreparing ? t('auth.googleLoading') : t('auth.googleButton')}
               </button>
             ) : null}
-            <p className={googleHelperMessage?.tone === 'error' ? 'auth-google__note auth-google__note--error' : 'auth-google__note'}>
-              {googleHelperMessage && authProvidersStatus !== 'loading' && !googleIsPreparing
-                ? googleHelperMessage.text
-                : t('auth.googleLead')}
-            </p>
+            {googleHelperMessage && authProvidersStatus !== 'loading' && !googleIsPreparing ? (
+              <p className={googleHelperMessage.tone === 'error' ? 'auth-google__note auth-google__note--error' : 'auth-google__note'}>
+                {googleHelperMessage.text}
+              </p>
+            ) : null}
           </div>
 
           <p className="auth-divider">
@@ -424,12 +400,8 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onSignUp }) {
                   value={signUpData.email}
                   onChange={(event) => updateSignUpField('email', event.target.value)}
                   placeholder={t('auth.emailPlaceholder')}
-                  aria-describedby={allowedEmailDomains.length ? 'signup-email-hint' : undefined}
                   required
                 />
-                {allowedEmailDomains.length ? (
-                  <small id="signup-email-hint">{t('auth.universityEmailHint', { domains: allowedDomainsText })}</small>
-                ) : null}
               </label>
 
               <label>
@@ -456,21 +428,15 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onSignUp }) {
                 </span>
               </label>
 
-              <div id="signup-password-rules" className="auth-password-help">
-                {signUpData.password ? (
-                  <p className={`auth-strength auth-strength--${passwordStrength}`}>
-                    <i aria-hidden="true" />
-                    {t(`auth.passwordStrength${passwordStrength[0].toUpperCase()}${passwordStrength.slice(1)}`)}
-                  </p>
-                ) : null}
-                <ul>
+              {signUpData.password ? (
+                <ul id="signup-password-rules" className="auth-password-help">
                   {passwordRules.map((rule) => (
                     <li key={rule.label} className={rule.valid ? 'is-met' : undefined}>
                       {rule.label}
                     </li>
                   ))}
                 </ul>
-              </div>
+              ) : null}
 
               <button type="submit" className="button button--primary" disabled={isSubmitting}>
                 {isSubmitting ? t('auth.signupSubmitting') : t('auth.signupSubmit')}
@@ -521,15 +487,14 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onSignUp }) {
             </form>
           )}
 
-          <p className="auth-card__footer">
-            {t(isSignUp ? 'auth.signupFooterPrompt' : 'auth.signinFooterPrompt')}{' '}
-            <button type="button" disabled={isSubmitting} onClick={() => switchMode(isSignUp ? 'signin' : 'signup')}>
-              {t(isSignUp ? 'auth.signupFooterAction' : 'auth.signinFooterAction')}
-            </button>
-          </p>
-          <Link to="/students" className="auth-card__browse">
-            {t('auth.backToEvents')}
-          </Link>
+          {!isAdminSite ? (
+            <p className="auth-card__footer">
+              {t(isSignUp ? 'auth.signupFooterPrompt' : 'auth.signinFooterPrompt')}{' '}
+              <button type="button" disabled={isSubmitting} onClick={() => switchMode(isSignUp ? 'signin' : 'signup')}>
+                {t(isSignUp ? 'auth.signupFooterAction' : 'auth.signinFooterAction')}
+              </button>
+            </p>
+          ) : null}
         </div>
       </div>
     </section>

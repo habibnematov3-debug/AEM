@@ -18,6 +18,17 @@ const stylesAfterLoadingScreen = {
   },
 }
 
+// Same as the rewrite in vercel.json: the 3D campus under this site's address.
+const campusProxy = {
+  '/campus-3d': {
+    target: 'https://ajou-tashkent-3d.vercel.app',
+    changeOrigin: true,
+    rewrite: (path) => path.replace(/^\/campus-3d/, ''),
+  },
+}
+
 export default defineConfig({
   plugins: [react(), stylesAfterLoadingScreen],
+  server: { proxy: campusProxy },
+  preview: { proxy: campusProxy },
 })

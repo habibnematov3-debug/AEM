@@ -1,32 +1,25 @@
-import { getCategoryTone } from '../constants/eventCategories'
-import { getDayAndMonth } from '../i18n/formatDate'
+import { formatDisplayDate } from '../i18n/formatDate'
 import { useI18n } from '../i18n/LanguageContext'
 import { getTimeText } from '../utils/eventTime'
 import '../styles/ticket.css'
 
-/** The paper ticket: event on the left, a tear-off code on the right. */
-function TicketShape({ event, holder = '', label, code, printing = false }) {
-  const { languageCode, t } = useI18n()
-  const { day, month } = getDayAndMonth(event.eventDate, languageCode)
+/** The ticket: event and holder on one side, the code to scan on the other. */
+function TicketShape({ event, holder, code, printing = false }) {
+  const { languageCode } = useI18n()
+  const date = formatDisplayDate(`${event.eventDate}T00:00:00`, languageCode, { day: 'numeric', month: 'long' })
 
   return (
     <div className={printing ? 'ticket-slot ticket-slot--printing' : 'ticket-slot'}>
-      <div className={`ticket tone-${getCategoryTone(event.category)}`}>
-        <div className="ticket__date">
-          <strong>{day}</strong>
-          {month}
-        </div>
+      <div className="ticket">
         <div className="ticket__main">
-          <span>{label}</span>
           <strong>{event.title}</strong>
-          <span>
-            {[getTimeText(event), event.location].filter(Boolean).join(', ')}
-          </span>
-          {holder ? (
-            <span className="ticket__holder">
-              {t('eventDetails.ticketName')}: <b>{holder}</b>
+          <span className="ticket__facts">
+            <span>
+              {date}, {getTimeText(event)}
             </span>
-          ) : null}
+            <span>{event.location}</span>
+          </span>
+          <span className="ticket__holder">{holder}</span>
         </div>
         <div className="ticket__code">{code}</div>
       </div>

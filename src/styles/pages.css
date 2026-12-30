@@ -95,10 +95,10 @@
   position: relative;
   z-index: 1;
   margin: 0 0 14px;
-  font-size: clamp(2.50rem, 5.00vw, 4.25rem);
+  font-size: clamp(1.54rem, 3.57vw, 2.62rem);
   font-family: var(--font-display);
-  font-weight: 850;
-  line-height: 0.98;
+  font-weight: 700;
+  line-height: 1.15;
   color: #fff;
 }
 
@@ -186,9 +186,9 @@
 
 .stat-card strong {
   font-family: var(--font-display);
-  font-size: clamp(2.25rem, 3.75vw, 2.62rem);
-  font-weight: 850;
-  line-height: 0.98;
+  font-size: clamp(1.39rem, 2.68vw, 1.62rem);
+  font-weight: 700;
+  line-height: 1.15;
   color: var(--text);
 }
 
@@ -222,9 +222,9 @@
 
 .summary-pill strong {
   font-family: var(--font-display);
-  font-size: 2.30rem;
-  font-weight: 850;
-  line-height: 0.98;
+  font-size: 1.62rem;
+  font-weight: 700;
+  line-height: 1.15;
   color: var(--text);
 }
 
@@ -251,8 +251,8 @@
 
 .route-card h2 {
   font-family: var(--font-display);
-  font-size: 1.66rem;
-  font-weight: 850;
+  font-size: 1.17rem;
+  font-weight: 700;
   color: var(--text);
   margin: 0;
 }

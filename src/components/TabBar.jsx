@@ -4,6 +4,7 @@ import { useI18n } from '../i18n/LanguageContext'
 
 const ICONS = {
   events: 'M4 5h7v9H4zM13 5h7v5h-7zM13 12h7v7h-7zM4 16h7v3H4z',
+  campus: 'M4 20V9l8-5 8 5v11M4 20h16M9 20v-6h6v6',
   tickets: 'M3 7h18v3.2a1.9 1.9 0 0 0 0 3.6V17H3v-3.2a1.9 1.9 0 0 0 0-3.6zM14 8.5v1.6M14 11.2v1.6M14 13.9v1.6',
   create: 'M5 4h14v16H5zM12 8.5v7M8.5 12h7',
   admin: 'M12 3l7 3v5.5c0 4.3-2.9 7.6-7 9.5-4.1-1.9-7-5.2-7-9.5V6zM9 12l2.2 2.2L15.2 10',
@@ -16,6 +17,7 @@ function TabBar({ currentUser, adminPendingCount = 0 }) {
   const { pathname } = useLocation()
   const tabs = [
     { to: '/students', icon: 'events', label: t('header.tabEvents'), active: pathname === '/students' || /^\/events\/[^/]+$/.test(pathname) },
+    { to: '/campus', icon: 'campus', label: t('header.tabCampus') },
     { to: '/joined-events', icon: 'tickets', label: t('header.tabTickets') },
     { to: '/organizer', icon: 'create', label: t('header.tabCreate') },
     ...(currentUser.role === 'admin'

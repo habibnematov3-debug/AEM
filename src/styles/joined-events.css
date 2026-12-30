@@ -19,9 +19,9 @@
 .joined-events-page__intro h1 {
   margin: 0 0 10px;
   font-family: var(--font-display);
-  font-size: clamp(3.12rem, 5.00vw, 4.06rem);
-  font-weight: 850;
-  line-height: 0.98;
+  font-size: clamp(1.93rem, 3.57vw, 2.51rem);
+  font-weight: 700;
+  line-height: 1.15;
   color: var(--text, var(--text));
 }
 
@@ -137,8 +137,8 @@
 .joined-events-page__empty h2 {
   margin: 0 0 10px;
   font-family: var(--font-display);
-  font-size: 35.84px;
-  font-weight: 850;
+  font-size: 25.24px;
+  font-weight: 700;
   color: var(--text, var(--text));
 }
 

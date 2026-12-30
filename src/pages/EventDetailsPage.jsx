@@ -10,7 +10,6 @@ import {
   fetchEventParticipants,
   participateInEvent,
 } from '../api/aemApi'
-import { getCategoryName, getCategoryTone } from '../constants/eventCategories'
 import Countdown from '../components/Countdown'
 import EventCheckInPass from '../components/EventCheckInPass'
 import EventPoster from '../components/EventPoster'
@@ -19,6 +18,7 @@ import PageSEO, { EventStructuredData } from '../components/PageSEO'
 import { formatDisplayDate } from '../i18n/formatDate'
 import { compareByStart, getEventLifecycle, getEventStart, getTimeText } from '../utils/eventTime'
 import { rememberJoinIntent, signInPath, takeJoinIntent } from '../utils/joinIntent'
+import { findVenue } from '../utils/venue'
 import { isPlainClick, useOpenEvent } from '../utils/viewNavigate'
 import '../styles/events-wall.css'
 import '../styles/event-details.css'
@@ -37,7 +37,7 @@ function SuggestedEvent({ event }) {
       onClick={(clickEvent) => {
         if (!isPlainClick(clickEvent)) return
         clickEvent.preventDefault()
-        openEvent(event, linkRef.current?.firstElementChild)
+        openEvent(event, linkRef.current?.querySelector('.poster__cover'))
       }}
     >
       <EventPoster event={event} />
@@ -361,39 +361,44 @@ function EventDetailsPage({
       </button>
 
       <article className="event-page__layout">
-        <div className="event-page__poster">
+        <div className="event-page__main">
           <EventPoster event={event} size="large" as="h1" transitionName="event-poster" eager />
+          <p className="event-page__about">{event.description}</p>
         </div>
 
-        <div className="event-page__body">
-          <dl className="event-facts">
-            <div>
-              <dt>{t('eventDetails.when')}</dt>
-              <dd>
-                {formatDisplayDate(`${event.eventDate}T00:00:00`, languageCode, {
-                  weekday: 'short',
-                  day: 'numeric',
-                  month: 'long',
-                  year: 'numeric',
-                })}
-                <span>{getTimeText(event)}</span>
-              </dd>
-            </div>
-            <div>
-              <dt>{t('eventDetails.where')}</dt>
-              <dd>{event.location}</dd>
-            </div>
-            <div>
-              <dt>{t('common.organizer')}</dt>
-              <dd>{organizerText}</dd>
-            </div>
-            <div>
-              <dt>{t('common.category')}</dt>
-              <dd>{getCategoryName(event.category, t)}</dd>
-            </div>
-          </dl>
+        <div className="event-page__side">
+          <ul className="event-facts">
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 6.5h16v13H4zM4 10.5h16M8 4v4M16 4v4" />
+              </svg>
+              <span>
+                <strong>
+                  {formatDisplayDate(`${event.eventDate}T00:00:00`, languageCode, { weekday: 'short', day: 'numeric', month: 'long' })}
+                </strong>
+                {getTimeText(event)}
+              </span>
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 21s-6.5-5.8-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.2 12 21 12 21zM12 12.3a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6z" />
+              </svg>
+              <span>
+                <strong>{event.location}</strong>
+                {findVenue(event) && !isFinished ? <Link to={`/campus?event=${event.id}`}>{t('eventDetails.showIn3d')}</Link> : null}
+              </span>
+            </li>
+            <li>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20c.8-3.6 3.8-5.5 7.5-5.5s6.7 1.9 7.5 5.5" />
+              </svg>
+              <span>
+                <strong>{organizerText}</strong>
+              </span>
+            </li>
+          </ul>
 
-          <section className={`join-panel tone-${getCategoryTone(event.category)}`}>
+          <section className="join-panel">
             <div className="join-panel__numbers">
               {lifecycle === 'upcoming' ? (
                 <p>
@@ -404,13 +409,13 @@ function EventDetailsPage({
                   <b>{t('wall.now')}</b>
                 </p>
               ) : null}
-              <p>
-                {event.capacity
-                  ? t('eventDetails.seatsTaken', { joined: event.joinedCount, capacity: event.capacity })
-                  : t('eventDetails.joinedInfo', { count: event.joinedCount })}
-                {event.waitlistCount ? `, ${t('eventDetails.waitlistInfo', { count: event.waitlistCount })}` : ''}
-                {event.checkedInCount ? `, ${t('eventDetails.checkedInInfo', { count: event.checkedInCount })}` : ''}
-              </p>
+              {event.capacity || event.joinedCount ? (
+                <p>
+                  {event.capacity
+                    ? t('eventDetails.seatsTaken', { joined: event.joinedCount, capacity: event.capacity })
+                    : t('eventDetails.joinedInfo', { count: event.joinedCount })}
+                </p>
+              ) : null}
               {event.capacity ? (
                 <div className="join-panel__seats" aria-hidden="true">
                   <i style={{ '--taken': Math.min(1, event.joinedCount / event.capacity) }} />
@@ -481,10 +486,6 @@ function EventDetailsPage({
                     ? t('eventDetails.waitlistPositionInfo', { count: event.waitlistPosition })
                     : t('eventDetails.waitlistedNote')}
                 </p>
-              ) : isFull ? (
-                <p className="join-panel__note">{t('eventDetails.fullNote')}</p>
-              ) : !isSignedIn ? (
-                <p className="join-panel__note">{t('eventDetails.signInToJoin')}</p>
               ) : null
             ) : null}
 
@@ -499,12 +500,7 @@ function EventDetailsPage({
             <EventCheckInPass event={event} holder={currentUser.name} printing={justJoined} />
           ) : null}
 
-          <section className="event-page__about">
-            <h2>{t('eventDetails.about')}</h2>
-            <p>{event.description}</p>
-          </section>
-
-          {isPubliclyAvailable && !isFinished ? <ShareEventPanel event={event} /> : null}
+          {isPubliclyAvailable && !isFinished ? <ShareEventPanel event={event} withQr={canViewParticipants} /> : null}
         </div>
       </article>
 

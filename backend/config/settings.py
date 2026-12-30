@@ -259,6 +259,8 @@ CORS_ALLOWED_ORIGINS = merge_list_env(
         'http://127.0.0.1:5173',
         'https://eventajou.uz',
         'https://www.eventajou.uz',
+        # Same front end, showing only the admin panel.
+        'https://admin.eventajou.uz',
     ],
 )
 CORS_ALLOWED_ORIGIN_REGEXES = get_list_env(

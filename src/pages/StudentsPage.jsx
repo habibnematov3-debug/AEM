@@ -4,38 +4,36 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { fetchRecommendedEvents } from '../api/aemApi'
 import Countdown from '../components/Countdown'
 import EventCalendar from '../components/EventCalendar'
+import { EventArt } from '../components/EventPoster'
 import EventWallCard, { OpenSlot } from '../components/EventWallCard'
 import PageSEO from '../components/PageSEO'
-import { EVENT_CATEGORIES, getCategoryKey, getCategoryName, getCategoryTone } from '../constants/eventCategories'
-import { getDayAndMonth } from '../i18n/formatDate'
+import { EVENT_CATEGORIES, getCategoryKey, getCategoryName } from '../constants/eventCategories'
+import { formatDisplayDate } from '../i18n/formatDate'
 import { useI18n } from '../i18n/LanguageContext'
 import { compareByStart, getDateRange, getEventLifecycle, getEventStart, getTimeText, isInRange } from '../utils/eventTime'
 import '../styles/events-wall.css'
+
+// With only a few events there is nothing to narrow down.
+const MIN_EVENTS_FOR_FILTERS = 4
 
 const WHEN_OPTIONS = [
   { value: '', label: 'wall.whenAny' },
   { value: 'today', label: 'wall.whenToday' },
   { value: 'week', label: 'wall.whenWeek' },
-  { value: 'weekend', label: 'wall.whenWeekend' },
   { value: 'month', label: 'wall.whenMonth' },
 ]
 
 function NextTicket({ event }) {
   const { languageCode, t } = useI18n()
-  const { day, month } = getDayAndMonth(event.eventDate, languageCode)
   const isNow = getEventLifecycle(event) === 'inProgress'
 
   return (
-    <Link to={`/events/${event.id}`} state={{ event }} className={`next-ticket tone-${getCategoryTone(event.category)}`}>
-      <span className="next-ticket__date">
-        <strong>{day}</strong>
-        {month}
-      </span>
+    <Link to={`/events/${event.id}`} state={{ event }} className="next-ticket">
+      <EventArt event={event} eager />
       <span className="next-ticket__body">
-        <span>{t('wall.nextTicket')}</span>
         <strong>{event.title}</strong>
         <span>
-          {getTimeText(event)}, {event.location}
+          {formatDisplayDate(`${event.eventDate}T00:00:00`, languageCode, { day: 'numeric', month: 'long' })}, {getTimeText(event)}
         </span>
       </span>
       <span className="next-ticket__side">
@@ -124,6 +122,8 @@ function StudentsPage({
   const whenOptions =
     userId && recommendedIds.length ? [...WHEN_OPTIONS, { value: 'foryou', label: 'wall.whenForYou' }] : WHEN_OPTIONS
   const hasFilters = Boolean(when || topic || searchValue.trim())
+  const openEventsCount = events.filter((event) => getEventLifecycle(event) !== 'finished').length
+  const showFilters = Boolean(when || topic) || openEventsCount >= MIN_EVENTS_FOR_FILTERS
 
   function clearFilters() {
     onClearSearch()
@@ -136,7 +136,7 @@ function StudentsPage({
     <div className="wall-page">
       <PageSEO title={t('wall.title')} description={t('wall.seoDescription')} path="/students" />
 
-      <div className="wall-page__head" data-tour="students-intro">
+      <div className="wall-page__head">
         <h1>{t('wall.title')}</h1>
         <div className="segmented" role="group" aria-label={t('wall.viewLabel')}>
           <button type="button" aria-pressed={!isCalendar} onClick={() => setParam('view', '')}>
@@ -150,36 +150,32 @@ function StudentsPage({
 
       {nextTicket ? <NextTicket event={nextTicket} /> : null}
 
-      <div className="wall-filters">
-        {!isCalendar ? (
-          <div className="wall-filters__when" role="group" aria-label={t('wall.whenLabel')}>
-            {whenOptions.map((option) => (
-              <button key={option.value} type="button" aria-pressed={when === option.value} onClick={() => setParam('when', option.value)}>
-                {t(option.label)}
-              </button>
-            ))}
-          </div>
-        ) : null}
-        {topics.length > 1 || topic ? (
-          <div className="wall-filters__topics" role="group" aria-label={t('wall.topicLabel')}>
-            <button type="button" aria-pressed={!topic} onClick={() => setParam('topic', '')}>
-              {t('wall.topicAll')}
-            </button>
-            {topics.map((value) => (
-              <button
-                key={value}
-                type="button"
-                className={`tone-${getCategoryTone(value)}`}
-                aria-pressed={topic === value}
-                onClick={() => setParam('topic', topic === value ? '' : value)}
-              >
-                <i aria-hidden="true" />
-                {getCategoryName(value, t)}
-              </button>
-            ))}
-          </div>
-        ) : null}
-      </div>
+      {showFilters ? (
+        <div className="wall-filters">
+          {!isCalendar
+            ? whenOptions.map((option) => (
+                <button key={option.value} type="button" aria-pressed={when === option.value} onClick={() => setParam('when', option.value)}>
+                  {t(option.label)}
+                </button>
+              ))
+            : null}
+          {topics.length > 1 || topic ? (
+            <select
+              aria-label={t('wall.topicLabel')}
+              data-active={Boolean(topic)}
+              value={topic}
+              onChange={(event) => setParam('topic', event.target.value)}
+            >
+              <option value="">{t('wall.topicAll')}</option>
+              {topics.map((value) => (
+                <option key={value} value={value}>
+                  {getCategoryName(value, t)}
+                </option>
+              ))}
+            </select>
+          ) : null}
+        </div>
+      ) : null}
 
       {searchValue.trim() ? (
         <p className="wall-page__search">
@@ -190,7 +186,7 @@ function StudentsPage({
         </p>
       ) : null}
 
-      <div data-tour="students-catalog">
+      <div>
         {eventsLoading ? (
           <div className="wall-grid" role="status" aria-label={t('wall.loading')}>
             {[0, 1, 2, 3].map((index) => (
@@ -212,7 +208,6 @@ function StudentsPage({
             {!upcoming.length ? (
               <div className="wall-message">
                 <h2>{hasFilters ? t('wall.emptyTitle') : t('wall.noneTitle')}</h2>
-                <p>{hasFilters ? t('wall.emptyText') : t('wall.noneText')}</p>
                 {hasFilters ? (
                   <button type="button" className="button button--primary" onClick={clearFilters}>
                     {t('wall.clearFilters')}
@@ -226,7 +221,6 @@ function StudentsPage({
                   key={event.id}
                   event={event}
                   eager={index < 4}
-                  tour={index === 0 ? 'students-first-card' : undefined}
                   {...cardProps}
                 />
               ))}

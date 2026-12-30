@@ -1,33 +1,25 @@
 import { useState } from 'react'
 
-import { getCategoryTone } from '../constants/eventCategories'
 import { getDayAndMonth } from '../i18n/formatDate'
 import { useI18n } from '../i18n/LanguageContext'
 import { getTimeText } from '../utils/eventTime'
-import TileField from './TileField'
+import { getVenueImage } from '../utils/venue'
 import '../styles/poster.css'
 
-/**
- * The event's picture, or a tile pattern made from the event itself when the
- * organizer did not upload one (or the picture fails to load).
- */
-export function EventArt({ event, cols = 4, rows = 3, eager = false }) {
+/** The event's picture, or a 3D view of the building where it happens. */
+export function EventArt({ event, eager = false }) {
   const [failedUrl, setFailedUrl] = useState('')
-  const imageUrl = event.customImageUrl
+  const ownImage = event.customImageUrl && event.customImageUrl !== failedUrl ? event.customImageUrl : ''
 
   return (
-    <div className={`event-art tone-${getCategoryTone(event.category)}`}>
-      {imageUrl && imageUrl !== failedUrl ? (
-        <img
-          src={imageUrl}
-          alt=""
-          loading={eager ? 'eager' : 'lazy'}
-          decoding="async"
-          onError={() => setFailedUrl(imageUrl)}
-        />
-      ) : (
-        <TileField cols={cols} rows={rows} seed={event.title} order={0.62} />
-      )}
+    <div className="event-art">
+      <img
+        src={ownImage || getVenueImage(event)}
+        alt=""
+        loading={eager ? 'eager' : 'lazy'}
+        decoding="async"
+        onError={ownImage ? () => setFailedUrl(ownImage) : undefined}
+      />
     </div>
   )
 }
@@ -38,23 +30,21 @@ function EventPoster({ event, size = 'card', as = 'h3', transitionName, eager = 
   const { day, month } = getDayAndMonth(event.eventDate, languageCode)
 
   return (
-    <div
-      className={`poster poster--${size} tone-${getCategoryTone(event.category)}`}
-      style={transitionName ? { viewTransitionName: transitionName } : undefined}
-    >
-      <EventArt event={event} cols={4} rows={size === 'card' ? 3 : 4} eager={eager} />
-      {day ? (
-        <div className="poster__date">
-          <strong>{day}</strong>
-          <span>{month}</span>
-        </div>
-      ) : null}
-      <div className="poster__foot">
+    <div className={`poster poster--${size}`}>
+      <div className="poster__cover" style={transitionName ? { viewTransitionName: transitionName } : undefined}>
+        <EventArt event={event} eager={eager} />
+        {day ? (
+          <div className="poster__date">
+            <strong>{day}</strong>
+            <span>{month}</span>
+          </div>
+        ) : null}
+      </div>
+      <div className="poster__text">
         <Heading className="poster__title">{event.title}</Heading>
-        <p className="poster__meta">
-          <span>{getTimeText(event)}</span>
-          <span>{event.location}</span>
-        </p>
+        {size === 'card' ? (
+          <p className="poster__meta">{[getTimeText(event), event.location].filter(Boolean).join(', ')}</p>
+        ) : null}
       </div>
     </div>
   )

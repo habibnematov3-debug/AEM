@@ -3,7 +3,6 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 
 import { useI18n } from '../i18n/LanguageContext'
 import { formatDisplayDate } from '../i18n/formatDate'
-import { useWebSocket } from '../hooks/useWebSocket'
 import { hasCabinet } from '../utils/cabinet'
 import { signInPath } from '../utils/joinIntent'
 import LanguageSelect from './LanguageSelect'
@@ -49,10 +48,8 @@ function NotificationsPanel({ notifications, loading, hasUnread, onMarkRead, onM
       ) : notifications.length ? (
         <div className="site-header__notifications-list">
           {notifications.map((notification) => {
-            // Live messages use the API's field names, loaded ones are normalized.
-            const link = notification.linkUrl || notification.link_url
-            const isRead = notification.readAt || notification.read_at
-            const className = isRead
+            const link = notification.linkUrl
+            const className = notification.readAt
               ? 'site-header__notifications-item'
               : 'site-header__notifications-item site-header__notifications-item--unread'
             const content = (
@@ -61,7 +58,7 @@ function NotificationsPanel({ notifications, loading, hasUnread, onMarkRead, onM
                   <strong>{notification.title}</strong>
                   <p>{notification.message}</p>
                 </div>
-                <span>{formatTimestamp(notification.createdAt || notification.created_at)}</span>
+                <span>{formatTimestamp(notification.createdAt)}</span>
               </>
             )
 
@@ -103,7 +100,6 @@ function Header({
   onMarkAllNotificationsRead = () => {},
 }) {
   const { t } = useI18n()
-  const { newNotifications, unreadCount: liveUnreadCount, clearNewNotifications } = useWebSocket(currentUser)
   const location = useLocation()
   const navigate = useNavigate()
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false)
@@ -113,8 +109,6 @@ function Header({
   const isSignedIn = Boolean(currentUser?.id)
   const isEventPage = /^\/events\/[^/]+$/.test(pathname)
   const showSearch = SEARCHABLE_PATHS.includes(pathname) || isEventPage
-  const unreadTotal = unreadNotificationsCount + liveUnreadCount
-  const allNotifications = [...newNotifications, ...notifications]
   const profileImageUrl = currentUser?.profileImageUrl ?? ''
   const profileLabel = currentUser?.name || t('header.profile')
 
@@ -155,11 +149,6 @@ function Header({
       window.removeEventListener('keydown', handleKeyDown)
     }
   }, [isNotificationsOpen])
-
-  function closeNotifications() {
-    setIsNotificationsOpen(false)
-    clearNewNotifications()
-  }
 
   function handleSearchSubmit(event) {
     event.preventDefault()
@@ -214,25 +203,25 @@ function Header({
                 <button
                   type="button"
                   className="site-header__notifications-toggle"
-                  onClick={() => (isNotificationsOpen ? closeNotifications() : setIsNotificationsOpen(true))}
+                  onClick={() => setIsNotificationsOpen((isOpen) => !isOpen)}
                   aria-label={t('header.notifications')}
                   aria-expanded={isNotificationsOpen}
                 >
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M6.5 16.5V10a5.5 5.5 0 0 1 11 0v6.5L19 18H5zM10 20.5h4" />
                   </svg>
-                  {unreadTotal > 0 ? (
-                    <span className="site-header__notifications-badge">{formatBadge(unreadTotal)}</span>
+                  {unreadNotificationsCount > 0 ? (
+                    <span className="site-header__notifications-badge">{formatBadge(unreadNotificationsCount)}</span>
                   ) : null}
                 </button>
                 {isNotificationsOpen ? (
                   <NotificationsPanel
-                    notifications={allNotifications}
+                    notifications={notifications}
                     loading={notificationsLoading}
                     hasUnread={unreadNotificationsCount > 0}
                     onMarkRead={onMarkNotificationRead}
                     onMarkAllRead={onMarkAllNotificationsRead}
-                    onClose={closeNotifications}
+                    onClose={() => setIsNotificationsOpen(false)}
                   />
                 ) : null}
               </div>

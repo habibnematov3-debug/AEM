@@ -35,8 +35,10 @@ export async function fetchCabinet() {
   return { posts: normalizePosts(payload), memberCounts: payload.member_counts, roomChanges: payload.room_changes }
 }
 
+/** `group` is the one the account had when the server answered. */
 export async function fetchGroupFeed() {
-  return normalizePosts(await apiRequest('/api/cabinet/feed/'))
+  const payload = await apiRequest('/api/cabinet/feed/')
+  return { group: payload.group, posts: normalizePosts(payload) }
 }
 
 /** Creates a post, or changes the one with this id. */

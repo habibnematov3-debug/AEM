@@ -122,7 +122,8 @@ class GroupFeedAPIView(CabinetAPIView):
     """What professors and the curator sent to the student's own group."""
 
     def get(self, request):
-        return Response({'posts': [cabinet.serialize_post(post) for post in cabinet.get_feed(self.user)]})
+        posts = [cabinet.serialize_post(post) for post in cabinet.get_feed(self.user)]
+        return Response({'group': self.user.study_group or '', 'posts': posts})
 
 
 class CuratorGroupAPIView(CabinetAPIView):

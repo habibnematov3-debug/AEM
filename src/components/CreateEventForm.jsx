@@ -1,12 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react'
 
 import { isSupabaseUploadConfigured, uploadEventImageToSupabase } from '../api/aemApi'
+import { EVENT_CATEGORIES, getCategoryKey, getCategoryName } from '../constants/eventCategories'
 import { useI18n } from '../i18n/LanguageContext'
 import { isAdminSite } from '../utils/site'
 import { getPlaceNames } from '../utils/venue'
 import EventPoster from './EventPoster'
-import SearchableCategorySelect from './SearchableCategorySelect'
-import '../styles/searchable-category-select.css'
 
 const SERVER_FIELD_NAME_MAP = {
   title: 'title',
@@ -254,6 +253,10 @@ function CreateEventForm({
   }
   const fieldId = (name) => `${baseId}-${name}`
   const busy = isSubmitting || isUploadingImage
+  // An older event may have a category of its own that is no longer in the list.
+  const categoryKeys = [
+    ...new Set([...EVENT_CATEGORIES.map((item) => item.value), ...(formData.category ? [getCategoryKey(formData.category)] : [])]),
+  ]
 
   useEffect(() => {
     setFormData(buildFormState(initialValues))
@@ -495,15 +498,27 @@ function CreateEventForm({
           ) : null}
 
           <div className="create-event-form__full create-event-form__row">
-            <div id={fieldId('category')} tabIndex={-1}>
-              <SearchableCategorySelect
-                label={`${t('eventForm.categoryLabel')} *`}
-                value={formData.category}
-                onChange={(value) => updateField('category', value)}
+            <label htmlFor={fieldId('category')}>
+              <span className="create-event-form__label-text">{t('eventForm.categoryLabel')}{required}</span>
+              <select
+                id={fieldId('category')}
+                value={formData.category && getCategoryKey(formData.category)}
+                onChange={(event) => updateField('category', event.target.value)}
+                aria-invalid={Boolean(errors.category)}
+                aria-describedby={describedBy('category')}
                 disabled={busy}
-                error={errorText('category')}
-              />
-            </div>
+              >
+                <option value="" disabled>
+                  {t('eventForm.selectCategory')}
+                </option>
+                {categoryKeys.map((value) => (
+                  <option key={value} value={value}>
+                    {getCategoryName(value, t)}
+                  </option>
+                ))}
+              </select>
+              {renderError('category')}
+            </label>
             <label htmlFor={fieldId('capacity')}>
               <span className="create-event-form__label-text">{t('eventForm.capacityLabel')}{optional}</span>
               <input

@@ -4,8 +4,12 @@ import { fetchGroupFeed } from '../api/cabinetApi'
 
 const NONE = []
 
-/** What professors and the curator sent to this student's group. `groupName` '' asks for nothing. */
-export function useGroupFeed(groupName) {
+/**
+ * What professors and the curator sent to this student's group. `groupName` ''
+ * asks for nothing. `version` changes when the account has a new group or half,
+ * and the feed is asked for again.
+ */
+export function useGroupFeed(groupName, version) {
   const [state, setState] = useState({ groupName: '', posts: NONE, hasFailed: false })
   const [attempt, setAttempt] = useState(0)
 
@@ -13,12 +17,13 @@ export function useGroupFeed(groupName) {
     if (!groupName) return undefined
     let isCurrent = true
     fetchGroupFeed()
-      .then((posts) => isCurrent && setState({ groupName, posts, hasFailed: false }))
+      // Right after a switch the server may still answer for the old group.
+      .then(({ group, posts }) => isCurrent && group === groupName && setState({ groupName, posts, hasFailed: false }))
       .catch(() => isCurrent && setState({ groupName, posts: NONE, hasFailed: true }))
     return () => {
       isCurrent = false
     }
-  }, [attempt, groupName])
+  }, [attempt, groupName, version])
 
   const retry = useCallback(() => setAttempt((count) => count + 1), [])
   const isLoaded = Boolean(groupName) && state.groupName === groupName

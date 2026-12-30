@@ -106,7 +106,7 @@ function GroupSection({ tab, feed }) {
   return <MessageList messages={posts.filter((post) => post.kind === 'message' || post.kind === 'change')} />
 }
 
-function Schedule({ timetables, selection, myGroup, isSignedIn, events, onFind }) {
+function Schedule({ timetables, selection, myGroup, isSignedIn, groupVersion, events, onFind }) {
   const { t } = useI18n()
   const [searchParams, setSearchParams] = useSearchParams()
   const [visitorParts, setVisitorParts] = useState([])
@@ -115,7 +115,7 @@ function Schedule({ timetables, selection, myGroup, isSignedIn, events, onFind }
   const parts = isMine ? myGroup.parts : visitorParts
   const seats = selection.kind === 'room' ? timetables.at(-1).rooms.find((room) => room.name === selection.name)?.seats : null
 
-  const feed = useGroupFeed(isMine && isSignedIn ? selection.name : '')
+  const feed = useGroupFeed(isMine && isSignedIn ? selection.name : '', groupVersion)
   const changes = feed.posts.filter((post) => post.kind === 'change')
   const linkedTab = isMine && isSignedIn && GROUP_TABS.includes(searchParams.get('tab')) ? searchParams.get('tab') : 'timetable'
   const openTasks = splitTasks(feed.posts.filter((post) => post.kind === 'task')).open.length
@@ -189,7 +189,7 @@ function Schedule({ timetables, selection, myGroup, isSignedIn, events, onFind }
   )
 }
 
-function TimetablePage({ events, isSignedIn }) {
+function TimetablePage({ events, isSignedIn, groupVersion }) {
   const { t } = useI18n()
   const [searchParams, setSearchParams] = useSearchParams()
   const { timetables, hasFailed, retry } = useTimetables()
@@ -246,6 +246,7 @@ function TimetablePage({ events, isSignedIn }) {
           selection={selection}
           myGroup={myGroup}
           isSignedIn={isSignedIn}
+          groupVersion={groupVersion}
           events={events}
           onFind={() => {
             window.scrollTo(0, 0)

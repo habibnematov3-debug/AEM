@@ -28,6 +28,8 @@ STUDENT_TABS = {Kinds.TASK: 'tasks', Kinds.MATERIAL: 'files', Kinds.MESSAGE: 'me
 
 FEED_DAYS = 240
 FEED_LIMIT = 300
+# Gmail refuses messages to more than 100 addresses.
+EMAIL_BATCH = 80
 # How far ahead a lesson can be changed.
 CHANGE_DAYS = 90
 MAX_BODY = 5000
@@ -183,16 +185,21 @@ def _clean_files(user, data, post=None):
     return added, removed, len(kept) + len(added)
 
 
+def _key(day, lesson, subject):
+    # The rooms too: halves of a group often have the same subject at the same
+    # time with different professors.
+    return day, lesson['first'], subject, tuple(sorted(lesson['rooms']))
+
+
 def _lesson_key(post):
-    lesson = post.change['lesson']
-    return post.lesson_date, lesson['first'], post.subject
+    return _key(post.lesson_date, post.change['lesson'], post.subject)
 
 
 def _is_room_taken(timetables, day, first, last, room, *, except_lesson):
     timetable = get_timetable_on(timetables, day)
     lessons = [item for item in timetable['lessons'] if item['day'] == day.weekday()] if timetable else []
     for item in lessons:
-        is_same = (day, item['first'], item['subject']) == except_lesson
+        is_same = _key(day, item, item['subject']) == except_lesson
         if room in item['rooms'] and _overlaps(item, first, last) and not is_same:
             return True
     changes = GroupPost.objects.filter(kind=Kinds.CHANGE, change__to__date=day.isoformat(), change__to__room=room)
@@ -252,7 +259,7 @@ def _clean_change(user, data):
             raise CabinetError('room_required', 'Choose a room from the list.')
         if result['type'] == 'room' and lesson['rooms'] == [room]:
             raise CabinetError('same_room', 'The lesson is already in this room.')
-        key = (lesson_date, first, subject)
+        key = _key(lesson_date, lesson, subject)
         if _is_room_taken(timetables, day, new_first, new_first + length, room, except_lesson=key):
             raise CabinetError('room_taken', 'This room is taken at this time.')
         result['to'] = {
@@ -319,8 +326,8 @@ def save_post(user, data, post=None):
 
     with transaction.atomic():
         if kind == Kinds.CHANGE:
-            # One lesson has one change: the latest.
-            for other in GroupPost.objects.filter(author=user, kind=kind, lesson_date=post.lesson_date, subject=post.subject):
+            # One lesson has one change: the latest, also when two professors share it.
+            for other in GroupPost.objects.filter(kind=kind, lesson_date=post.lesson_date, subject=post.subject):
                 if _lesson_key(other) == _lesson_key(post):
                     other.delete()
         post.updated_at = now
@@ -512,12 +519,12 @@ def _email_students(students, texts):
         return
     for language, (title, message) in texts.items():
         addresses = [user.email for user in students if _language(user) == language and user_wants_notifications(user)]
-        if not addresses:
-            continue
-        try:
-            EmailMessage(title, message, settings.DEFAULT_FROM_EMAIL, to=[], bcc=addresses).send()
-        except Exception:
-            logger.exception('Could not email a lesson change to %s students.', len(addresses))
+        for start in range(0, len(addresses), EMAIL_BATCH):
+            batch = addresses[start:start + EMAIL_BATCH]
+            try:
+                EmailMessage(title, message, settings.DEFAULT_FROM_EMAIL, to=[], bcc=batch).send()
+            except Exception:
+                logger.exception('Could not email a lesson change to %s students.', len(batch))
 
 
 # --- Professors and curators -------------------------------------------------

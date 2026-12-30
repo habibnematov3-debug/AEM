@@ -302,6 +302,7 @@
 }
 
 .create-event-form input:focus,
+.create-event-form select:focus,
 .create-event-form textarea:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
@@ -873,6 +874,7 @@
 .create-event-form__label-text { display: flex; align-items: baseline; gap: 2px; }
 .create-event-form__counter { margin-left: auto; font-size: 14px; font-weight: 500; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .create-event-form input[aria-invalid='true'],
+.create-event-form select[aria-invalid='true'],
 .create-event-form textarea[aria-invalid='true'] { border-color: var(--red); background: var(--red-light); }
 
 .create-event-form__notice {

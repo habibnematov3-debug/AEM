@@ -167,6 +167,8 @@ function App() {
   const [guestLanguage, setGuestLanguage] = useState(getStoredLanguageCode)
   const [isGroupPostponed, setIsGroupPostponed] = useState(false)
   const [isChangingGroup, setIsChangingGroup] = useState(false)
+  // Goes up when the server has saved a new group.
+  const [groupVersion, setGroupVersion] = useState(0)
   const eventsLoading = Boolean(eventsScope) && loadedScope !== eventsScope
   const pageEvents = eventsLoading ? [] : events
 
@@ -280,12 +282,18 @@ function App() {
       }
     }
 
+    const refresh = () => {
+      if (!document.hidden) loadNotifications()
+    }
+
     loadNotifications()
-    refreshIntervalId = window.setInterval(loadNotifications, 60000)
+    refreshIntervalId = window.setInterval(refresh, 60000)
+    document.addEventListener('visibilitychange', refresh)
 
     return () => {
       isMounted = false
       window.clearInterval(refreshIntervalId)
+      document.removeEventListener('visibilitychange', refresh)
     }
   }, [authReady, currentUser?.id])
 
@@ -413,7 +421,9 @@ function App() {
     setIsChangingGroup(false)
     setCurrentUser((user) => (user ? { ...user, ...study } : user))
     // If this fails, the next visit asks again.
-    saveStudyGroup(study).catch(() => {})
+    saveStudyGroup(study)
+      .then(() => setGroupVersion((version) => version + 1))
+      .catch(() => {})
   }
 
   async function handleLogout() {
@@ -601,7 +611,7 @@ function App() {
                 }
               />
               <Route path="/campus" element={<CampusPage events={pageEvents} />} />
-              <Route path="/timetable" element={<TimetablePage events={pageEvents} isSignedIn={Boolean(currentUser)} />} />
+              <Route path="/timetable" element={<TimetablePage events={pageEvents} isSignedIn={Boolean(currentUser)} groupVersion={groupVersion} />} />
               <Route
                 path="/cabinet"
                 element={

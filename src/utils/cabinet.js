@@ -109,7 +109,8 @@ export function getFreeRoomsAt({ timetables, events, roomChanges }, { date, firs
 
 /** Lessons that get in the way of a lesson moved to `date`: the professor's own and the groups'. */
 export function getClashes(timetables, { date, first, last }, { teacherName, groups, except }) {
-  const isSame = (lesson) => date === except.date && lesson.first === except.first && lesson.subject === except.subject
+  const isSame = (lesson) =>
+    date === except.date && lesson.first === except.first && lesson.subject === except.subject && lesson.teachers.includes(teacherName)
   const lessons = getLessonsOn(timetables, date).filter((lesson) => overlaps(lesson, first, last) && !isSame(lesson))
   const own = lessons.find((lesson) => lesson.teachers.includes(teacherName))
   const others = lessons

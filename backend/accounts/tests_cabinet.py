@@ -269,6 +269,30 @@ class LessonChangeTests(CabinetTestCase):
         self.refuse('room_taken', 'POST', 'cabinet/posts/', lee, data)
         self.assertEqual([item['room'] for item in self.call('GET', 'cabinet/', lee)['room_changes']], ['A-201'])
 
+    def test_the_other_half_of_the_group_keeps_its_room(self):
+        parallel = lesson(0, 4, 'English', 'Lee S.', 'A-202', [('I40D', 'Adv')])
+        self.timetables.return_value = [{**TIMETABLE, 'lessons': [*TIMETABLE['lessons'], parallel]}]
+        data = {**self.change('room', room='A-202', first=4), 'subject': 'English'}
+        self.refuse_change('room_taken', data)
+
+    def test_a_shared_lesson_has_one_change(self):
+        shared = lesson(0, 1, 'Algorithms', 'Karimov A.', 'A-201', [('I40D', '')])
+        shared['teachers'].append('Lee S.')
+        self.timetables.return_value = [{**TIMETABLE, 'lessons': [shared]}]
+        lee = self.make_user('lee@example.com', teacher_name='Lee S.', teacher_confirmed_at=self.now)
+        self.send(self.change('cancelled'))
+        self.call('POST', 'cabinet/posts/', lee, self.change('room', room='A-203'), 201)
+        self.assertEqual([post['change']['type'] for post in self.feed(self.student)], ['room'])
+
+    @override_settings(AEM_EMAIL_ENABLED=True)
+    def test_large_groups_are_emailed_in_batches(self):
+        with patch('accounts.cabinet.EMAIL_BATCH', 1), patch('accounts.cabinet._is_soon', return_value=True):
+            for name in ('a', 'b'):
+                self.make_user(f'{name}@example.com', study_group='I40D')
+            self.send(self.change('cancelled'))
+        self.assertTrue(all(len(message.bcc) == 1 for message in mail.outbox))
+        self.assertEqual(len(mail.outbox), 4)
+
     def test_only_own_lessons_on_their_own_days(self):
         self.refuse_change('lesson_not_found', {**self.change('cancelled'), 'lesson_date': TUESDAY.isoformat()})
         self.refuse_change('lesson_not_found', {**self.change('cancelled'), 'subject': 'Physics'})

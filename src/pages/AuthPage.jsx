@@ -229,7 +229,7 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onSignUp }) {
           size: 'large',
           shape: 'pill',
           text: mode === 'signup' ? 'signup_with' : 'signin_with',
-          width: Math.min(googleButtonNode.offsetWidth || 360, 360),
+          width: Math.min(googleButtonNode.offsetWidth || 360, 400),
           logo_alignment: 'left',
           // Match the site language instead of the browser language.
           locale: languageCode || 'en',

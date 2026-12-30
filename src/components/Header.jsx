@@ -123,7 +123,7 @@ function Header({
     { to: '/students', label: t('common.events'), tour: 'header-events-nav', active: pathname === '/students' || pathname.startsWith('/events/') },
     ...(isSignedIn
       ? [
-          { to: '/joined-events', label: t('common.joinedEvents'), tour: 'header-joined-events-nav' },
+          { to: '/joined-events', label: t('header.tabTickets'), tour: 'header-joined-events-nav' },
           { to: '/organizer', label: t('common.myEvents'), tour: 'header-my-events-nav' },
         ]
       : []),
@@ -252,7 +252,7 @@ function Header({
               </NavLink>
             </>
           ) : pathname === '/auth' ? null : (
-            <Link to={signInPath(`${pathname}${location.search}`)} className="button button--primary site-header__signin">
+            <Link to={signInPath(pathname === '/' ? '' : `${pathname}${location.search}`)} className="button button--primary site-header__signin">
               {t('header.signIn')}
             </Link>
           )}

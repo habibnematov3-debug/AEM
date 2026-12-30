@@ -26,13 +26,14 @@ export function EventArt({ event, cols = 4, rows = 3, eager = false }) {
           onError={() => setFailedUrl(imageUrl)}
         />
       ) : (
-        <TileField cols={cols} rows={rows} seed={`${event.id}-${event.title}`} order={0.62} />
+        <TileField cols={cols} rows={rows} seed={event.title} order={0.62} />
       )}
     </div>
   )
 }
 
-function EventPoster({ event, size = 'card', as: Heading = 'h3', transitionName, eager = false }) {
+function EventPoster({ event, size = 'card', as = 'h3', transitionName, eager = false }) {
+  const Heading = as
   const { languageCode } = useI18n()
   const { day, month } = getDayAndMonth(event.eventDate, languageCode)
 
@@ -42,10 +43,12 @@ function EventPoster({ event, size = 'card', as: Heading = 'h3', transitionName,
       style={transitionName ? { viewTransitionName: transitionName } : undefined}
     >
       <EventArt event={event} cols={4} rows={size === 'card' ? 3 : 4} eager={eager} />
-      <div className="poster__date">
-        <strong>{day}</strong>
-        <span>{month}</span>
-      </div>
+      {day ? (
+        <div className="poster__date">
+          <strong>{day}</strong>
+          <span>{month}</span>
+        </div>
+      ) : null}
       <div className="poster__foot">
         <Heading className="poster__title">{event.title}</Heading>
         <p className="poster__meta">

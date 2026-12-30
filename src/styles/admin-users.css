@@ -263,7 +263,7 @@
   font-weight: 600;
 }
 
-.admin-users-page__role--admin { background: var(--accent-light, #fff7ed); color: var(--accent, var(--accent)); }
+.admin-users-page__role--admin { background: var(--accent); color: #fff; }
 .admin-users-page__role--student { background: var(--blue-light, var(--blue-light)); color: var(--blue, var(--accent)); }
 
 .admin-users-page__activity,

@@ -219,11 +219,8 @@ function EventDetailsPage({
       const result = await participateInEvent(event.id)
       setEvent(result.event)
       onEventChange(result.event)
+      // The ticket (or the place in the queue) appears right here; no extra message needed.
       setJustJoined(true)
-      setActionFeedback({
-        type: 'success',
-        message: result.message || t('eventDetails.joined'),
-      })
     } catch (error) {
       setActionFeedback({
         type: 'error',
@@ -249,7 +246,7 @@ function EventDetailsPage({
       setJustJoined(false)
       setActionFeedback({
         type: 'success',
-        message: result.message || t('eventDetails.cancelled'),
+        message: t('eventDetails.cancelled'),
       })
     } catch (error) {
       setActionFeedback({

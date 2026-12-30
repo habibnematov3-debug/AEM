@@ -2,10 +2,10 @@ import { useEffect, useId, useRef, useState } from 'react'
 
 import { isSupabaseUploadConfigured, uploadEventImageToSupabase } from '../api/aemApi'
 import { useI18n } from '../i18n/LanguageContext'
+import EventPoster from './EventPoster'
 import SearchableCategorySelect from './SearchableCategorySelect'
 import '../styles/searchable-category-select.css'
 
-const DEFAULT_EVENT_IMAGE = '/event-images/default-event.svg'
 const SERVER_FIELD_NAME_MAP = {
   title: 'title',
   description: 'description',
@@ -240,7 +240,15 @@ function CreateEventForm({
   const moderationStatus = initialValues?.moderationStatus
   const existingImage = initialValues?.image ?? ''
   const customImage = formData.imageUrl.trim()
-  const imagePreview = customImage || DEFAULT_EVENT_IMAGE
+  const posterDraft = {
+    title: formData.title.trim() || t('landing.sampleTitle'),
+    category: formData.category,
+    eventDate: formData.date,
+    startTime: formData.startTime,
+    endTime: formData.endTime,
+    location: formData.location.trim(),
+    customImageUrl: customImage,
+  }
   const fieldId = (name) => `${baseId}-${name}`
   const busy = isSubmitting || isUploadingImage
 
@@ -515,15 +523,11 @@ function CreateEventForm({
           </label>
 
           <div className="create-event-form__full create-event-form__cover" id={fieldId('imageUrl')} tabIndex={-1}>
-            <img
-              className="create-event-form__cover-preview"
-              src={imagePreview}
-              alt=""
-              onError={(event) => {
-                event.currentTarget.src = DEFAULT_EVENT_IMAGE
-              }}
-            />
+            <div className="create-event-form__poster" aria-hidden="true">
+              <EventPoster event={posterDraft} as="div" />
+            </div>
             <div className="create-event-form__cover-copy">
+              <strong>{t('eventForm.posterPreview')}</strong>
               <span className="create-event-form__label-text">{t('eventForm.coverLabel')}{optional}</span>
               <p className="create-event-form__helper">
                 {isSupabaseUploadConfigured() ? t('eventForm.coverHint') : t('eventForm.coverUnavailable')}

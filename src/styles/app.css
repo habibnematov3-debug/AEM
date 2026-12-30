@@ -80,6 +80,11 @@
   margin: 0;
 }
 
+/* The shell already sets the side margins; inner pages must not add their own. */
+.page-shell > :is(.joined-events-page, .organizer-events-page, .profile-page, .admin-page, .admin-users-page) {
+  padding: 0;
+}
+
 /* Bottom navigation (phones) */
 .tab-bar { display: none; }
 

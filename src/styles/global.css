@@ -25,7 +25,7 @@
   /* Text */
   --text: #0a1f3d;
   --text-2: #435a78;
-  --text-3: #66809e;
+  --text-3: #586f8b;
   --muted: #566d8a;
 
   /* Semantic */
@@ -189,6 +189,13 @@ h1, h2, h3, h4, h5, h6 {
   line-height: 1;
   color: var(--text);
   text-wrap: balance;
+}
+
+/* The condensed face needs size; small headings read better in the text face. */
+h3, h4, h5, h6 {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  line-height: 1.25;
 }
 
 a {

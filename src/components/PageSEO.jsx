@@ -28,10 +28,10 @@ function PageSEO({
       {noindex && <meta name="robots" content="noindex" />}
 
       {/* hreflang for multi-language */}
-      <link rel="alternate" hreflang="en" href={`${fullUrl}?lang=en`} />
-      <link rel="alternate" hreflang="uz" href={`${fullUrl}?lang=uz`} />
-      <link rel="alternate" hreflang="ru" href={`${fullUrl}?lang=ru`} />
-      <link rel="alternate" hreflang="x-default" href={fullUrl} />
+      <link rel="alternate" hrefLang="en" href={`${fullUrl}?lang=en`} />
+      <link rel="alternate" hrefLang="uz" href={`${fullUrl}?lang=uz`} />
+      <link rel="alternate" hrefLang="ru" href={`${fullUrl}?lang=ru`} />
+      <link rel="alternate" hrefLang="x-default" href={fullUrl} />
 
       {/* Open Graph */}
       <meta property="og:title" content={fullTitle} />
@@ -84,7 +84,12 @@ export function EventStructuredData({ event }) {
     url: `${SITE_URL}/events/${event.id}`,
   }
 
-  return <PageSEO structuredData={data} />
+  // Only the data: the page's own PageSEO already sets the title and address.
+  return (
+    <Helmet>
+      <script type="application/ld+json">{JSON.stringify(data)}</script>
+    </Helmet>
+  )
 }
 
 export default PageSEO

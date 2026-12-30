@@ -111,7 +111,7 @@
 .auth-strength--good { --strength: 0.66; color: var(--amber); }
 .auth-strength--strong { --strength: 1; color: var(--green); }
 
-.auth-form .button { min-height: 52px; margin-top: 4px; font-size: 1.12rem; }
+.auth-form .button { width: 100%; min-height: 52px; margin-top: 4px; font-size: 1.12rem; }
 .auth-form__hint { margin: 0; color: var(--text-2); font-size: 0.98rem; }
 
 .auth-card__footer { margin: 24px 0 0; padding-top: 18px; border-top: 1px solid var(--border-subtle); }

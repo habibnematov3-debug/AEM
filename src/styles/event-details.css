@@ -270,7 +270,9 @@
 @media (max-width: 900px) {
   .event-page__layout { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .event-page__poster { position: static; }
-  .event-page__poster .poster { max-height: none; }
+  .event-page__poster .poster { max-height: none; aspect-ratio: 1 / 1.04; }
+  /* The poster already says when and where, so Join comes right after it. */
+  .join-panel { order: -1; }
   .event-pass__qr svg { width: 196px; height: 196px; }
 }
 
@@ -278,6 +280,7 @@
   .event-facts { gap: 16px 20px; }
   .event-facts dd { font-size: 1.12rem; }
   .join-panel { padding: 20px; }
+  .join-panel__cancel { order: 3; flex-basis: 100%; padding: 0; text-align: left; }
   .event-details-participants { padding: 20px 16px; }
   .event-details-participants__top,
   .event-details-participant { flex-wrap: wrap; }

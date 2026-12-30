@@ -26,3 +26,7 @@
 .tile__fill { fill: var(--tone-fill, color-mix(in srgb, var(--tone) 82%, #000)); }
 .tile__band { fill: var(--tone-band); }
 .tile__corners { fill: var(--tone-core); }
+
+/* A hair of overlap hides the seams between neighbouring tiles. */
+.tile__band { stroke: var(--tone-band); stroke-width: 2; }
+.tile__corners { stroke: var(--tone-core); stroke-width: 2; }

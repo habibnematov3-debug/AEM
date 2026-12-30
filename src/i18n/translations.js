@@ -1,3 +1,4 @@
+import { eventText } from './eventText'
 import { siteText } from './siteText'
 
 const translations = {
@@ -1631,9 +1632,9 @@ const joinedEventsText = {
       attended: 'You attended',
       ended: 'Event ended',
     },
-    passHint: 'Show your QR pass from the event page at the door.',
+    passHint: 'Show the QR code on your ticket at the door.',
     waitlistHint: 'If a place frees up, you get it automatically and we’ll notify you.',
-    showPass: 'Show pass',
+    showPass: 'Open ticket',
     open: 'Open',
     cancelPlace: 'Cancel my place',
     leaveWaitlist: 'Leave waiting list',
@@ -1669,9 +1670,9 @@ const joinedEventsText = {
       attended: 'Вы посетили',
       ended: 'Событие завершилось',
     },
-    passHint: 'Покажите QR-пропуск со страницы события на входе.',
+    passHint: 'Покажите QR-код на билете при входе.',
     waitlistHint: 'Если место освободится, оно автоматически станет вашим — мы сообщим.',
-    showPass: 'Пропуск',
+    showPass: 'Открыть билет',
     open: 'Открыть',
     cancelPlace: 'Отменить запись',
     leaveWaitlist: 'Покинуть лист ожидания',
@@ -1707,9 +1708,9 @@ const joinedEventsText = {
       attended: 'Siz qatnashdingiz',
       ended: 'Tadbir tugagan',
     },
-    passHint: 'Kirishda tadbir sahifasidagi QR propuskingizni ko‘rsating.',
+    passHint: 'Kirishda chiptadagi QR kodni ko‘rsating.',
     waitlistHint: 'Joy bo‘shasa, u avtomatik sizniki bo‘ladi va xabar beramiz.',
-    showPass: 'Propusk',
+    showPass: 'Chiptani ochish',
     open: 'Ochish',
     cancelPlace: 'Yozilishni bekor qilish',
     leaveWaitlist: 'Navbatdan chiqish',
@@ -1759,7 +1760,8 @@ const eventFormText = {
     descriptionLabel: 'Description',
     descriptionPlaceholder: 'What will happen, who it is for, what to bring.',
     coverLabel: 'Cover image',
-    coverHint: 'JPG, PNG or WEBP, up to 5 MB. Without one, a standard picture is used.',
+    posterPreview: 'This is how your poster will look',
+    coverHint: 'JPG, PNG or WEBP, up to 5 MB. Without a picture, the event gets its own pattern.',
     coverUnavailable: 'Image upload is not available right now.',
     uploadImage: 'Upload image',
     replaceImage: 'Replace image',
@@ -1815,7 +1817,8 @@ const eventFormText = {
     descriptionLabel: 'Описание',
     descriptionPlaceholder: 'Что будет, для кого, что взять с собой.',
     coverLabel: 'Обложка',
-    coverHint: 'JPG, PNG или WEBP, до 5 МБ. Без неё будет стандартная картинка.',
+    posterPreview: 'Так будет выглядеть афиша',
+    coverHint: 'JPG, PNG или WEBP, до 5 МБ. Без картинки событие получит свой узор.',
     coverUnavailable: 'Загрузка изображений сейчас недоступна.',
     uploadImage: 'Загрузить',
     replaceImage: 'Заменить',
@@ -1859,7 +1862,7 @@ const eventFormText = {
     close: 'Yopish',
     optional: 'ixtiyoriy',
     titleLabel: 'Tadbir nomi',
-    titlePlaceholder: 'masalan, Bahorgi hakaton 2027',
+    titlePlaceholder: 'masalan, Bahorgi xakaton 2027',
     dateLabel: 'Sana',
     startLabel: 'Boshlanishi',
     endLabel: 'Tugashi',
@@ -1871,7 +1874,8 @@ const eventFormText = {
     descriptionLabel: 'Tavsif',
     descriptionPlaceholder: 'Nima bo‘ladi, kimlar uchun, nima olib kelish kerak.',
     coverLabel: 'Muqova rasmi',
-    coverHint: 'JPG, PNG yoki WEBP, 5 MB gacha. Bo‘lmasa, standart rasm qo‘yiladi.',
+    posterPreview: 'Afishangiz shunday chiqadi',
+    coverHint: 'JPG, PNG yoki WEBP, 5 MB gacha. Rasm bo‘lmasa, tadbir o‘z naqshini oladi.',
     coverUnavailable: 'Rasm yuklash hozircha ishlamayapti.',
     uploadImage: 'Rasm yuklash',
     replaceImage: 'Almashtirish',
@@ -1912,8 +1916,10 @@ for (const [lang, text] of Object.entries(eventFormText)) {
   translations[lang].eventForm = { ...(translations[lang].eventForm || {}), ...text }
 }
 
-for (const [lang, sections] of Object.entries(siteText)) {
-  for (const [section, text] of Object.entries(sections)) {
-    translations[lang][section] = { ...(translations[lang][section] || {}), ...text }
+for (const source of [eventText, siteText]) {
+  for (const [lang, sections] of Object.entries(source)) {
+    for (const [section, text] of Object.entries(sections)) {
+      translations[lang][section] = { ...(translations[lang][section] || {}), ...text }
+    }
   }
 }

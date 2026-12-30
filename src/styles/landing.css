@@ -8,8 +8,9 @@
 }
 
 .landing-hero__field {
+  /* Starts where the text column ends, so the headline stands on plain blue. */
   position: absolute;
-  inset: 0 0 0 44%;
+  inset: 0 0 0 calc(50% + min(620px, 50vw - 24px) - 446px);
 }
 
 .landing-hero__field .tile-field { --tone-band: #0a6fc9; --tone-fill: #0052a0; }
@@ -34,9 +35,6 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  /* The headline always stands on plain blue, never on the pattern. */
-  background: #005bac;
-  box-shadow: 32px 0 0 #005bac;
 }
 
 .landing-hero h1 {
@@ -52,7 +50,7 @@
 .landing-hero__actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .landing-hero__actions .button { min-height: 56px; padding: 0 28px; font-size: 1.15rem; }
 
-.landing-hero__next .poster { box-shadow: 0 22px 50px rgba(3, 22, 48, 0.45); }
+.landing-hero__next { border-radius: 6px; box-shadow: 0 22px 50px rgba(3, 22, 48, 0.45); }
 
 .landing-hero__countdown {
   display: flex;
@@ -139,7 +137,6 @@
 @media (max-width: 980px) {
   .landing-hero__field { inset: 45% 0 0 0; }
   .landing-hero__inner { grid-template-columns: minmax(0, 1fr); gap: 40px; min-height: 0; padding: 44px 0 56px; }
-  .landing-hero__copy { box-shadow: none; }
   .landing-hero__next { width: min(400px, 100%); justify-self: center; }
   .landing-steps,
   .landing-organizer__inner { grid-template-columns: minmax(0, 1fr); gap: 40px; }

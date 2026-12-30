@@ -40,13 +40,27 @@
   color: var(--text-2);
   font-size: 1rem;
   font-weight: 600;
+  position: relative;
   white-space: nowrap;
-  box-shadow: inset 0 0 0 transparent;
-  transition: color var(--duration-fast), box-shadow var(--duration-fast);
+  transition: color var(--duration-fast);
 }
 
 .site-header__link:hover { color: var(--text); }
-.site-header__link--active { color: var(--accent); box-shadow: inset 0 -4px 0 var(--accent); }
+.site-header__link::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 4px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 260ms var(--ease-out);
+}
+
+.site-header__link--active { color: var(--accent); }
+.site-header__link--active::after { transform: none; }
 
 .site-header__badge {
   min-width: 20px;

@@ -274,7 +274,7 @@
 .calendar__weekdays span { padding: 6px 10px; color: var(--text-2); font-weight: 600; }
 .calendar__grid { animation: fadeIn 200ms ease-out; }
 
-.calendar__day { display: flex; flex-direction: column; gap: 4px; min-height: 118px; padding: 6px; background: var(--surface); }
+.calendar__day { display: flex; flex-direction: column; gap: 4px; min-height: 88px; padding: 6px; background: var(--surface); }
 .calendar__day--outside { background: transparent; }
 .calendar__day--outside .calendar__number { color: var(--text-3); }
 
@@ -312,7 +312,7 @@
   .calendar__more { display: none; }
 
   .calendar__agenda { display: grid; gap: 8px; margin-top: 20px; }
-  .calendar__agenda h3 { margin: 0; font-size: 1.8rem; }
+  .calendar__agenda h3 { margin: 0; font-family: var(--font-display); font-size: 1.8rem; font-weight: 850; line-height: 1; }
   .calendar__agenda p { margin: 0; color: var(--text-2); }
   .calendar__agenda-item { display: grid; gap: 2px; padding: 14px 16px; border-radius: 6px; background: var(--tone); color: var(--tone-ink); }
   .calendar__agenda-item strong { font-family: var(--font-display); font-size: 1.7rem; font-weight: 850; line-height: 1; }

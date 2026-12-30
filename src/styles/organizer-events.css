@@ -51,7 +51,7 @@
   padding: 12px 24px;
   border-radius: var(--radius-lg);
   border: none;
-  background: var(--text, var(--text));
+  background: var(--accent);
   color: #fff;
   font-size: 16.5px;
   font-weight: 600;
@@ -398,7 +398,7 @@
   cursor: pointer;
   transition: all 0.18s ease;
   border: 1px solid transparent;
-  background: var(--text);
+  background: var(--accent);
   color: #fff;
 }
 
@@ -898,7 +898,9 @@
   border: 1px dashed var(--border);
   background: var(--bg-subtle);
 }
-.create-event-form__cover-preview { width: 112px; height: 76px; object-fit: cover; border-radius: 10px; background: var(--bg-subtle); flex-shrink: 0; }
+.create-event-form__poster { flex: 0 0 210px; }
+.create-event-form__poster .poster__title { font-size: 1.6rem; }
+.create-event-form__poster .poster__meta { font-size: 0.86rem; }
 .create-event-form__cover-copy { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .create-event-form__cover-copy .create-event-form__helper { margin: 0; }
 

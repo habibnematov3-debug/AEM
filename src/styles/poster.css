@@ -43,8 +43,8 @@
   line-height: 1;
 }
 
-.tone-gold .poster__date,
-.poster.tone-gold .poster__date { color: var(--tone); }
+/* On an uploaded picture the date takes the event's colour, so it stays readable on white. */
+.event-art:has(img) + .poster__date { background: var(--tone); color: var(--tone-ink); }
 
 .poster__date strong {
   font-family: var(--font-display);

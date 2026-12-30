@@ -49,6 +49,7 @@ from .notifications import (
     notify_waitlist_promoted,
 )
 from .participation_ops import event_has_open_seat, promote_next_waitlisted
+from .password_sign_in import PasswordSignInError, sign_in_with_password
 from .serializers import (
     AdminBroadcastCreateSerializer,
     AdminUserSerializer,
@@ -636,16 +637,20 @@ def email_code_error_response(exc):
     return Response({'detail': str(exc), 'code': exc.code}, status=exc.status_code)
 
 
+def rate_limited_response(exc):
+    return Response(
+        {'detail': str(exc), 'code': 'rate_limited', 'retry_after': exc.retry_after},
+        status=status.HTTP_429_TOO_MANY_REQUESTS,
+        headers={'Retry-After': str(exc.retry_after)},
+    )
+
+
 def code_sent_response(send_code):
     """Run ``send_code`` and answer the same way whether or not an account exists."""
     try:
         pending = _execute_with_repair(send_code)
     except RateLimited as exc:
-        return Response(
-            {'detail': str(exc), 'code': 'rate_limited', 'retry_after': exc.retry_after},
-            status=status.HTTP_429_TOO_MANY_REQUESTS,
-            headers={'Retry-After': str(exc.retry_after)},
-        )
+        return rate_limited_response(exc)
     except EmailCodeError as exc:
         return email_code_error_response(exc)
 
@@ -762,9 +767,15 @@ class LoginAPIView(APIView):
 
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
-        _execute_with_repair(serializer.is_valid, raise_exception=True)
+        serializer.is_valid(raise_exception=True)
 
-        user = serializer.validated_data['user']
+        try:
+            user = _execute_with_repair(sign_in_with_password, request, **serializer.validated_data)
+        except RateLimited as exc:
+            return rate_limited_response(exc)
+        except PasswordSignInError as exc:
+            return Response({'detail': str(exc), 'code': exc.code}, status=status.HTTP_400_BAD_REQUEST)
+
         touch_user_presence(user, force=True)
 
         return start_session(request, user, message='Login successful.')

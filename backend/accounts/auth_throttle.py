@@ -1,4 +1,4 @@
-"""Limits on how many sign-up and password-reset emails can be requested.
+"""Limits on wrong passwords and on sign-up and password-reset emails.
 
 The counters live in the database because every Vercel instance has its own
 memory, so Django's default cache would give each instance a separate limit.
@@ -8,6 +8,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.db import connection
+from django.db.models import F
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 
@@ -18,6 +19,11 @@ HOUR = timedelta(hours=1)
 DAY = timedelta(days=1)
 # (requests, window) for one mailbox and one kind of email.
 MAILBOX_LIMITS = ((5, HOUR), (10, DAY))
+# Wrong passwords for one address, from everywhere together. Anyone can use
+# these up for someone else's address, so the window is short and there is no
+# daily limit. Google sign-in and password reset never look at this counter.
+WRONG_PASSWORD_LIMIT = 10
+WRONG_PASSWORD_WINDOW = timedelta(minutes=15)
 
 
 class RateLimited(Exception):
@@ -42,11 +48,22 @@ def client_network(request):
     return address
 
 
-def _count_request(scope, value, limit, window):
-    """Count one request and raise RateLimited when it is over the limit."""
-    now = timezone.now()
+def _counter_key(scope, value):
     # Hashed, so the table does not hold a list of addresses.
-    key = salted_hmac('accounts.auth-throttle', f'{scope}:{value}', algorithm='sha256').hexdigest()
+    return salted_hmac('accounts.auth-throttle', f'{scope}:{value}', algorithm='sha256').hexdigest()
+
+
+def _delete_old_counters():
+    AuthRateLimit.objects.filter(window_started_at__lt=timezone.now() - DAY).delete()
+
+
+def _count_request(scope, value, limit, window):
+    """Count one request and raise RateLimited when it is over the limit.
+
+    Returns what ``uncount`` needs to take the request back.
+    """
+    now = timezone.now()
+    key = _counter_key(scope, value)
     window_floor = now - window
 
     # One statement, so parallel requests cannot slip past the limit.
@@ -69,10 +86,51 @@ def _count_request(scope, value, limit, window):
 
     if hits > limit:
         raise RateLimited(max(1, int((window_started_at + window - now).total_seconds())))
+    return key, window_started_at
+
+
+def uncount(*counted):
+    for key, window_started_at in counted:
+        # A counter that has started a new window no longer holds this request.
+        AuthRateLimit.objects.filter(key=key, window_started_at=window_started_at).update(hits=F('hits') - 1)
 
 
 def limit_auth_email(request, purpose, email):
-    AuthRateLimit.objects.filter(window_started_at__lt=timezone.now() - DAY).delete()
+    _delete_old_counters()
     _count_request('network', client_network(request), settings.AEM_AUTH_EMAILS_PER_IP_PER_HOUR, HOUR)
     for limit, window in MAILBOX_LIMITS:
         _count_request(f'{purpose}:{int(window.total_seconds())}', email.lower(), limit, window)
+
+
+def _password_key_parts(email):
+    # Upper case, because that is how the database compares addresses when it
+    # looks for the account. Lower case would give lookalike spellings of one
+    # address (a dotless i, for example) a counter each.
+    return 'password:email', email.upper()
+
+
+def count_password_guess(request, email):
+    """Count a guess as wrong before the password is checked.
+
+    Counting first keeps parallel guesses within the limit. The caller gives
+    the result to ``uncount`` when the password turns out to be right.
+    """
+    _delete_old_counters()
+    network = _count_request(
+        'password:network',
+        client_network(request),
+        settings.AEM_WRONG_PASSWORDS_PER_IP,
+        WRONG_PASSWORD_WINDOW,
+    )
+    try:
+        mailbox = _count_request(*_password_key_parts(email), WRONG_PASSWORD_LIMIT, WRONG_PASSWORD_WINDOW)
+    except RateLimited:
+        # No password gets checked, so one person who keeps trying does not use
+        # up the limit of everyone on the same Wi-Fi.
+        uncount(network)
+        raise
+    return network, mailbox
+
+
+def forget_wrong_passwords(email):
+    AuthRateLimit.objects.filter(key=_counter_key(*_password_key_parts(email))).delete()

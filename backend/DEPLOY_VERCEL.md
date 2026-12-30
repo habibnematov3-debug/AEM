@@ -49,6 +49,7 @@ Eski Render bazasidan backup bo'lsa, ma'lumotlarni shu bosqichdan keyin
 | `CRON_SECRET` | kamida 16 belgili tasodifiy satr |
 | `AEM_EMAIL_HOST`, `AEM_EMAIL_HOST_USER`, `AEM_EMAIL_HOST_PASSWORD`, `AEM_DEFAULT_FROM_EMAIL` | email serveri (`.env.example` ga qarang). **Parol bilan ro'yxatdan o'tish va parolni tiklash shusiz ishlamaydi**: ikkalasi ham emailga kod yuboradi |
 | `AEM_AUTH_EMAILS_PER_IP_PER_HOUR` | ixtiyoriy, bitta tarmoqdan bir soatda so'raladigan kodlar soni (standart: 100) |
+| `AEM_WRONG_PASSWORDS_PER_IP` | ixtiyoriy, bitta tarmoqdan 15 daqiqada kiritiladigan xato parollar soni (standart: 200) |
 | `REDIS_URL` | ixtiyoriy, Upstash Redis (real-time WebSocket uchun) |
 
 Vercel avtomatik `VERCEL=1` qo'yadi: shu bilan `DEBUG=False`, xavfsiz cookie'lar,

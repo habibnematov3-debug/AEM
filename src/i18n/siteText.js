@@ -59,6 +59,7 @@ export const siteText = {
       emailSignUpOff: 'Signing up with a password is not possible right now. Continue with Google.',
       codeErrors: {
         email_unavailable: 'We could not send the email. Try again later or continue with Google.',
+        wrong_password: 'The email or password is not right.',
         code_invalid: 'This code is not right. Check the newest email from us.',
         code_expired: 'This code no longer works. Send a new one.',
         request_expired: 'Too much time has passed. Please start again.',
@@ -268,6 +269,7 @@ export const siteText = {
       emailSignUpOff: 'Регистрация с паролем сейчас недоступна. Войдите через Google.',
       codeErrors: {
         email_unavailable: 'Не удалось отправить письмо. Попробуйте позже или войдите через Google.',
+        wrong_password: 'Почта или пароль не подходят.',
         code_invalid: 'Код не подходит. Проверьте самое новое письмо от нас.',
         code_expired: 'Этот код больше не действует. Отправьте новый.',
         request_expired: 'Прошло слишком много времени. Начните заново.',
@@ -476,6 +478,7 @@ export const siteText = {
       emailSignUpOff: 'Hozir parol bilan ro‘yxatdan o‘tib bo‘lmaydi. Google bilan davom eting.',
       codeErrors: {
         email_unavailable: 'Xat yuborib bo‘lmadi. Keyinroq urinib ko‘ring yoki Google bilan kiring.',
+        wrong_password: 'Email yoki parol to‘g‘ri kelmadi.',
         code_invalid: 'Kod to‘g‘ri kelmadi. Bizdan kelgan eng oxirgi xatni tekshiring.',
         code_expired: 'Bu kod endi ishlamaydi. Yangisini yuboring.',
         request_expired: 'Ko‘p vaqt o‘tib ketdi. Boshidan boshlang.',

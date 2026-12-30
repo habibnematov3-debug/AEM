@@ -287,7 +287,7 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onConfirmSignUp, onCo
       })
 
       if (!result.ok) {
-        setFeedback({ type: 'error', message: result.message })
+        setFeedback({ type: 'error', message: describeError(result.error, t) })
         setIsSubmitting(false)
         return
       }

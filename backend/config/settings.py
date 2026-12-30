@@ -230,6 +230,8 @@ AEM_AUTH_TOKEN_MAX_AGE_SECONDS = int(get_str_env('AEM_AUTH_TOKEN_MAX_AGE_SECONDS
 # Sign-up and password-reset emails one network may ask for in an hour. The whole
 # campus Wi-Fi can share one address, so this is far above the per-mailbox limit.
 AEM_AUTH_EMAILS_PER_IP_PER_HOUR = int(get_str_env('AEM_AUTH_EMAILS_PER_IP_PER_HOUR', '100'))
+# Wrong passwords one network may enter in 15 minutes, for all addresses together.
+AEM_WRONG_PASSWORDS_PER_IP = int(get_str_env('AEM_WRONG_PASSWORDS_PER_IP', '200'))
 AEM_GOOGLE_CLIENT_IDS = tuple(
     client_id.strip()
     for client_id in get_list_env('AEM_GOOGLE_CLIENT_IDS', [])

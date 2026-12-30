@@ -4,6 +4,7 @@ from datetime import time, timedelta
 from io import StringIO
 from unittest.mock import MagicMock, patch
 
+from django.contrib.auth.hashers import MD5PasswordHasher
 from django.core import mail, signing
 from django.core.management import call_command
 from django.db import connection
@@ -1418,3 +1419,109 @@ class PasswordResetTests(AuthFlowTestCase):
         self.make_user('student@gmail.com')
         request = self.post('password-reset', {'email': 'student@gmail.com'})
         self.assertEqual(self.confirm(request, self.mailed_code()).json()['code'], 'code_expired')
+
+
+class PasswordGuessLimitTests(AuthFlowTestCase):
+    WRONG = 'WrongPass999'
+
+    def guess(self, email, times=1, password=WRONG, **extra):
+        return [self.post('login', {'email': email, 'password': password}, **extra) for _ in range(times)]
+
+    def statuses(self, *args, **kwargs):
+        return [response.status_code for response in self.guess(*args, **kwargs)]
+
+    def test_answers_are_the_same_with_and_without_an_account(self):
+        self.make_user('known@gmail.com')
+        self.make_user('google@gmail.com', password=None, google_sub='google-sub-owner')
+        for email in ('known@gmail.com', 'google@gmail.com', 'unknown@gmail.com'):
+            answers = self.guess(email, 11)
+
+            self.assertEqual([answer.status_code for answer in answers], [400] * 10 + [429], email)
+            for answer in answers[:10]:
+                self.assertEqual(
+                    answer.json(),
+                    {'detail': 'Invalid email or password.', 'code': 'wrong_password'},
+                )
+            blocked = answers[10].json()
+            self.assertEqual(blocked.keys(), {'detail', 'code', 'retry_after'})
+            self.assertEqual(blocked['code'], 'rate_limited')
+            self.assertTrue(0 < blocked['retry_after'] <= 15 * 60)
+            self.assertEqual(answers[10].headers['Retry-After'], str(blocked['retry_after']))
+
+    def test_password_is_hashed_once_with_and_without_an_account(self):
+        # Hashing is the slow part, so its count decides how long the answer takes.
+        self.make_user('known@gmail.com')
+        self.make_user('google@gmail.com', password=None, google_sub='google-sub-owner')
+        for email in ('known@gmail.com', 'google@gmail.com', 'unknown@gmail.com'):
+            with patch.object(MD5PasswordHasher, 'encode', autospec=True, side_effect=MD5PasswordHasher.encode) as encode:
+                self.guess(email)
+            self.assertEqual(encode.call_count, 1, email)
+
+    def test_right_password_is_refused_while_limited_and_works_after_the_window(self):
+        self.make_user('student@gmail.com')
+        self.guess('student@gmail.com', 10)
+        self.assertEqual(self.log_in('student@gmail.com', self.PASSWORD).status_code, 429)
+
+        # Trying again and again does not make the wait longer.
+        started_at = set(AuthRateLimit.objects.values_list('window_started_at', flat=True))
+        self.guess('student@gmail.com', 5)
+        self.assertEqual(set(AuthRateLimit.objects.values_list('window_started_at', flat=True)), started_at)
+
+        AuthRateLimit.objects.update(window_started_at=timezone.now() - timedelta(minutes=15, seconds=1))
+        self.assertEqual(self.log_in('student@gmail.com', self.PASSWORD).status_code, 200)
+
+    @override_settings(AEM_WRONG_PASSWORDS_PER_IP=11)
+    def test_right_passwords_do_not_count(self):
+        self.make_user('student@gmail.com')
+        self.assertEqual(self.statuses('student@gmail.com', 9), [400] * 9)
+        self.assertEqual(self.statuses('student@gmail.com', 15, password=self.PASSWORD), [200] * 15)
+        self.assertEqual(self.statuses('student@gmail.com', 2), [400, 429])
+        # Ten wrong ones so far, so this network has one left.
+        self.assertEqual(self.statuses('other@gmail.com', 2), [400, 429])
+
+    def test_deactivated_account_is_told_only_with_the_right_password(self):
+        self.make_user('closed@gmail.com', is_active=False)
+        self.assertEqual(self.guess('closed@gmail.com')[0].json()['code'], 'wrong_password')
+        answers = self.guess('closed@gmail.com', 12, password=self.PASSWORD)
+        self.assertEqual({(answer.status_code, answer.json()['code']) for answer in answers}, {(400, 'account_inactive')})
+
+    def test_spellings_of_one_address_share_a_counter(self):
+        spellings = ['isk@gmail.com', 'ISK@Gmail.com', ' isk@gmail.com ', '\u0131sk@gmail.com', 'i\u017fk@gmail.com']
+        self.assertEqual([self.statuses(email, 2) for email in spellings], [[400, 400]] * 5)
+        self.assertEqual([self.statuses(email) for email in spellings], [[429]] * 5)
+
+    @override_settings(AEM_WRONG_PASSWORDS_PER_IP=12, IS_HOSTED=True)
+    def test_guesses_are_limited_per_network(self):
+        self.make_user('student@gmail.com')
+        campus = {'HTTP_X_FORWARDED_FOR': '203.0.113.7'}
+        # Only ten of these reach the password check and use up the shared limit.
+        self.assertEqual(self.statuses('victim@gmail.com', 30, **campus), [400] * 10 + [429] * 20)
+        self.assertEqual(self.statuses('a@gmail.com', **campus) + self.statuses('b@gmail.com', **campus), [400, 400])
+
+        self.assertEqual(self.statuses('c@gmail.com', **campus), [429])
+        self.assertEqual(self.statuses('student@gmail.com', password=self.PASSWORD, **campus), [429])
+        home = {'HTTP_X_FORWARDED_FOR': '203.0.113.8'}
+        self.assertEqual(self.statuses('student@gmail.com', password=self.PASSWORD, **home), [200])
+        # The address stays limited from any other network.
+        self.assertEqual(self.statuses('victim@gmail.com', **home), [429])
+
+    @override_settings(AEM_WRONG_PASSWORDS_PER_IP=10)
+    def test_google_and_password_reset_work_while_limited(self):
+        self.make_user('student@gmail.com', verified=True)
+        self.guess('student@gmail.com', 10)
+        self.assertEqual(self.log_in('student@gmail.com', self.PASSWORD).status_code, 429)
+
+        self.assertEqual(self.google_sign_in('student@gmail.com').status_code, 200)
+        request = self.post('password-reset', {'email': 'student@gmail.com'})
+        self.assertEqual(request.status_code, 202)
+        reset = self.confirm(request, self.mailed_code(), password='BrandNewPass456')
+        self.assertEqual(reset.status_code, 200)
+        self.assertEqual(self.token_status(reset.json()['auth_token']), 200)
+
+    def test_new_password_works_on_another_device_at_once(self):
+        self.make_user('student@gmail.com')
+        self.guess('student@gmail.com', 11)
+        request = self.post('password-reset', {'email': 'student@gmail.com'})
+        self.confirm(request, self.mailed_code(), password='BrandNewPass456')
+
+        self.assertEqual(self.log_in('student@gmail.com', 'BrandNewPass456', client=Client()).status_code, 200)

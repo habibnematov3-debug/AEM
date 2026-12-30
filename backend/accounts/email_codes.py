@@ -21,6 +21,7 @@ from django.utils.crypto import constant_time_compare, salted_hmac
 
 from .account_security import revoke_sessions
 from .auth_emails import RESET_CODE, RESET_NO_ACCOUNT, SIGNUP_ACCOUNT_EXISTS, SIGNUP_CODE, send_auth_email
+from .auth_throttle import forget_wrong_passwords
 from .models import AEMUser, EmailCode, UserSettings
 
 
@@ -231,4 +232,6 @@ def confirm_password_reset(public_id, code, password):
             purpose=EmailCode.Purposes.PASSWORD_RESET,
             email__iexact=row.email,
         ).delete()
+        # Guesses at the old password must not block the new one on another device.
+        forget_wrong_passwords(user.email)
     return user

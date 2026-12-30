@@ -220,19 +220,8 @@ class LoginSerializer(serializers.Serializer):
     email = serializers.EmailField(max_length=254)
     password = serializers.CharField(write_only=True, trim_whitespace=False)
 
-    def validate(self, attrs):
-        email = attrs['email'].strip().lower()
-        password = attrs['password']
-
-        user = AEMUser.objects.filter(email__iexact=email).first()
-        if user is None or not user.check_password(password):
-            raise serializers.ValidationError({'detail': 'Invalid email or password.'})
-
-        if not user.is_active:
-            raise serializers.ValidationError({'detail': 'This account is inactive.'})
-
-        attrs['user'] = user
-        return attrs
+    def validate_email(self, value):
+        return value.strip().lower()
 
 
 class ProfileUpdateSerializer(serializers.Serializer):

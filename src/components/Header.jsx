@@ -76,7 +76,7 @@ function NotificationsPanel({ notifications, loading, hasUnread, onMarkRead, onM
               >
                 {content}
               </Link>
-            ) : pathname === '/auth' ? null : (
+            ) : (
               <button key={notification.id} type="button" className={className} onClick={() => onMarkRead(notification.id)}>
                 {content}
               </button>
@@ -246,7 +246,7 @@ function Header({
               <NavLink to="/profile" className="site-header__profile" aria-label={profileLabel} title={profileLabel}>
                 {profileImageUrl ? (
                   <img src={profileImageUrl} alt="" />
-                ) : pathname === '/auth' ? null : (
+                ) : (
                   <span>{profileLabel.trim().charAt(0).toUpperCase()}</span>
                 )}
               </NavLink>

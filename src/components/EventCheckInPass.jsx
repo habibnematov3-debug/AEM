@@ -8,6 +8,7 @@ import {
 } from '../api/aemApi'
 import { useI18n } from '../i18n/LanguageContext'
 import { getLanguageLocale } from '../i18n/translations'
+import TicketShape from './TicketShape'
 
 function formatTimestamp(value, languageCode) {
   if (!value) {
@@ -28,7 +29,8 @@ function formatTimestamp(value, languageCode) {
   })
 }
 
-function EventCheckInPass({ eventId }) {
+function EventCheckInPass({ event, holder, printing = false }) {
+  const eventId = event.id
   const { languageCode, t } = useI18n()
   const [passStatus, setPassStatus] = useState('loading')
   const [passError, setPassError] = useState('')
@@ -89,7 +91,7 @@ function EventCheckInPass({ eventId }) {
           errorCorrectionLevel: 'M',
           margin: 1,
           color: {
-            dark: '#0f1b2e',
+            dark: '#0a1f3d',
             light: '#ffffff',
           },
         })
@@ -136,60 +138,50 @@ function EventCheckInPass({ eventId }) {
   const checkedInAt = passData?.participation?.checkedInAt ?? ''
 
   return (
-    <section className="event-details-pass" aria-live="polite">
-      <div className="event-details-pass__header">
-        <div>
-          <h2>{t('eventDetails.checkInPassTitle')}</h2>
-          <p>
-            {checkedInAt
-              ? t('eventDetails.checkInPassCheckedIn')
-              : t('eventDetails.checkInPassDescription')}
-          </p>
-        </div>
-
-        {passData?.token && !checkedInAt ? (
-          <button
-            type="button"
-            className="event-details-pass__copy"
-            onClick={handleCopyLink}
-          >
-            {copyState === 'copied'
-              ? t('eventDetails.checkInPassCopied')
-              : copyState === 'error'
-                ? t('eventDetails.checkInPassCopyError')
-                : t('eventDetails.checkInPassCopy')}
-          </button>
-        ) : null}
-      </div>
-
-      {passStatus === 'loading' ? (
-        <p className="event-details-pass__message">{t('eventDetails.checkInPassLoading')}</p>
+    <section className="event-pass" aria-live="polite">
+      {passStatus === 'loading' || qrStatus === 'loading' ? (
+        <p>{t('eventDetails.checkInPassLoading')}</p>
       ) : passStatus === 'error' ? (
-        <p className="event-details-pass__message event-details-feedback--error">{passError}</p>
-      ) : checkedInAt ? (
-        <div className="event-details-pass__summary">
-          <span className="event-details-pass__status">{t('eventDetails.checkedIn')}</span>
-          <strong>{formatTimestamp(checkedInAt, languageCode)}</strong>
-        </div>
-      ) : qrStatus === 'loading' ? (
-        <p className="event-details-pass__message">{t('eventDetails.checkInPassLoading')}</p>
+        <p className="event-feedback event-feedback--error">{passError}</p>
       ) : (
-        <div className="event-details-pass__body">
-          <div
-            className="event-details-pass__qr"
-            aria-label={t('eventDetails.checkInPassQrLabel')}
-            dangerouslySetInnerHTML={{ __html: qrMarkup }}
+        <>
+          <TicketShape
+            event={event}
+            holder={holder}
+            label={t('eventDetails.ticketTitle')}
+            printing={printing}
+            code={
+              checkedInAt ? (
+                <p className="event-pass__checked">
+                  <strong>{t('eventDetails.checkedIn')}</strong>
+                  {formatTimestamp(checkedInAt, languageCode)}
+                </p>
+              ) : (
+                <div
+                  className="event-pass__qr"
+                  role="img"
+                  aria-label={t('eventDetails.checkInPassQrLabel')}
+                  dangerouslySetInnerHTML={{ __html: qrMarkup }}
+                />
+              )
+            }
           />
-
-          <div className="event-details-pass__notes">
-            <p>{t('eventDetails.checkInPassHint')}</p>
-            {qrStatus === 'error' ? (
-              <p className="event-details-feedback--error">
-                {t('eventDetails.checkInPassQrError')}
-              </p>
-            ) : null}
-          </div>
-        </div>
+          <p>
+            {checkedInAt ? t('eventDetails.checkInPassCheckedIn') : t('eventDetails.checkInPassDescription')}
+          </p>
+          {passData?.token && !checkedInAt ? (
+            <p>
+              {qrStatus === 'error' ? t('eventDetails.checkInPassQrError') : t('eventDetails.checkInPassHint')}{' '}
+              <button type="button" className="event-pass__copy" onClick={handleCopyLink}>
+                {copyState === 'copied'
+                  ? t('eventDetails.checkInPassCopied')
+                  : copyState === 'error'
+                    ? t('eventDetails.checkInPassCopyError')
+                    : t('eventDetails.checkInPassCopy')}
+              </button>
+            </p>
+          ) : null}
+        </>
       )}
     </section>
   )

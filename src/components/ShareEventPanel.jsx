@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import QRCode from 'qrcode'
 
+import { formatDisplayDate } from '../i18n/formatDate'
+import { useI18n } from '../i18n/LanguageContext'
+
 const SITE_URL = 'https://www.eventajou.uz'
 const TIME_ZONE = 'Asia/Tashkent'
 
@@ -60,11 +63,13 @@ function downloadIcs(event, eventUrl) {
 }
 
 function ShareEventPanel({ event }) {
+  const { languageCode, t } = useI18n()
   const [copied, setCopied] = useState(false)
   const [qrDataUrl, setQrDataUrl] = useState('')
 
   const eventUrl = `${SITE_URL}/events/${event.id}`
-  const shareText = `${event.title} · ${event.date || event.eventDate}${event.location ? ` · ${event.location}` : ''}`
+  const dateText = formatDisplayDate(`${event.eventDate}T00:00:00`, languageCode, { day: 'numeric', month: 'long' })
+  const shareText = [event.title, dateText, event.location].filter(Boolean).join(', ')
   const telegramUrl = `https://t.me/share/url?url=${encodeURIComponent(eventUrl)}&text=${encodeURIComponent(shareText)}`
   const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
 
@@ -74,7 +79,7 @@ function ShareEventPanel({ event }) {
       setCopied(true)
       window.setTimeout(() => setCopied(false), 2000)
     } catch {
-      window.prompt('Copy this link:', eventUrl)
+      window.prompt(t('share.copyPrompt'), eventUrl)
     }
   }
 
@@ -96,39 +101,53 @@ function ShareEventPanel({ event }) {
   }
 
   return (
-    <section className="share-panel" aria-label="Share this event">
-      <h2 className="share-panel__title">Share this event</h2>
+    <section className="share-panel">
+      <h2>{t('share.title')}</h2>
       <div className="share-panel__buttons">
+        <a className="button button--primary button--small" href={telegramUrl} target="_blank" rel="noopener noreferrer">
+          {t('share.telegram')}
+        </a>
         {canNativeShare ? (
-          <button type="button" className="share-panel__button share-panel__button--primary" onClick={handleNativeShare}>
-            Share…
+          <button type="button" className="button button--outline button--small" onClick={handleNativeShare}>
+            {t('share.native')}
           </button>
         ) : null}
-        <a className="share-panel__button share-panel__button--telegram" href={telegramUrl} target="_blank" rel="noopener noreferrer">
-          Telegram
-        </a>
-        <button type="button" className="share-panel__button" onClick={handleCopy}>
-          {copied ? 'Link copied' : 'Copy link'}
+        <button type="button" className="button button--outline button--small" onClick={handleCopy}>
+          {copied ? t('share.copied') : t('share.copy')}
         </button>
-        <a className="share-panel__button" href={googleCalendarUrl(event, eventUrl)} target="_blank" rel="noopener noreferrer">
-          Google Calendar
-        </a>
-        <button type="button" className="share-panel__button" onClick={() => downloadIcs(event, eventUrl)}>
-          Add to calendar (.ics)
-        </button>
-        <button type="button" className="share-panel__button" onClick={handleToggleQr} aria-expanded={Boolean(qrDataUrl)}>
-          {qrDataUrl ? 'Hide QR code' : 'QR code for posters'}
+        <button
+          type="button"
+          className="button button--outline button--small"
+          onClick={handleToggleQr}
+          aria-expanded={Boolean(qrDataUrl)}
+        >
+          {qrDataUrl ? t('share.hideQr') : t('share.showQr')}
         </button>
       </div>
 
       {qrDataUrl ? (
         <div className="share-panel__qr">
-          <img src={qrDataUrl} alt={`QR code linking to ${event.title}`} width="200" height="200" />
-          <a className="share-panel__button" href={qrDataUrl} download={`aem-event-${event.id}-qr.png`}>
-            Download QR (PNG)
+          <img src={qrDataUrl} alt={t('share.qrAlt', { title: event.title })} width="200" height="200" />
+          <a className="button button--outline button--small" href={qrDataUrl} download={`aem-event-${event.id}-qr.png`}>
+            {t('share.downloadQr')}
           </a>
         </div>
       ) : null}
+
+      <h2>{t('share.calendarTitle')}</h2>
+      <div className="share-panel__buttons">
+        <a
+          className="button button--outline button--small"
+          href={googleCalendarUrl(event, eventUrl)}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {t('share.google')}
+        </a>
+        <button type="button" className="button button--outline button--small" onClick={() => downloadIcs(event, eventUrl)}>
+          {t('share.ics')}
+        </button>
+      </div>
     </section>
   )
 }

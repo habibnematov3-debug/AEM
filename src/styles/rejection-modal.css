@@ -14,7 +14,7 @@
 
 .rejection-modal__dialog {
   background: white;
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
   max-width: 600px;
   width: 100%;
@@ -37,20 +37,20 @@
 
 .rejection-modal__header {
   padding: 24px;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid var(--border);
 }
 
 .rejection-modal__header h2 {
   margin: 0 0 8px 0;
   font-size: 20px;
   font-weight: 600;
-  color: #1f2937;
+  color: var(--text);
 }
 
 .rejection-modal__subtitle {
   margin: 0;
-  font-size: 14px;
-  color: #6b7280;
+  font-size: 16.5px;
+  color: var(--text-2);
 }
 
 .rejection-modal__content {
@@ -61,8 +61,8 @@
 
 .rejection-modal__instruction {
   margin: 0 0 16px 0;
-  font-size: 14px;
-  color: #4b5563;
+  font-size: 16.5px;
+  color: var(--text-2);
   line-height: 1.5;
 }
 
@@ -76,25 +76,25 @@
 .rejection-modal__template-button {
   padding: 12px 16px;
   background: white;
-  border: 2px solid #e5e7eb;
+  border: 2px solid var(--border);
   border-radius: 8px;
   cursor: pointer;
   text-align: left;
-  font-size: 14px;
+  font-size: 16.5px;
   font-weight: 500;
-  color: #374151;
+  color: var(--text);
   transition: all 0.2s ease;
 }
 
 .rejection-modal__template-button:hover {
-  border-color: #d1d5db;
-  background: #f9fafb;
+  border-color: var(--border);
+  background: var(--bg-subtle);
 }
 
 .rejection-modal__template-button--selected {
-  border-color: #ef5b5b;
-  background: #fef2f2;
-  color: #b91c1c;
+  border-color: var(--red);
+  background: var(--red-light);
+  color: var(--red);
 }
 
 .rejection-modal__template-button:disabled {
@@ -106,10 +106,9 @@
   display: flex;
   align-items: center;
   margin: 16px 0;
-  color: #9ca3af;
-  font-size: 12px;
+  color: var(--text-3);
+  font-size: 14.5px;
   font-weight: 600;
-  text-transform: uppercase;
 }
 
 .rejection-modal__divider::before,
@@ -117,7 +116,7 @@
   content: '';
   flex: 1;
   height: 1px;
-  background: #e5e7eb;
+  background: var(--border);
 }
 
 .rejection-modal__divider::before {
@@ -132,25 +131,25 @@
   width: 100%;
   padding: 12px 16px;
   background: white;
-  border: 2px solid #e5e7eb;
+  border: 2px solid var(--border);
   border-radius: 8px;
   cursor: pointer;
-  font-size: 14px;
+  font-size: 16.5px;
   font-weight: 500;
-  color: #374151;
+  color: var(--text);
   transition: all 0.2s ease;
   margin-bottom: 12px;
 }
 
 .rejection-modal__custom-button:hover {
-  border-color: #d1d5db;
-  background: #f9fafb;
+  border-color: var(--border);
+  background: var(--bg-subtle);
 }
 
 .rejection-modal__custom-button--active {
-  border-color: #3b82f6;
-  background: #eff6ff;
-  color: #1e40af;
+  border-color: var(--accent);
+  background: var(--blue-light);
+  color: var(--accent);
 }
 
 .rejection-modal__textarea-wrapper {
@@ -160,47 +159,47 @@
 .rejection-modal__textarea {
   width: 100%;
   padding: 12px;
-  border: 2px solid #e5e7eb;
+  border: 2px solid var(--border);
   border-radius: 8px;
   font-family: inherit;
-  font-size: 14px;
-  color: #374151;
+  font-size: 16.5px;
+  color: var(--text);
   resize: vertical;
   transition: border-color 0.2s ease;
 }
 
 .rejection-modal__textarea:focus {
   outline: none;
-  border-color: #3b82f6;
+  border-color: var(--accent);
   box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
 }
 
 .rejection-modal__textarea:disabled {
-  background: #f9fafb;
+  background: var(--bg-subtle);
   cursor: not-allowed;
 }
 
 .rejection-modal__char-count {
   margin-top: 6px;
-  font-size: 12px;
-  color: #9ca3af;
+  font-size: 14.5px;
+  color: var(--text-3);
   text-align: right;
 }
 
 .rejection-modal__footer {
   padding: 16px 24px;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid var(--border);
   display: flex;
   gap: 12px;
   justify-content: flex-end;
-  background: #f9fafb;
+  background: var(--bg-subtle);
 }
 
 .rejection-modal__cancel-button,
 .rejection-modal__confirm-button {
   padding: 10px 24px;
   border-radius: 6px;
-  font-size: 14px;
+  font-size: 16.5px;
   font-weight: 500;
   cursor: pointer;
   border: none;
@@ -209,22 +208,22 @@
 
 .rejection-modal__cancel-button {
   background: white;
-  color: #374151;
-  border: 1px solid #d1d5db;
+  color: var(--text);
+  border: 1px solid var(--border);
 }
 
 .rejection-modal__cancel-button:hover:not(:disabled) {
-  background: #f3f4f6;
-  border-color: #9ca3af;
+  background: var(--bg-subtle);
+  border-color: var(--text-3);
 }
 
 .rejection-modal__confirm-button {
-  background: #ef5b5b;
+  background: var(--red);
   color: white;
 }
 
 .rejection-modal__confirm-button:hover:not(:disabled) {
-  background: #dc2626;
+  background: var(--red);
 }
 
 .rejection-modal__confirm-button:disabled {

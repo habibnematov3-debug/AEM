@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { useI18n } from '../i18n/LanguageContext'
 import { getLanguageLocale } from '../i18n/translations'
@@ -10,27 +10,39 @@ import {
   fetchEventParticipants,
   participateInEvent,
 } from '../api/aemApi'
-import { getCategoryLabel } from '../constants/eventCategories'
+import { getCategoryName, getCategoryTone } from '../constants/eventCategories'
+import Countdown from '../components/Countdown'
 import EventCheckInPass from '../components/EventCheckInPass'
+import EventPoster from '../components/EventPoster'
 import ShareEventPanel from '../components/ShareEventPanel'
 import PageSEO, { EventStructuredData } from '../components/PageSEO'
+import { formatDisplayDate } from '../i18n/formatDate'
+import { compareByStart, getEventLifecycle, getEventStart, getTimeText } from '../utils/eventTime'
+import { rememberJoinIntent, signInPath, takeJoinIntent } from '../utils/joinIntent'
+import { isPlainClick, useOpenEvent } from '../utils/viewNavigate'
+import '../styles/events-wall.css'
 import '../styles/event-details.css'
 
-function formatEventDate(eventDate, fallback, languageCode) {
-  if (!eventDate) {
-    return fallback
-  }
+const MAX_SUGGESTIONS = 3
 
-  const parsedDate = new Date(`${eventDate}T00:00:00`)
-  if (Number.isNaN(parsedDate.getTime())) {
-    return fallback || eventDate
-  }
+function SuggestedEvent({ event }) {
+  const openEvent = useOpenEvent()
+  const linkRef = useRef(null)
 
-  return parsedDate.toLocaleDateString(getLanguageLocale(languageCode), {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  })
+  return (
+    <Link
+      to={`/events/${event.id}`}
+      ref={linkRef}
+      className="wall-card__poster"
+      onClick={(clickEvent) => {
+        if (!isPlainClick(clickEvent)) return
+        clickEvent.preventDefault()
+        openEvent(event, linkRef.current?.firstElementChild)
+      }}
+    >
+      <EventPoster event={event} />
+    </Link>
+  )
 }
 
 function formatModerationStatus(status, languageCode) {
@@ -46,12 +58,23 @@ function formatModerationStatus(status, languageCode) {
   return { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' }[normalized] ?? normalized
 }
 
-function EventDetailsPage({ currentUser, onToggleEventLike = null }) {
+function EventDetailsPage({
+  currentUser,
+  authReady = false,
+  events = [],
+  onEventChange = () => {},
+  onToggleEventLike = null,
+}) {
   const { languageCode, t } = useI18n()
   const navigate = useNavigate()
   const { eventId } = useParams()
-  const [event, setEvent] = useState(null)
-  const [status, setStatus] = useState('loading')
+  const location = useLocation()
+  // Coming from a poster, the event is already known: show it at once and
+  // refresh it in the background.
+  const knownEvent = location.state?.event?.id === eventId ? location.state.event : null
+  const [event, setEvent] = useState(knownEvent)
+  const [status, setStatus] = useState(knownEvent ? 'ready' : 'loading')
+  const [justJoined, setJustJoined] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
   const [actionFeedback, setActionFeedback] = useState({ type: '', message: '' })
   const [isJoining, setIsJoining] = useState(false)
@@ -66,14 +89,10 @@ function EventDetailsPage({ currentUser, onToggleEventLike = null }) {
     let isMounted = true
 
     async function loadEvent() {
-      console.log('Loading event with ID:', eventId)
-      setStatus('loading')
       setErrorMessage('')
 
       try {
         const fetchedEvent = await fetchEventById(eventId)
-        console.log('Fetched event:', fetchedEvent)
-        
         if (!isMounted) {
           return
         }
@@ -85,15 +104,16 @@ function EventDetailsPage({ currentUser, onToggleEventLike = null }) {
           return
         }
 
-        console.error('EventDetailsPage Error:', error)
-        console.error('Error status:', error.status)
-        console.error('Error message:', error.message)
-
-        setEvent(null)
         if (error.status === 404) {
+          setEvent(null)
           setStatus('not-found')
           return
         }
+        if (knownEvent) {
+          return
+        }
+
+        setEvent(null)
 
         setErrorMessage(error.message || error.detail || t('eventDetails.errorTitle'))
         setStatus('error')
@@ -105,7 +125,25 @@ function EventDetailsPage({ currentUser, onToggleEventLike = null }) {
     return () => {
       isMounted = false
     }
-  }, [eventId])
+    // Signing in changes what the server says about this event (joined, liked).
+  }, [currentUser?.id, eventId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const finishJoinIntent = useEffectEvent(() => {
+    const isJoinable =
+      event?.moderationStatus === 'approved' &&
+      event.creatorId !== currentUser?.id &&
+      getEventLifecycle(event) !== 'finished'
+    if (currentUser?.id && event && takeJoinIntent(event.id) && isJoinable) {
+      handleParticipate()
+    }
+  })
+
+  // A visitor who pressed Join and then signed in gets the seat without pressing again.
+  useEffect(() => {
+    if (authReady && currentUser?.id && event?.id === eventId) {
+      finishJoinIntent()
+    }
+  }, [authReady, currentUser?.id, event?.id, eventId])
 
   useEffect(() => {
     let isMounted = true
@@ -154,8 +192,14 @@ function EventDetailsPage({ currentUser, onToggleEventLike = null }) {
     }
   }, [currentUser, event, t])
 
+  function handleGuestJoin() {
+    rememberJoinIntent(event.id)
+    navigate(signInPath(`/events/${event.id}`, 'signup'))
+  }
+
   function handleBack() {
-    if (window.history.length > 1) {
+    // A shared link has no page of ours behind it.
+    if (location.key !== 'default') {
       navigate(-1)
       return
     }
@@ -174,6 +218,8 @@ function EventDetailsPage({ currentUser, onToggleEventLike = null }) {
     try {
       const result = await participateInEvent(event.id)
       setEvent(result.event)
+      onEventChange(result.event)
+      setJustJoined(true)
       setActionFeedback({
         type: 'success',
         message: result.message || t('eventDetails.joined'),
@@ -199,6 +245,8 @@ function EventDetailsPage({ currentUser, onToggleEventLike = null }) {
     try {
       const result = await cancelParticipation(event.id)
       setEvent(result.event)
+      onEventChange(result.event)
+      setJustJoined(false)
       setActionFeedback({
         type: 'success',
         message: result.message || t('eventDetails.cancelled'),
@@ -265,322 +313,299 @@ function EventDetailsPage({ currentUser, onToggleEventLike = null }) {
     }
   }
 
-  if (status === 'loading') {
+  if (status !== 'ready' || !event) {
+    const [title, text] =
+      status === 'not-found'
+        ? [t('eventDetails.notFoundTitle'), t('eventDetails.notFoundDescription')]
+        : status === 'error'
+          ? [t('eventDetails.errorTitle'), errorMessage]
+          : [t('eventDetails.loadingTitle'), '']
+
     return (
-      <section className="event-details-page">
-        <div className="event-details-empty event-details-empty--info">
-          <button type="button" className="event-details-back" onClick={handleBack}>
+      <section className="event-page event-page--message" role={status === 'error' ? 'alert' : 'status'}>
+        <h1>{title}</h1>
+        {text ? <p>{text}</p> : null}
+        {status !== 'loading' ? (
+          <Link to="/students" className="button button--primary">
             {t('eventDetails.backToEvents')}
-          </button>
-          <h1>{t('eventDetails.loadingTitle')}</h1>
-          <p>{t('eventDetails.loadingDescription')}</p>
-        </div>
+          </Link>
+        ) : null}
       </section>
     )
   }
 
-  if (status === 'not-found') {
-    return (
-      <section className="event-details-page">
-        <div className="event-details-empty">
-          <button type="button" className="event-details-back" onClick={handleBack}>
-            {t('eventDetails.backToEvents')}
-          </button>
-          <h1>{t('eventDetails.notFoundTitle')}</h1>
-          <p>{t('eventDetails.notFoundDescription')}</p>
-        </div>
-      </section>
-    )
-  }
-
-  if (status === 'error') {
-    return (
-      <section className="event-details-page">
-        <div className="event-details-empty event-details-empty--error">
-          <button type="button" className="event-details-back" onClick={handleBack}>
-            {t('eventDetails.backToEvents')}
-          </button>
-          <h1>{t('eventDetails.errorTitle')}</h1>
-          <p>{errorMessage}</p>
-        </div>
-      </section>
-    )
-  }
-
-  const isCreator = Boolean(currentUser?.id) && currentUser.id === event.creatorId
+  const isSignedIn = Boolean(currentUser?.id)
+  const isCreator = isSignedIn && currentUser.id === event.creatorId
   const isPubliclyAvailable = event.moderationStatus === 'approved'
-  const canParticipate = Boolean(currentUser?.id) && !isCreator && isPubliclyAvailable
-  const canLike = Boolean(currentUser?.id) && isPubliclyAvailable && onToggleEventLike
+  const lifecycle = getEventLifecycle(event)
+  const isFinished = lifecycle === 'finished'
+  const canParticipate = !isCreator && isPubliclyAvailable
+  const canLike = isSignedIn && isPubliclyAvailable && onToggleEventLike
   const hasJoined = Boolean(event.isJoined)
   const isWaitlisted = Boolean(event.isWaitlisted)
-  const hasActiveParticipation = hasJoined || isWaitlisted
-  const dateText = formatEventDate(event.eventDate, event.date, languageCode)
-  const categoryText = getCategoryLabel(event.category)
+  const isFull = Boolean(event.capacity) && event.spotsRemaining !== null && event.spotsRemaining <= 0
+  const canViewParticipants = isSignedIn && (isCreator || currentUser.role === 'admin')
   const organizerText = event.creatorName || event.organizerName || t('common.unknownOrganizer')
-  const statusText = formatModerationStatus(event.moderationStatus, languageCode)
-  const canViewParticipants = Boolean(currentUser?.id) && (isCreator || currentUser.role === 'admin')
+  const joinLabel = isFull ? t('eventDetails.joinQueue') : t('eventDetails.participate')
+  const suggestions = events
+    .filter((other) => other.id !== event.id && getEventLifecycle(other) !== 'finished')
+    .sort(compareByStart)
+    .slice(0, MAX_SUGGESTIONS)
 
   return (
-    <section className="event-details-page">
-      <PageSEO
-        title={event.title}
-        description={event.description}
-        path={`/events/${event.id}`}
-        image={event.image}
-      />
+    <div className="event-page" data-event-page={event.id}>
+      <PageSEO title={event.title} description={event.description} path={`/events/${event.id}`} image={event.image} />
       <EventStructuredData event={event} />
-      <button type="button" className="event-details-back" onClick={handleBack}>
+      <button type="button" className="event-page__back" onClick={handleBack}>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M15 5l-7 7 7 7" />
+        </svg>
         {t('eventDetails.backToEvents')}
       </button>
 
-      <article className="event-details-card">
-        <img
-          className={
-            event.image?.endsWith('/default-event.svg')
-              ? 'event-details-cover event-details-cover--placeholder'
-              : 'event-details-cover'
-          }
-          src={event.image}
-          alt={event.title}
-        />
+      <article className="event-page__layout">
+        <div className="event-page__poster">
+          <EventPoster event={event} size="large" as="h1" transitionName="event-poster" eager />
+        </div>
 
-        <div className="event-details-content">
-          <div className="event-details-topline">
-            <span className="event-details-badge">{categoryText}</span>
-            <span className="event-details-status">{statusText}</span>
-          </div>
+        <div className="event-page__body">
+          <dl className="event-facts">
+            <div>
+              <dt>{t('eventDetails.when')}</dt>
+              <dd>
+                {formatDisplayDate(`${event.eventDate}T00:00:00`, languageCode, {
+                  weekday: 'short',
+                  day: 'numeric',
+                  month: 'long',
+                  year: 'numeric',
+                })}
+                <span>{getTimeText(event)}</span>
+              </dd>
+            </div>
+            <div>
+              <dt>{t('eventDetails.where')}</dt>
+              <dd>{event.location}</dd>
+            </div>
+            <div>
+              <dt>{t('common.organizer')}</dt>
+              <dd>{organizerText}</dd>
+            </div>
+            <div>
+              <dt>{t('common.category')}</dt>
+              <dd>{getCategoryName(event.category, t)}</dd>
+            </div>
+          </dl>
 
-          <div className="event-details-social">
-            <span className={event.isLiked ? 'event-details-likes event-details-likes--liked' : 'event-details-likes'}>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path
-                  d="M12 20.5 4.9 13.9A4.95 4.95 0 0 1 12 7.1a4.95 4.95 0 0 1 7.1 6.8L12 20.5Z"
-                  fill="currentColor"
-                />
-              </svg>
-              <span>{t(event.likesCount === 1 ? 'eventDetails.likesCountOne' : 'eventDetails.likesCount', { count: event.likesCount })}</span>
-            </span>
+          <section className={`join-panel tone-${getCategoryTone(event.category)}`}>
+            <div className="join-panel__numbers">
+              {lifecycle === 'upcoming' ? (
+                <p>
+                  {t('eventDetails.startsIn')} <Countdown target={getEventStart(event)} />
+                </p>
+              ) : lifecycle === 'inProgress' ? (
+                <p>
+                  <b>{t('wall.now')}</b>
+                </p>
+              ) : null}
+              <p>
+                {event.capacity
+                  ? t('eventDetails.seatsTaken', { joined: event.joinedCount, capacity: event.capacity })
+                  : t('eventDetails.joinedInfo', { count: event.joinedCount })}
+                {event.waitlistCount ? `, ${t('eventDetails.waitlistInfo', { count: event.waitlistCount })}` : ''}
+                {event.checkedInCount ? `, ${t('eventDetails.checkedInInfo', { count: event.checkedInCount })}` : ''}
+              </p>
+              {event.capacity ? (
+                <div className="join-panel__seats" aria-hidden="true">
+                  <i style={{ '--taken': Math.min(1, event.joinedCount / event.capacity) }} />
+                </div>
+              ) : null}
+            </div>
 
-            {canLike ? (
-              <button
-                type="button"
-                className={event.isLiked ? 'event-details-like-button event-details-like-button--active' : 'event-details-like-button'}
-                onClick={handleToggleLike}
-                disabled={isTogglingLike}
-              >
-                {isTogglingLike
-                  ? t('eventDetails.updatingLike')
-                  : event.isLiked
-                    ? t('eventDetails.likedAction')
-                    : t('eventDetails.likeAction')}
-              </button>
+            {!isPubliclyAvailable ? (
+              <p className="join-panel__note">
+                <b>{formatModerationStatus(event.moderationStatus, languageCode)}.</b> {t('eventDetails.pendingJoinNote')}
+              </p>
             ) : null}
-          </div>
 
-          <h1>{event.title}</h1>
-
-          <div className="event-details-stats">
-            <span>
-              {t('eventDetails.joinedInfo', { count: event.joinedCount ?? 0 })}
-            </span>
-            {event.capacity ? (
-              <span>{t('eventDetails.capacityInfo', { count: event.capacity })}</span>
-            ) : null}
-            {event.waitlistCount ? (
-              <span>{t('eventDetails.waitlistInfo', { count: event.waitlistCount })}</span>
-            ) : null}
-            {event.checkedInCount ? (
-              <span>{t('eventDetails.checkedInInfo', { count: event.checkedInCount })}</span>
-            ) : null}
-            {event.noShowCount ? (
-              <span>{t('eventDetails.noShowInfo', { count: event.noShowCount })}</span>
-            ) : null}
-          </div>
-
-          <p className="event-details-description">{event.description}</p>
-
-          <div className="event-details-actions">
-            {canParticipate ? (
-              hasActiveParticipation ? (
-                <div className="event-details-action-group">
-                  <button type="button" className="event-details-primary" disabled>
-                    {hasJoined ? t('eventDetails.joined') : t('eventDetails.waitlisted')}
-                  </button>
+            <div className="join-panel__actions">
+              {isFinished ? (
+                <p className="join-panel__note">{t('eventDetails.finishedNote')}</p>
+              ) : isCreator ? (
+                <p className="join-panel__note">{t('eventDetails.creatorNote')}</p>
+              ) : canParticipate && (hasJoined || isWaitlisted) ? (
+                <>
+                  <p className="join-panel__going">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M5 12.5l4.5 4.5L19 7" />
+                    </svg>
+                    {hasJoined ? t('wall.going') : t('wall.waitlisted')}
+                  </p>
                   <button
                     type="button"
-                    className="event-details-secondary"
+                    className="join-panel__cancel"
                     onClick={handleCancelParticipation}
                     disabled={isCanceling}
                   >
-                    {isCanceling
-                      ? t('eventDetails.cancellingParticipation')
-                      : t('eventDetails.cancelParticipation')}
+                    {isCanceling ? t('eventDetails.cancellingParticipation') : t('eventDetails.cancelParticipation')}
                   </button>
-                </div>
-              ) : (
+                </>
+              ) : canParticipate ? (
                 <button
                   type="button"
-                  className="event-details-primary"
-                  onClick={handleParticipate}
+                  className="button button--primary join-panel__join"
+                  onClick={isSignedIn ? handleParticipate : handleGuestJoin}
                   disabled={isJoining}
                 >
-                  {isJoining ? t('eventDetails.joining') : t('eventDetails.participate')}
+                  {isJoining ? t('eventDetails.joining') : joinLabel}
                 </button>
-              )
-            ) : isCreator ? (
-              <p className="event-details-inline-note">{t('eventDetails.creatorNote')}</p>
-            ) : currentUser?.id && !isPubliclyAvailable ? (
-              <p className="event-details-inline-note">{t('eventDetails.pendingJoinNote')}</p>
-            ) : (
-              <div className="event-details-action-group">
-                <Link
-                  to={`/?redirect=${encodeURIComponent(`/events/${event.id}`)}`}
-                  className="event-details-primary event-details-signin"
-                >
-                  Sign in to join
-                </Link>
-                <p className="event-details-inline-note">{t('eventDetails.signInToJoin')}</p>
-              </div>
-            )}
+              ) : null}
 
-            {canParticipate && isWaitlisted ? (
-              <p className="event-details-inline-note">
-                {event.waitlistPosition
-                  ? t('eventDetails.waitlistPositionInfo', { count: event.waitlistPosition })
-                  : t('eventDetails.waitlistedNote')}
-              </p>
+              {canLike ? (
+                <button
+                  type="button"
+                  className={event.isLiked ? 'wall-card__like wall-card__like--on' : 'wall-card__like'}
+                  onClick={handleToggleLike}
+                  disabled={isTogglingLike}
+                  aria-pressed={event.isLiked}
+                  aria-label={t(event.isLiked ? 'wall.unlike' : 'wall.like', { title: event.title })}
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 20.3 4.8 13.4a4.9 4.9 0 0 1 7-6.9l.2.3.2-.3a4.9 4.9 0 0 1 7 6.9z" />
+                  </svg>
+                  {event.likesCount > 0 ? <span>{event.likesCount}</span> : null}
+                </button>
+              ) : null}
+            </div>
+
+            {canParticipate && !isFinished && !hasJoined ? (
+              isWaitlisted ? (
+                <p className="join-panel__note">
+                  {event.waitlistPosition
+                    ? t('eventDetails.waitlistPositionInfo', { count: event.waitlistPosition })
+                    : t('eventDetails.waitlistedNote')}
+                </p>
+              ) : isFull ? (
+                <p className="join-panel__note">{t('eventDetails.fullNote')}</p>
+              ) : !isSignedIn ? (
+                <p className="join-panel__note">{t('eventDetails.signInToJoin')}</p>
+              ) : null
             ) : null}
 
             {actionFeedback.message ? (
-              <p
-                className={
-                  actionFeedback.type === 'error'
-                    ? 'event-details-feedback event-details-feedback--error'
-                    : 'event-details-feedback event-details-feedback--success'
-                }
-              >
+              <p role="status" className={`event-feedback event-feedback--${actionFeedback.type}`}>
                 {actionFeedback.message}
               </p>
             ) : null}
-          </div>
+          </section>
 
-          {hasJoined && !isCreator ? <EventCheckInPass eventId={event.id} /> : null}
-
-          {isPubliclyAvailable ? <ShareEventPanel event={event} /> : null}
-
-          <div className="event-details-grid">
-            <div className="event-details-item">
-              <span>{t('common.date')}</span>
-              <strong>{dateText}</strong>
-            </div>
-            <div className="event-details-item">
-              <span>{t('common.startTime')}</span>
-              <strong>{event.startTime ? event.startTime.slice(0, 5) : t('common.tbd')}</strong>
-            </div>
-            <div className="event-details-item">
-              <span>{t('common.endTime')}</span>
-              <strong>{event.endTime ? event.endTime.slice(0, 5) : t('common.tbd')}</strong>
-            </div>
-            <div className="event-details-item">
-              <span>{t('common.location')}</span>
-              <strong>{event.location}</strong>
-            </div>
-            <div className="event-details-item">
-              <span>{t('common.category')}</span>
-              <strong>{categoryText}</strong>
-            </div>
-            <div className="event-details-item">
-              <span>{t('common.organizer')}</span>
-              <strong>{organizerText}</strong>
-            </div>
-          </div>
-
-          {canViewParticipants ? (
-            <section className="event-details-participants">
-              <div className="event-details-participants__top">
-                <div>
-                  <h2>{t('eventDetails.participantsTitle')}</h2>
-                  <p>{t('eventDetails.participantsSubtitle')}</p>
-                </div>
-                <div className="event-details-participants__tools">
-                  <Link
-                    to={`/events/${event.id}/check-in`}
-                    className="event-details-participants__scan"
-                  >
-                    {t('eventDetails.openScanner')}
-                  </Link>
-                  <span className="event-details-participants__count">{participants.length}</span>
-                </div>
-              </div>
-
-              {participantsStatus === 'loading' ? (
-                <p className="event-details-participants__empty">
-                  {t('eventDetails.loadingParticipants')}
-                </p>
-              ) : participantsStatus === 'error' ? (
-                <p className="event-details-participants__empty event-details-feedback--error">
-                  {participantsError || t('eventDetails.participantsLoadError')}
-                </p>
-              ) : participants.length ? (
-                <div className="event-details-participants__list">
-                  {participants.map((participant) => (
-                    <article key={participant.id} className="event-details-participant">
-                      <div className="event-details-participant__identity">
-                        {participant.profileImageUrl ? (
-                          <img
-                            src={participant.profileImageUrl}
-                            alt={participant.userName}
-                            className="event-details-participant__image"
-                          />
-                        ) : (
-                          <span className="event-details-participant__avatar">
-                            {participant.userName.trim().charAt(0)?.toUpperCase() || '?'}
-                          </span>
-                        )}
-
-                        <div>
-                          <strong>{participant.userName}</strong>
-                          <span>{participant.email}</span>
-                        </div>
-                      </div>
-
-                      <span className="event-details-participant__joined">
-                        {new Date(participant.joinedAt).toLocaleDateString(getLanguageLocale(languageCode))}
-                      </span>
-
-                      <div className="event-details-participant__status-actions">
-                        {participant.status === 'joined' && !participant.checkedInAt ? (
-                          <button
-                            type="button"
-                            className="event-details-participant__checkin"
-                            onClick={() => handleCheckIn(participant.id)}
-                            disabled={Boolean(checkInLoading[participant.id])}
-                          >
-                            {checkInLoading[participant.id]
-                              ? t('eventDetails.checkingIn')
-                              : t('eventDetails.checkIn')}
-                          </button>
-                        ) : participant.status === 'joined' && participant.checkedInAt ? (
-                          <span className="event-details-participant__checked-in">
-                            {t('eventDetails.checkedIn')}
-                          </span>
-                        ) : participant.status === 'waitlisted' ? (
-                          <span className="event-details-participant__waitlist">
-                            {t('eventDetails.waitlisted')}
-                          </span>
-                        ) : null}
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              ) : (
-                <p className="event-details-participants__empty">{t('eventDetails.noParticipants')}</p>
-              )}
-            </section>
+          {hasJoined && !isCreator ? (
+            <EventCheckInPass event={event} holder={currentUser.name} printing={justJoined} />
           ) : null}
+
+          <section className="event-page__about">
+            <h2>{t('eventDetails.about')}</h2>
+            <p>{event.description}</p>
+          </section>
+
+          {isPubliclyAvailable && !isFinished ? <ShareEventPanel event={event} /> : null}
         </div>
       </article>
-    </section>
+
+      {canViewParticipants ? (
+        <section className="event-details-participants">
+          <div className="event-details-participants__top">
+            <div>
+              <h2>{t('eventDetails.participantsTitle')}</h2>
+              <p>{t('eventDetails.participantsSubtitle')}</p>
+            </div>
+            <div className="event-details-participants__tools">
+              <Link
+                to={`/events/${event.id}/check-in`}
+                className="event-details-participants__scan"
+              >
+                {t('eventDetails.openScanner')}
+              </Link>
+              <span className="event-details-participants__count">{participants.length}</span>
+            </div>
+          </div>
+
+          {participantsStatus === 'loading' ? (
+            <p className="event-details-participants__empty">
+              {t('eventDetails.loadingParticipants')}
+            </p>
+          ) : participantsStatus === 'error' ? (
+            <p className="event-details-participants__empty event-details-feedback--error">
+              {participantsError || t('eventDetails.participantsLoadError')}
+            </p>
+          ) : participants.length ? (
+            <div className="event-details-participants__list">
+              {participants.map((participant) => (
+                <article key={participant.id} className="event-details-participant">
+                  <div className="event-details-participant__identity">
+                    {participant.profileImageUrl ? (
+                      <img
+                        src={participant.profileImageUrl}
+                        alt={participant.userName}
+                        className="event-details-participant__image"
+                      />
+                    ) : (
+                      <span className="event-details-participant__avatar">
+                        {participant.userName.trim().charAt(0)?.toUpperCase() || '?'}
+                      </span>
+                    )}
+
+                    <div>
+                      <strong>{participant.userName}</strong>
+                      <span>{participant.email}</span>
+                    </div>
+                  </div>
+
+                  <span className="event-details-participant__joined">
+                    {new Date(participant.joinedAt).toLocaleDateString(getLanguageLocale(languageCode))}
+                  </span>
+
+                  <div className="event-details-participant__status-actions">
+                    {participant.status === 'joined' && !participant.checkedInAt ? (
+                      <button
+                        type="button"
+                        className="event-details-participant__checkin"
+                        onClick={() => handleCheckIn(participant.id)}
+                        disabled={Boolean(checkInLoading[participant.id])}
+                      >
+                        {checkInLoading[participant.id]
+                          ? t('eventDetails.checkingIn')
+                          : t('eventDetails.checkIn')}
+                      </button>
+                    ) : participant.status === 'joined' && participant.checkedInAt ? (
+                      <span className="event-details-participant__checked-in">
+                        {t('eventDetails.checkedIn')}
+                      </span>
+                    ) : participant.status === 'waitlisted' ? (
+                      <span className="event-details-participant__waitlist">
+                        {t('eventDetails.waitlisted')}
+                      </span>
+                    ) : null}
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="event-details-participants__empty">{t('eventDetails.noParticipants')}</p>
+          )}
+        </section>
+      ) : null}
+
+      {suggestions.length ? (
+        <section className="event-page__also">
+          <h2>{t('eventDetails.alsoTitle')}</h2>
+          <div className="wall-grid">
+            {suggestions.map((other) => (
+              <SuggestedEvent key={other.id} event={other} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+    </div>
   )
 }
 

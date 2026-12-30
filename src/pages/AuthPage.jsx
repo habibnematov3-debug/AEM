@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 
 import {
   fetchAuthProviders,
@@ -7,11 +7,13 @@ import {
   getGoogleClientId,
   warmUpBackend,
 } from '../api/aemApi'
+import PageSEO from '../components/PageSEO'
+import TileField from '../components/TileField'
 import { useI18n } from '../i18n/LanguageContext'
 import '../styles/auth.css'
 
 const initialSignIn = { email: '', password: '' }
-const initialSignUp = { fullName: '', email: '', password: '', confirmPassword: '' }
+const initialSignUp = { fullName: '', email: '', password: '' }
 const GOOGLE_SCRIPT_ID = 'google-identity-services'
 
 function loadGoogleIdentityScript(languageCode = 'en') {
@@ -60,27 +62,26 @@ function estimatePasswordStrength(password) {
   return 'strong'
 }
 
-function AuthPage({ onSignIn, onGoogleSignIn, onSignUp }) {
+function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onSignUp }) {
   const { t, languageCode } = useI18n()
-  const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   // After signing in, return to the page that sent the visitor here
   // (for example a shared event link). Only same-site paths are allowed.
   const redirectParam = searchParams.get('redirect') || ''
   const safeRedirect = /^\/(?!\/)/.test(redirectParam) ? redirectParam : ''
   const routeAfterAuth = (role) => safeRedirect || getDefaultRouteForRole(role)
   const googleButtonRef = useRef(null)
-  const [mode, setMode] = useState('signin')
+  const mode = searchParams.get('mode') === 'signup' ? 'signup' : 'signin'
+  const tilesRef = useRef(null)
   const [signInData, setSignInData] = useState(initialSignIn)
   const [signUpData, setSignUpData] = useState(initialSignUp)
   const [showSignInPassword, setShowSignInPassword] = useState(false)
   const [showSignUpPassword, setShowSignUpPassword] = useState(false)
-  const [showSignUpConfirmPassword, setShowSignUpConfirmPassword] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [feedback, setFeedback] = useState({ type: '', message: '' })
   const [authProvidersStatus, setAuthProvidersStatus] = useState('loading')
-  // New accounts need a university email; the server sends the allowed domains.
-  const [allowedEmailDomains, setAllowedEmailDomains] = useState(['ajou.uz'])
+  // The server decides which email domains can sign up (Gmail and the university).
+  const [allowedEmailDomains, setAllowedEmailDomains] = useState([])
   const allowedDomainsText = allowedEmailDomains.map((domain) => `@${domain}`).join(', ')
   const [googleBackendEnabled, setGoogleBackendEnabled] = useState(false)
   const [googleStatus, setGoogleStatus] = useState('idle')
@@ -90,28 +91,6 @@ function AuthPage({ onSignIn, onGoogleSignIn, onSignUp }) {
     googleClientConfigured && googleBackendEnabled && typeof onGoogleSignIn === 'function',
   )
   const googleIsPreparing = googleEnabled && googleStatus !== 'ready' && googleStatus !== 'error'
-
-  const content = useMemo(
-    () => ({
-      signin: {
-        eyebrow: t('auth.signinEyebrow'),
-        title: t('auth.signinTitle'),
-        helper: t('auth.signinHelper'),
-        submitLabel: t('auth.signinSubmit'),
-        footerPrompt: t('auth.signinFooterPrompt'),
-        footerAction: t('auth.signinFooterAction'),
-      },
-      signup: {
-        eyebrow: t('auth.signupEyebrow'),
-        title: t('auth.signupTitle'),
-        helper: t('auth.signupHelper'),
-        submitLabel: t('auth.signupSubmit'),
-        footerPrompt: t('auth.signupFooterPrompt'),
-        footerAction: t('auth.signupFooterAction'),
-      },
-    })[mode],
-    [mode, t],
-  )
 
   const passwordStrength = useMemo(
     () => estimatePasswordStrength(signUpData.password),
@@ -135,9 +114,6 @@ function AuthPage({ onSignIn, onGoogleSignIn, onSignUp }) {
     ],
     [signUpData.password, t],
   )
-
-  const passwordsMatch =
-    signUpData.confirmPassword.length > 0 && signUpData.password === signUpData.confirmPassword
 
   useEffect(() => {
     let cancelled = false
@@ -186,12 +162,8 @@ function AuthPage({ onSignIn, onGoogleSignIn, onSignUp }) {
       return
     }
 
-    const displayName = result.user.full_name ?? result.user.name ?? t('auth.fallbackName')
-    setFeedback({ type: 'success', message: t('auth.welcomeBack', { name: displayName }) })
-    window.setTimeout(() => {
-      setIsSubmitting(false)
-      navigate(routeAfterAuth(result.user.role))
-    }, 500)
+    // The signed-in user arrives through props and redirects below.
+    setIsSubmitting(false)
   })
 
   const googleHelperMessage = useMemo(() => {
@@ -277,19 +249,31 @@ function AuthPage({ onSignIn, onGoogleSignIn, onSignUp }) {
   }, [googleClientId, googleEnabled, languageCode, mode])
 
   function switchMode(nextMode) {
-    setMode(nextMode)
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current)
+        if (nextMode === 'signup') next.set('mode', 'signup')
+        else next.delete('mode')
+        return next
+      },
+      { replace: true },
+    )
     setFeedback({ type: '', message: '' })
+    tilesRef.current?.turn(24)
   }
 
   function normalizeEmail(value) {
     return value.trim().toLowerCase()
   }
 
+  // Each keystroke turns a tile in the pattern beside the form.
   function updateSignInField(field, value) {
+    tilesRef.current?.turn(2)
     setSignInData((current) => ({ ...current, [field]: value }))
   }
 
   function updateSignUpField(field, value) {
+    tilesRef.current?.turn(2)
     setSignUpData((current) => ({ ...current, [field]: value }))
   }
 
@@ -311,14 +295,8 @@ function AuthPage({ onSignIn, onGoogleSignIn, onSignUp }) {
         return
       }
 
-      const displayName = result.user.full_name ?? result.user.name ?? t('auth.fallbackName')
-      setFeedback({ type: 'success', message: t('auth.welcomeBack', { name: displayName }) })
-      window.setTimeout(() => {
-        setIsSubmitting(false)
-        navigate(routeAfterAuth(result.user.role))
-      }, 500)
+      setIsSubmitting(false)
     } catch (error) {
-      console.error('Login submit error:', error)
       setFeedback({ type: 'error', message: error.message || t('auth.genericSignInError') })
       setIsSubmitting(false)
     }
@@ -339,10 +317,10 @@ function AuthPage({ onSignIn, onGoogleSignIn, onSignUp }) {
     }
 
     const emailDomain = normalizedData.email.split('@')[1] || ''
-    const hasUniversityEmail =
+    const hasAllowedEmail =
       allowedEmailDomains.length === 0 ||
       allowedEmailDomains.some((domain) => emailDomain === domain || emailDomain.endsWith(`.${domain}`))
-    if (!hasUniversityEmail) {
+    if (!hasAllowedEmail) {
       setFeedback({
         type: 'error',
         message: t('auth.universityEmailRequired', { domains: allowedDomainsText }),
@@ -352,11 +330,6 @@ function AuthPage({ onSignIn, onGoogleSignIn, onSignUp }) {
 
     if (normalizedData.password.length < 8) {
       setFeedback({ type: 'error', message: t('auth.passwordTooShort') })
-      return
-    }
-
-    if (normalizedData.password !== normalizedData.confirmPassword) {
-      setFeedback({ type: 'error', message: t('auth.passwordMismatch') })
       return
     }
 
@@ -371,174 +344,63 @@ function AuthPage({ onSignIn, onGoogleSignIn, onSignUp }) {
       return
     }
 
-    setFeedback({
-      type: 'success',
-      message: t('auth.welcomeBack', { name: normalizedData.fullName }),
-    })
-
-    window.setTimeout(() => {
-      setSignUpData(initialSignUp)
-      setSignInData(initialSignIn)
-      setIsSubmitting(false)
-      navigate(routeAfterAuth(result.user.role))
-    }, 500)
+    setIsSubmitting(false)
   }
+
+  if (currentUser) {
+    return <Navigate to={routeAfterAuth(currentUser.role)} replace />
+  }
+
+  const isSignUp = mode === 'signup'
 
   return (
     <section className="auth-page">
-      <div className="auth-layout auth-layout--single">
-        <div className="auth-card auth-card--standalone">
-          <div className="auth-card__brand">
-            <img className="auth-card__logo" src="/logo.png" alt={`${t('common.appName')} logo`} />
-            <div className="auth-card__brand-copy">
-              <p className="auth-card__brand-eyebrow">{t('auth.heroEyebrow')}</p>
-              <strong>{t('common.appName')}</strong>
-            </div>
-          </div>
+      <PageSEO
+        title={t(isSignUp ? 'auth.signupTitle' : 'auth.signinTitle')}
+        description={t('landing.seoDescription')}
+        path="/auth"
+        noindex
+      />
+      <div className="auth-wall tone-ajou">
+        <TileField cols={8} rows={10} seed="ajou-tashkent" order={0.96} settle handleRef={tilesRef} />
+        <p>{t('auth.wallCaption')}</p>
+      </div>
 
-          <div className="auth-card__header">
-            <div>
-              <h1 className="sr-only">AEM - Ajou University Event Manager Platform</h1>
-              <p className="auth-card__eyebrow">{content.eyebrow}</p>
-              <h2>{content.title}</h2>
-              <p className="auth-card__helper">{content.helper}</p>
-            </div>
-
-            <div className="auth-switcher" role="tablist" aria-label={t('auth.authModeLabel')}>
-              <button
-                type="button"
-                className={
-                  mode === 'signin'
-                    ? 'auth-switcher__button auth-switcher__button--active'
-                    : 'auth-switcher__button'
-                }
-                onClick={() => switchMode('signin')}
-              >
-                {t('auth.signinSubmit')}
-              </button>
-              <button
-                type="button"
-                className={
-                  mode === 'signup'
-                    ? 'auth-switcher__button auth-switcher__button--active'
-                    : 'auth-switcher__button'
-                }
-                onClick={() => switchMode('signup')}
-              >
-                {t('auth.signupSubmit')}
-              </button>
-            </div>
-          </div>
-
-          <div className="auth-card__assist">
-            <span>{t('auth.assistSecure')}</span>
-            <span>{t('auth.assistFast')}</span>
-            <span>{t('auth.assistPersonal')}</span>
-          </div>
+      <div className="auth-panel">
+        <div className="auth-card">
+          <h1>{t(isSignUp ? 'auth.signupTitle' : 'auth.signinTitle')}</h1>
+          <p className="auth-card__helper">{t(isSignUp ? 'auth.signupHelper' : 'auth.signinHelper')}</p>
 
           {feedback.message ? (
-            <div
-              className={
-                feedback.type === 'error'
-                  ? 'auth-feedback auth-feedback--error'
-                  : 'auth-feedback auth-feedback--success'
-              }
-              aria-live="polite"
-            >
+            <div className="auth-feedback" role="alert">
               {feedback.message}
             </div>
           ) : null}
 
-          <div className="auth-social">
-            <div className="auth-social__divider">
-              <span>{t('auth.googleDivider')}</span>
-            </div>
-            <div className="auth-social__button-shell">
-              {googleEnabled ? (
-                <div
-                  ref={googleButtonRef}
-                  className={
-                    googleStatus === 'ready'
-                      ? 'auth-social__google-button'
-                      : 'auth-social__google-button auth-social__google-button--hidden'
-                  }
-                />
-              ) : null}
-              {!googleEnabled || googleStatus !== 'ready' ? (
-                <button
-                  type="button"
-                  className="auth-social__fallback-button"
-                  disabled
-                  aria-disabled="true"
-                >
-                  {authProvidersStatus === 'loading' || googleIsPreparing
-                    ? t('auth.googleLoading')
-                    : t('auth.googleButton')}
-                </button>
-              ) : null}
-            </div>
-            {googleHelperMessage ? (
-              <p
-                className={
-                  googleHelperMessage.tone === 'error'
-                    ? 'auth-inline-note auth-inline-note--error'
-                    : 'auth-inline-note'
-                }
-              >
-                {googleHelperMessage.text}
-              </p>
+          <div className="auth-google">
+            {googleEnabled ? (
+              <div
+                ref={googleButtonRef}
+                className={googleStatus === 'ready' ? 'auth-google__button' : 'auth-google__button auth-google__button--hidden'}
+              />
             ) : null}
+            {!googleEnabled || googleStatus !== 'ready' ? (
+              <button type="button" className="auth-google__placeholder" disabled>
+                {authProvidersStatus === 'loading' || googleIsPreparing ? t('auth.googleLoading') : t('auth.googleButton')}
+              </button>
+            ) : null}
+            <p className={googleHelperMessage?.tone === 'error' ? 'auth-google__note auth-google__note--error' : 'auth-google__note'}>
+              {googleHelperMessage && authProvidersStatus !== 'loading' && !googleIsPreparing
+                ? googleHelperMessage.text
+                : t('auth.googleLead')}
+            </p>
           </div>
 
-          {mode === 'signin' ? (
-            <form className="auth-form" onSubmit={handleSignInSubmit}>
-              <label>
-                <span>{t('common.email')}</span>
-                <input
-                  type="email"
-                  autoComplete="email"
-                  disabled={isSubmitting}
-                  value={signInData.email}
-                  onChange={(event) => updateSignInField('email', event.target.value)}
-                  onBlur={(event) => updateSignInField('email', normalizeEmail(event.target.value))}
-                  placeholder={t('auth.emailPlaceholder')}
-                  required
-                />
-              </label>
+          <p className="auth-divider">
+            <span>{t('auth.emailDivider')}</span>
+          </p>
 
-              <label>
-                <span>{t('common.password')}</span>
-                <div className="auth-password-field">
-                  <input
-                    type={showSignInPassword ? 'text' : 'password'}
-                    autoComplete="current-password"
-                    disabled={isSubmitting}
-                    value={signInData.password}
-                    onChange={(event) => updateSignInField('password', event.target.value)}
-                    placeholder={t('auth.passwordPlaceholder')}
-                    required
-                  />
-                  <button
-                    type="button"
-                    className="auth-password-field__toggle"
-                    disabled={isSubmitting}
-                    onClick={() => setShowSignInPassword((current) => !current)}
-                    aria-label={
-                      showSignInPassword
-                        ? `${t('common.hide')} ${t('common.password')}`
-                        : `${t('common.show')} ${t('common.password')}`
-                    }
-                  >
-                    {showSignInPassword ? t('common.hide') : t('common.show')}
-                  </button>
-                </div>
-              </label>
-
-              <button type="submit" className="auth-form__submit" disabled={isSubmitting}>
-                {isSubmitting ? t('auth.signinSubmitting') : content.submitLabel}
-              </button>
-            </form>
-          ) : (
+          {isSignUp ? (
             <form className="auth-form" onSubmit={handleSignUpSubmit}>
               <label>
                 <span>{t('common.fullName')}</span>
@@ -561,21 +423,18 @@ function AuthPage({ onSignIn, onGoogleSignIn, onSignUp }) {
                   disabled={isSubmitting}
                   value={signUpData.email}
                   onChange={(event) => updateSignUpField('email', event.target.value)}
-                  onBlur={(event) => updateSignUpField('email', normalizeEmail(event.target.value))}
                   placeholder={t('auth.emailPlaceholder')}
-                  aria-describedby="signup-email-hint"
+                  aria-describedby={allowedEmailDomains.length ? 'signup-email-hint' : undefined}
                   required
                 />
-                {allowedEmailDomains.length > 0 ? (
-                  <small id="signup-email-hint" className="auth-field-hint">
-                    {t('auth.universityEmailHint', { domains: allowedDomainsText })}
-                  </small>
+                {allowedEmailDomains.length ? (
+                  <small id="signup-email-hint">{t('auth.universityEmailHint', { domains: allowedDomainsText })}</small>
                 ) : null}
               </label>
 
               <label>
                 <span>{t('common.password')}</span>
-                <div className="auth-password-field">
+                <span className="auth-password">
                   <input
                     type={showSignUpPassword ? 'text' : 'password'}
                     autoComplete="new-password"
@@ -583,134 +442,94 @@ function AuthPage({ onSignIn, onGoogleSignIn, onSignUp }) {
                     value={signUpData.password}
                     onChange={(event) => updateSignUpField('password', event.target.value)}
                     placeholder={t('auth.passwordCreatePlaceholder')}
+                    aria-describedby="signup-password-rules"
                     required
                   />
                   <button
                     type="button"
-                    className="auth-password-field__toggle"
                     disabled={isSubmitting}
                     onClick={() => setShowSignUpPassword((current) => !current)}
-                    aria-label={
-                      showSignUpPassword
-                        ? `${t('common.hide')} ${t('common.password')}`
-                        : `${t('common.show')} ${t('common.password')}`
-                    }
+                    aria-label={`${t(showSignUpPassword ? 'common.hide' : 'common.show')} ${t('common.password')}`}
                   >
-                    {showSignUpPassword ? t('common.hide') : t('common.show')}
+                    {t(showSignUpPassword ? 'common.hide' : 'common.show')}
                   </button>
-                </div>
+                </span>
               </label>
 
-              <div className="auth-password-meta">
+              <div id="signup-password-rules" className="auth-password-help">
                 {signUpData.password ? (
-                <div className="auth-strength">
-                  <div className="auth-strength__bars" aria-hidden="true">
-                    <span
-                      className={
-                        passwordStrength === 'weak' ||
-                        passwordStrength === 'good' ||
-                        passwordStrength === 'strong'
-                          ? 'auth-strength__bar auth-strength__bar--active auth-strength__bar--weak'
-                          : 'auth-strength__bar'
-                      }
-                    />
-                    <span
-                      className={
-                        passwordStrength === 'good' || passwordStrength === 'strong'
-                          ? 'auth-strength__bar auth-strength__bar--active auth-strength__bar--good'
-                          : 'auth-strength__bar'
-                      }
-                    />
-                    <span
-                      className={
-                        passwordStrength === 'strong'
-                          ? 'auth-strength__bar auth-strength__bar--active auth-strength__bar--strong'
-                          : 'auth-strength__bar'
-                      }
-                    />
-                  </div>
-                  <span className={`auth-strength__label auth-strength__label--${passwordStrength}`}>
+                  <p className={`auth-strength auth-strength--${passwordStrength}`}>
+                    <i aria-hidden="true" />
                     {t(`auth.passwordStrength${passwordStrength[0].toUpperCase()}${passwordStrength.slice(1)}`)}
-                  </span>
-                </div>
+                  </p>
                 ) : null}
-
-                <ul className="auth-password-rules">
+                <ul>
                   {passwordRules.map((rule) => (
-                    <li
-                      key={rule.label}
-                      className={
-                        rule.valid
-                          ? 'auth-password-rules__item auth-password-rules__item--valid'
-                          : 'auth-password-rules__item'
-                      }
-                    >
+                    <li key={rule.label} className={rule.valid ? 'is-met' : undefined}>
                       {rule.label}
                     </li>
                   ))}
                 </ul>
               </div>
 
+              <button type="submit" className="button button--primary" disabled={isSubmitting}>
+                {isSubmitting ? t('auth.signupSubmitting') : t('auth.signupSubmit')}
+              </button>
+            </form>
+          ) : (
+            <form className="auth-form" onSubmit={handleSignInSubmit}>
               <label>
-                <span>{t('auth.confirmPasswordLabel')}</span>
-                <div className="auth-password-field">
+                <span>{t('common.email')}</span>
+                <input
+                  type="email"
+                  autoComplete="email"
+                  disabled={isSubmitting}
+                  value={signInData.email}
+                  onChange={(event) => updateSignInField('email', event.target.value)}
+                  placeholder={t('auth.emailPlaceholder')}
+                  required
+                />
+              </label>
+
+              <label>
+                <span>{t('common.password')}</span>
+                <span className="auth-password">
                   <input
-                    type={showSignUpConfirmPassword ? 'text' : 'password'}
-                    autoComplete="new-password"
+                    type={showSignInPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
                     disabled={isSubmitting}
-                    value={signUpData.confirmPassword}
-                    onChange={(event) => updateSignUpField('confirmPassword', event.target.value)}
-                    placeholder={t('auth.confirmPasswordPlaceholder')}
+                    value={signInData.password}
+                    onChange={(event) => updateSignInField('password', event.target.value)}
+                    placeholder={t('auth.passwordPlaceholder')}
                     required
                   />
                   <button
                     type="button"
-                    className="auth-password-field__toggle"
                     disabled={isSubmitting}
-                    onClick={() => setShowSignUpConfirmPassword((current) => !current)}
-                    aria-label={
-                      showSignUpConfirmPassword
-                        ? `${t('common.hide')} ${t('auth.confirmPasswordLabel')}`
-                        : `${t('common.show')} ${t('auth.confirmPasswordLabel')}`
-                    }
+                    onClick={() => setShowSignInPassword((current) => !current)}
+                    aria-label={`${t(showSignInPassword ? 'common.hide' : 'common.show')} ${t('common.password')}`}
                   >
-                    {showSignUpConfirmPassword ? t('common.hide') : t('common.show')}
+                    {t(showSignInPassword ? 'common.hide' : 'common.show')}
                   </button>
-                </div>
-                <span
-                  className={
-                    passwordsMatch
-                      ? 'auth-inline-note auth-inline-note--success'
-                      : signUpData.confirmPassword
-                        ? 'auth-inline-note auth-inline-note--error'
-                        : 'auth-inline-note'
-                  }
-                >
-                  {passwordsMatch
-                    ? t('auth.passwordMatch')
-                    : signUpData.confirmPassword
-                      ? t('auth.passwordMismatch')
-                      : t('auth.confirmPasswordHint')}
                 </span>
               </label>
 
-              <button type="submit" className="auth-form__submit" disabled={isSubmitting}>
-                {isSubmitting ? t('auth.signupSubmitting') : content.submitLabel}
+              <button type="submit" className="button button--primary" disabled={isSubmitting}>
+                {isSubmitting ? t('auth.signinSubmitting') : t('auth.signinSubmit')}
               </button>
+              {googleEnabled ? <p className="auth-form__hint">{t('auth.forgotHint')}</p> : null}
             </form>
           )}
 
-          <div className="auth-card__footer">
-            <span>{content.footerPrompt}</span>
-            <button
-              type="button"
-              className="auth-card__footer-link"
-              disabled={isSubmitting}
-              onClick={() => switchMode(mode === 'signin' ? 'signup' : 'signin')}
-            >
-              {content.footerAction}
+          <p className="auth-card__footer">
+            {t(isSignUp ? 'auth.signupFooterPrompt' : 'auth.signinFooterPrompt')}{' '}
+            <button type="button" disabled={isSubmitting} onClick={() => switchMode(isSignUp ? 'signin' : 'signup')}>
+              {t(isSignUp ? 'auth.signupFooterAction' : 'auth.signinFooterAction')}
             </button>
-          </div>
+          </p>
+          <Link to="/students" className="auth-card__browse">
+            {t('auth.backToEvents')}
+          </Link>
         </div>
       </div>
     </section>

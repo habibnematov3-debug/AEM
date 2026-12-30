@@ -35,7 +35,7 @@
   inset: -60% 50% auto -10%;
   height: 140%;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(194, 65, 12, 0.22) 0%, transparent 60%);
+  background: radial-gradient(circle, rgba(0, 91, 172, 0.22) 0%, transparent 60%);
   pointer-events: none;
   animation: heroOrb1 18s ease-in-out infinite alternate;
 }
@@ -85,11 +85,9 @@
   position: relative;
   z-index: 1;
   margin: 0 0 10px;
-  font-size: 0.72rem;
+  font-size: 0.86rem;
   font-family: var(--font-sans);
   font-weight: 700;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
   color: rgba(255, 210, 140, 0.9);
 }
 
@@ -97,11 +95,10 @@
   position: relative;
   z-index: 1;
   margin: 0 0 14px;
-  font-size: clamp(2rem, 4vw, 3.4rem);
+  font-size: clamp(2.50rem, 5.00vw, 4.25rem);
   font-family: var(--font-display);
-  font-weight: 400;
-  line-height: 1.04;
-  letter-spacing: -0.025em;
+  font-weight: 850;
+  line-height: 0.98;
   color: #fff;
 }
 
@@ -125,22 +122,20 @@
 }
 
 .page-intro .page__eyebrow {
-  font-size: 0.7rem;
-  letter-spacing: 0.14em;
+  font-size: 0.86rem;
   color: var(--accent);
   margin: 0 0 8px;
 }
 
 .page-intro h1 {
   font-family: var(--font-display);
-  font-size: clamp(1.6rem, 3vw, 2.4rem);
-  letter-spacing: -0.02em;
+  font-size: clamp(2.00rem, 3.75vw, 3.00rem);
   margin: 0 0 6px;
 }
 
 .page-intro .page__lead {
   color: var(--text-2);
-  font-size: 0.9375rem;
+  font-size: 1.01rem;
 }
 
 /* Grid layouts */
@@ -184,18 +179,16 @@
 }
 
 .stat-card span {
-  font-size: 0.78rem;
+  font-size: 0.86rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--text-3);
 }
 
 .stat-card strong {
   font-family: var(--font-display);
-  font-size: clamp(1.8rem, 3vw, 2.1rem);
-  font-weight: 400;
-  line-height: 1;
+  font-size: clamp(2.25rem, 3.75vw, 2.62rem);
+  font-weight: 850;
+  line-height: 0.98;
   color: var(--text);
 }
 
@@ -222,18 +215,16 @@
 }
 
 .summary-pill span {
-  font-size: 0.78rem;
+  font-size: 0.86rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--text-3);
 }
 
 .summary-pill strong {
   font-family: var(--font-display);
-  font-size: 1.8rem;
-  font-weight: 400;
-  line-height: 1;
+  font-size: 2.30rem;
+  font-weight: 850;
+  line-height: 0.98;
   color: var(--text);
 }
 
@@ -260,16 +251,15 @@
 
 .route-card h2 {
   font-family: var(--font-display);
-  font-size: 1.3rem;
-  font-weight: 400;
-  letter-spacing: -0.015em;
+  font-size: 1.66rem;
+  font-weight: 850;
   color: var(--text);
   margin: 0;
 }
 
 .route-card p {
   color: var(--text-2);
-  font-size: 0.9rem;
+  font-size: 0.97rem;
   line-height: 1.6;
   margin: 0;
 }
@@ -296,8 +286,7 @@
   text-decoration: none;
   font-family: var(--font-sans);
   font-weight: 600;
-  font-size: 0.9rem;
-  letter-spacing: 0.01em;
+  font-size: 0.97rem;
   cursor: pointer;
   transition:
     transform var(--duration-fast) var(--ease-out),
@@ -308,13 +297,13 @@
 .button--primary {
   background: var(--accent);
   color: #fff;
-  box-shadow: 0 2px 8px rgba(194, 65, 12, 0.28), 0 1px 2px rgba(194, 65, 12, 0.15);
+  box-shadow: 0 2px 8px rgba(0, 91, 172, 0.28), 0 1px 2px rgba(0, 91, 172, 0.15);
 }
 
 .button--primary:hover {
   transform: translateY(-2px);
   filter: brightness(1.08);
-  box-shadow: 0 6px 20px rgba(194, 65, 12, 0.32), 0 2px 6px rgba(194, 65, 12, 0.18);
+  box-shadow: 0 6px 20px rgba(0, 91, 172, 0.32), 0 2px 6px rgba(0, 91, 172, 0.18);
 }
 
 .button--primary:active {
@@ -346,7 +335,7 @@
 .feedback {
   padding: 12px 16px;
   border-radius: var(--radius-lg);
-  font-size: 0.875rem;
+  font-size: 0.95rem;
   font-weight: 500;
   animation: slideDown var(--duration-fast) var(--ease-out) both;
 }

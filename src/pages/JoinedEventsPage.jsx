@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { cancelParticipation, fetchMyParticipations } from '../api/aemApi'
+import { EventArt } from '../components/EventPoster'
 import Modal from '../components/Modal'
 import PageSEO from '../components/PageSEO'
 import { formatDisplayDate } from '../i18n/formatDate'
@@ -65,7 +66,7 @@ function JoinedEventRow({ participation, status, languageCode, t, onCancel }) {
   return (
     <article className={`joined-row joined-row--${status}`}>
       <Link to={`/events/${event.id}`} className="joined-row__thumb" tabIndex={-1} aria-hidden="true">
-        <img src={event.image} alt="" loading="lazy" />
+        <EventArt event={event} cols={4} rows={3} />
       </Link>
 
       <div className="joined-row__body">
@@ -75,7 +76,7 @@ function JoinedEventRow({ participation, status, languageCode, t, onCancel }) {
         </h3>
         <p className="joined-row__meta">
           {dateText}
-          {timeText ? `, ${timeText}` : ''} · {event.location}
+          {timeText ? `, ${timeText}` : ''}, {event.location}
         </p>
         {status === 'going' || status === 'now' ? (
           <p className="joined-row__hint">{t('joinedEventsPage.passHint')}</p>

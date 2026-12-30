@@ -17,6 +17,7 @@ import RejectionModal from '../components/admin/RejectionModal'
 import ParticipantModal from '../components/admin/ParticipantModal'
 import { getLanguageLocale } from '../i18n/translations'
 import { useI18n } from '../i18n/LanguageContext'
+import { EventArt } from '../components/EventPoster'
 import '../styles/admin.css'
 import '../styles/admin-broadcast.css'
 import '../styles/rejection-modal.css'
@@ -638,7 +639,7 @@ function AdminPage({ currentUser, onModerateEvent, onLoadStats }) {
                 className={`admin-page__event-card ${selectedEventIds.has(event.id) ? 'admin-page__event-card--selected' : ''}`}
               >
                 <div className="admin-page__event-media">
-                  <img src={event.image} alt={event.title} />
+                  <EventArt event={event} cols={4} rows={3} />
                 </div>
 
                 <div className="admin-page__event-content">

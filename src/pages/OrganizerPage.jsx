@@ -1,7 +1,8 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import CreateEventForm from '../components/CreateEventForm'
+import { EventArt } from '../components/EventPoster'
 import PageSEO from '../components/PageSEO'
 import { useI18n } from '../i18n/LanguageContext'
 import Modal from '../components/Modal'
@@ -65,13 +66,13 @@ function OrganizerEventRow({ event, status, languageCode, t, onEdit, onDelete })
     signups = t('organizerPage.row.signups', { count: event.joinedCount })
   }
   if (event.waitlistCount > 0 && status !== 'finished') {
-    signups += ` · ${t('organizerPage.row.waitlist', { count: event.waitlistCount })}`
+    signups += `, ${t('organizerPage.row.waitlist', { count: event.waitlistCount })}`
   }
 
   return (
     <article className={`organizer-row organizer-row--${status}`}>
       <Link to={`/events/${event.id}`} className="organizer-row__thumb" tabIndex={-1} aria-hidden="true">
-        <img src={event.image} alt="" loading="lazy" />
+        <EventArt event={event} cols={4} rows={3} />
       </Link>
 
       <div className="organizer-row__body">
@@ -83,7 +84,7 @@ function OrganizerEventRow({ event, status, languageCode, t, onEdit, onDelete })
         </h3>
         <p className="organizer-row__meta">
           {dateText}
-          {timeText ? `, ${timeText}` : ''} · {event.location}
+          {timeText ? `, ${timeText}` : ''}, {event.location}
         </p>
         {status !== 'pending' && status !== 'rejected' ? (
           <p className="organizer-row__signups">{signups}</p>
@@ -134,7 +135,9 @@ function OrganizerPage({
   onClearSearch = () => {},
 }) {
   const { languageCode, t } = useI18n()
-  const [isCreateFormOpen, setIsCreateFormOpen] = useState(false)
+  const [searchParams, setSearchParams] = useSearchParams()
+  // "Create an event" links elsewhere on the site open the form straight away.
+  const [isCreateFormOpen, setIsCreateFormOpen] = useState(() => searchParams.has('create'))
   const [editingEvent, setEditingEvent] = useState(null)
   const [eventPendingDelete, setEventPendingDelete] = useState(null)
   const [isDeleting, setIsDeleting] = useState(false)
@@ -194,6 +197,7 @@ function OrganizerPage({
   async function handleCreate(formData) {
     const createdEvent = await onCreateEvent(formData)
     formDirtyRef.current = false
+    forgetCreateLink()
     setFormFeedback({ type: 'success', message: t('organizerPage.createdSuccess') })
     setEditingEvent(null)
     setIsCreateFormOpen(false)
@@ -220,12 +224,17 @@ function OrganizerPage({
     return updatedEvent
   }
 
+  function forgetCreateLink() {
+    if (searchParams.has('create')) setSearchParams({}, { replace: true })
+  }
+
   function handleCancelForm() {
     // Closing by Esc, the backdrop or a button must not silently throw away typed text.
     if (formDirtyRef.current && !window.confirm(t('eventForm.discardConfirm'))) {
       return
     }
     formDirtyRef.current = false
+    forgetCreateLink()
     setFormFeedback({ type: '', message: '' })
     setEditingEvent(null)
     setIsCreateFormOpen(false)

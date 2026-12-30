@@ -13,13 +13,13 @@
 
 .onboarding-tour__spotlight {
   position: fixed;
-  border-radius: 22px;
+  border-radius: var(--radius-lg);
   background: transparent;
-  border: 3px solid rgba(246, 191, 76, 0.95);
+  border: 3px solid rgba(242, 180, 55, 0.95);
   box-shadow:
-    0 0 24px rgba(246, 191, 76, 0.65),
-    0 0 48px rgba(246, 191, 76, 0.35),
-    inset 0 0 18px rgba(246, 191, 76, 0.2),
+    0 0 24px rgba(242, 180, 55, 0.65),
+    0 0 48px rgba(242, 180, 55, 0.35),
+    inset 0 0 18px rgba(242, 180, 55, 0.2),
     0 18px 42px rgba(8, 22, 50, 0.28);
   animation: spotlightGlow 2.2s ease-in-out infinite;
   pointer-events: none;
@@ -34,10 +34,10 @@
   display: grid;
   gap: 12px;
   padding: 18px;
-  border-radius: 28px;
+  border-radius: var(--radius-lg);
   border: 1px solid rgba(255, 255, 255, 0.18);
   background:
-    radial-gradient(circle at top right, rgba(246, 191, 76, 0.18), transparent 35%),
+    radial-gradient(circle at top right, rgba(242, 180, 55, 0.18), transparent 35%),
     linear-gradient(180deg, rgba(12, 26, 49, 0.98) 0%, rgba(17, 37, 67, 0.98) 100%);
   color: #f8fbff;
   box-shadow: 0 30px 80px rgba(8, 18, 34, 0.48);
@@ -94,15 +94,13 @@
 
 .onboarding-tour__eyebrow {
   margin: 0;
-  font-size: 0.74rem;
+  font-size: 0.86rem;
   font-weight: 800;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: #f6bf4c;
+  color: var(--gold);
 }
 
 .onboarding-tour__counter {
-  font-size: 0.75rem;
+  font-size: 0.86rem;
   font-weight: 700;
   color: rgba(248, 251, 255, 0.72);
 }
@@ -110,9 +108,8 @@
 .onboarding-tour h2 {
   margin: 0 0 4px 0;
   font-family: var(--font-display);
-  font-size: clamp(1.3rem, 4vw, 1.8rem);
-  line-height: 1.1;
-  letter-spacing: -0.03em;
+  font-size: clamp(1.62rem, 5.00vw, 2.25rem);
+  line-height: 0.98;
 }
 
 .onboarding-tour h2:first-child {
@@ -121,7 +118,7 @@
 
 .onboarding-tour__description {
   margin: 0;
-  font-size: 0.92rem;
+  font-size: 0.99rem;
   color: rgba(248, 251, 255, 0.82);
   line-height: 1.6;
 }
@@ -130,21 +127,19 @@
   display: grid;
   gap: 6px;
   padding: 10px 12px;
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: rgba(255, 255, 255, 0.12);
   border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .onboarding-tour__instruction span {
-  font-size: 0.72rem;
+  font-size: 0.86rem;
   font-weight: 800;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #f6bf4c;
+  color: var(--gold);
 }
 
 .onboarding-tour__instruction strong {
-  font-size: 0.88rem;
+  font-size: 0.95rem;
   line-height: 1.5;
   color: #fff;
 }
@@ -164,7 +159,7 @@
 
 .onboarding-tour__dot--active {
   width: 28px;
-  background: linear-gradient(90deg, #f6bf4c 0%, #2f8eff 100%);
+  background: linear-gradient(90deg, var(--gold) 0%, var(--accent) 100%);
 }
 
 .onboarding-tour__actions {
@@ -195,7 +190,7 @@
 
 .onboarding-tour__primary {
   border: none;
-  background: linear-gradient(180deg, #2f8eff 0%, #1d64b6 100%);
+  background: linear-gradient(180deg, var(--accent) 0%, var(--accent) 100%);
   color: #fff;
   box-shadow: 0 16px 30px rgba(47, 142, 255, 0.28);
 }
@@ -227,13 +222,13 @@
   0%,
   100% {
     transform: scale(1);
-    border-color: #f6bf4c;
+    border-color: var(--gold);
     box-shadow:
       0 0 0 9999px rgba(9, 18, 34, 0.34),
       0 0 0 2px rgba(255, 255, 255, 0.84),
-      0 0 20px rgba(246, 191, 76, 0.6),
-      0 0 40px rgba(246, 191, 76, 0.4),
-      inset 0 0 30px rgba(246, 191, 76, 0.2),
+      0 0 20px rgba(242, 180, 55, 0.6),
+      0 0 40px rgba(242, 180, 55, 0.4),
+      inset 0 0 30px rgba(242, 180, 55, 0.2),
       0 24px 48px rgba(15, 42, 77, 0.34);
   }
 
@@ -243,9 +238,9 @@
     box-shadow:
       0 0 0 9999px rgba(9, 18, 34, 0.34),
       0 0 0 2px rgba(255, 255, 255, 0.92),
-      0 0 30px rgba(246, 191, 76, 0.8),
-      0 0 60px rgba(246, 191, 76, 0.6),
-      inset 0 0 40px rgba(246, 191, 76, 0.3),
+      0 0 30px rgba(242, 180, 55, 0.8),
+      0 0 60px rgba(242, 180, 55, 0.6),
+      inset 0 0 40px rgba(242, 180, 55, 0.3),
       0 24px 48px rgba(15, 42, 77, 0.34);
   }
 }
@@ -281,7 +276,7 @@
     bottom: 12px;
     width: auto;
     padding: 18px;
-    border-radius: 22px;
+    border-radius: var(--radius-lg);
   }
 
   .onboarding-tour__arrow {

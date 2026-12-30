@@ -20,7 +20,7 @@
 .modal-shell {
   background: var(--surface, #ffffff);
   border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 18px;
+  border-radius: var(--radius-lg);
   box-shadow: 0 30px 70px rgba(0, 0, 0, 0.42), 0 10px 24px rgba(0, 0, 0, 0.2);
   width: 100%;
   max-height: calc(100dvh - clamp(24px, 5vh, 56px));
@@ -40,7 +40,7 @@
 
 @media (max-width: 640px) {
   .modal-shell {
-    border-radius: 14px;
+    border-radius: var(--radius-lg);
     max-height: calc(100dvh - 18px);
   }
 }

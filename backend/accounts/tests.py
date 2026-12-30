@@ -571,6 +571,76 @@ class GoogleAuthAPIViewTests(UnmanagedModelTablesMixin, TestCase):
         )
 
 
+class GoogleExactEmailTests(UnmanagedModelTablesMixin, TestCase):
+    """Google sign-in opens an existing account only for exactly its address."""
+
+    COLLATION = 'und-x-icu'
+
+    def setUp(self):
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT 1 FROM pg_collation WHERE collname = %s', [self.COLLATION])
+            if cursor.fetchone() is None:
+                self.skipTest('This PostgreSQL has no Unicode collation to test with.')
+            cursor.execute(f'ALTER TABLE users ALTER COLUMN email TYPE VARCHAR(254) COLLATE "{self.COLLATION}"')
+        # Compare text by Unicode rules, as many hosted databases do by default.
+        operators = patch.dict(connection.operators, iexact=f'= UPPER(%s COLLATE "{self.COLLATION}")')
+        operators.start()
+        self.addCleanup(operators.stop)
+
+        now = timezone.now()
+        self.user = AEMUser.objects.create(
+            full_name='Student',
+            email='Student.One@gmail.com',
+            password_hash='not-used',
+            role=AEMUser.Roles.STUDENT,
+            is_active=True,
+            last_seen_at=now,
+            created_at=now,
+            updated_at=now,
+        )
+
+    def sign_in(self, email, sub='google-sub-1'):
+        profile = {'sub': sub, 'email': email, 'full_name': 'Google User', 'profile_image_url': None}
+        with patch('accounts.views.verify_google_id_token', return_value=profile):
+            return self.client.post(
+                reverse('google-auth'),
+                data=json.dumps({'credential': 'token'}),
+                content_type='application/json',
+            )
+
+    def test_other_address_does_not_open_the_account(self):
+        other = 'student.one@gma\u0131l.com'
+        # The database takes the two addresses for the same one.
+        self.assertTrue(AEMUser.objects.filter(email__iexact=other).exists())
+
+        response = self.sign_in(other)
+
+        self.assertEqual(response.status_code, 400)
+        self.assertNotIn('auth_token', response.json())
+        self.user.refresh_from_db()
+        self.assertIsNone(self.user.google_sub)
+
+    def test_letter_case_does_not_matter(self):
+        response = self.sign_in('student.one@gmail.com')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['user']['id'], self.user.id)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.google_sub, 'google-sub-1')
+
+    def test_changed_google_address_does_not_take_a_used_one(self):
+        AEMUser.objects.filter(id=self.user.id).update(google_sub='google-sub-1')
+        AEMUser.objects.create(full_name='Other', email='Other@gmail.com', password_hash='not-used')
+
+        self.assertEqual(self.sign_in('other@gmail.com').status_code, 200)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, 'Student.One@gmail.com')
+
+        self.assertEqual(self.sign_in('free@gmail.com').status_code, 200)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, 'free@gmail.com')
+
+
 class AuthProvidersAPIViewTests(TestCase):
     def setUp(self):
         self.client = Client()

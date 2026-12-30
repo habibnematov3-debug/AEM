@@ -575,6 +575,14 @@ class AuthProvidersAPIViewTests(TestCase):
     def setUp(self):
         self.client = Client()
 
+    def test_admin_address_may_call_the_api_with_cookies(self):
+        response = self.client.get(reverse('auth-providers'), HTTP_ORIGIN='https://admin.eventajou.uz')
+        self.assertEqual(response['Access-Control-Allow-Origin'], 'https://admin.eventajou.uz')
+        self.assertEqual(response['Access-Control-Allow-Credentials'], 'true')
+
+        response = self.client.get(reverse('auth-providers'), HTTP_ORIGIN='https://admin.eventajou.example')
+        self.assertNotIn('Access-Control-Allow-Origin', response)
+
     @override_settings(AEM_GOOGLE_CLIENT_IDS=())
     def test_auth_providers_reports_google_disabled(self):
         response = self.client.get(reverse('auth-providers'))

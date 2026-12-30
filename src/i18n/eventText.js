@@ -1,4 +1,4 @@
-// Russian and Uzbek text for the event page, first-visit tour and QR check-in.
+// Russian and Uzbek text for the event page and QR check-in.
 // English lives in translations.js.
 export const eventText = {
   ru: {
@@ -44,44 +44,6 @@ export const eventText = {
       noShowInfo: 'не пришли: {count}',
     },
     eventForm: { capacity: 'Количество мест' },
-    onboarding: {
-      eyebrow: 'Короткий тур',
-      stepCounter: 'Шаг {current} из {total}',
-      tryLabel: 'Попробуйте',
-      skip: 'Пропустить',
-      back: 'Назад',
-      next: 'Дальше',
-      finish: 'Готово',
-      student: {
-        steps: {
-          overview: {
-            title: 'Здесь все события',
-            description: 'Каждая афиша открывает событие: когда, где и сколько осталось мест.',
-            instruction: 'Выберите день или тему, чтобы сузить список.',
-          },
-          search: {
-            title: 'Поиск',
-            description: 'Ищите по названию, месту или теме.',
-            instruction: 'Введите слово в строку поиска.',
-          },
-          catalog: {
-            title: 'Афиша события',
-            description: 'Нажмите «Пойду», и место закрепится за вами. Если мест нет, можно встать в очередь.',
-            instruction: 'Откройте афишу, чтобы узнать подробности.',
-          },
-          joined: {
-            title: 'Ваши билеты',
-            description: 'Здесь события, на которые вы записались, и билеты с QR-кодом для входа.',
-            instruction: 'Передумали? Отмените запись, и место получит другой.',
-          },
-          organizer: {
-            title: 'Создайте своё событие',
-            description: 'Публикуйте события, смотрите, кто придёт, и отмечайте гостей на входе.',
-            instruction: 'Эта кнопка создаёт новую афишу.',
-          },
-        },
-      },
-    },
     checkInScan: {
       eyebrow: 'Вход по QR',
       title: 'Сканер билетов',
@@ -173,44 +135,6 @@ export const eventText = {
       noShowInfo: '{count} kishi kelmagan',
     },
     eventForm: { capacity: 'Joylar soni' },
-    onboarding: {
-      eyebrow: 'Qisqa tanishuv',
-      stepCounter: '{total} qadamdan {current}-si',
-      tryLabel: 'Sinab ko‘ring',
-      skip: 'O‘tkazib yuborish',
-      back: 'Orqaga',
-      next: 'Keyingi',
-      finish: 'Tayyor',
-      student: {
-        steps: {
-          overview: {
-            title: 'Barcha tadbirlar shu yerda',
-            description: 'Har bir afisha tadbirni ochadi: qachon, qayerda va nechta joy qolgan.',
-            instruction: 'Ro‘yxatni qisqartirish uchun kun yoki mavzuni tanlang.',
-          },
-          search: {
-            title: 'Qidiruv',
-            description: 'Nomi, joyi yoki mavzusi bo‘yicha qidiring.',
-            instruction: 'Qidiruv qatoriga so‘z yozing.',
-          },
-          catalog: {
-            title: 'Tadbir afishasi',
-            description: '«Boraman»ni bossangiz, joy sizniki. Joy qolmagan bo‘lsa, navbatga turish mumkin.',
-            instruction: 'Batafsil ko‘rish uchun afishani oching.',
-          },
-          joined: {
-            title: 'Chiptalaringiz',
-            description: 'Yozilgan tadbirlaringiz va kirish uchun QR chiptalar shu yerda turadi.',
-            instruction: 'Fikringiz o‘zgarsa, bekor qiling, joy boshqaga o‘tadi.',
-          },
-          organizer: {
-            title: 'O‘z tadbiringizni yarating',
-            description: 'Tadbir e’lon qiling, kim kelishini ko‘ring va mehmonlarni kirishda belgilang.',
-            instruction: 'Shu tugma yangi afisha yaratadi.',
-          },
-        },
-      },
-    },
     checkInScan: {
       eyebrow: 'QR orqali kirish',
       title: 'Chipta skaneri',

@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { Link, Navigate, useSearchParams } from 'react-router-dom'
+import { Navigate, useSearchParams } from 'react-router-dom'
 
 import {
   fetchAuthProviders,
@@ -13,9 +13,9 @@ import {
 import EmailCodeForm from '../components/EmailCodeForm'
 import NewPasswordField from '../components/NewPasswordField'
 import PageSEO from '../components/PageSEO'
-import TileField from '../components/TileField'
 import { useI18n } from '../i18n/LanguageContext'
 import { forgetPendingCode, readPendingCode, rememberPendingCode } from '../utils/pendingCode'
+import { isAdminSite } from '../utils/site'
 import '../styles/auth.css'
 
 const initialSignIn = { email: '', password: '' }
@@ -81,7 +81,6 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onConfirmSignUp, onCo
   const routeAfterAuth = (role) => safeRedirect || getDefaultRouteForRole(role)
   const googleButtonRef = useRef(null)
   const mode = MODES.includes(searchParams.get('mode')) ? searchParams.get('mode') : 'signin'
-  const tilesRef = useRef(null)
   const [signInData, setSignInData] = useState(initialSignIn)
   const [signUpData, setSignUpData] = useState(initialSignUp)
   const [resetEmail, setResetEmail] = useState('')
@@ -256,21 +255,17 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onConfirmSignUp, onCo
       { replace: true },
     )
     setFeedback({ type: '', message: '' })
-    tilesRef.current?.turn(24)
   }
 
   function normalizeEmail(value) {
     return value.trim().toLowerCase()
   }
 
-  // Each keystroke turns a tile in the pattern beside the form.
   function updateSignInField(field, value) {
-    tilesRef.current?.turn(2)
     setSignInData((current) => ({ ...current, [field]: value }))
   }
 
   function updateSignUpField(field, value) {
-    tilesRef.current?.turn(2)
     setSignUpData((current) => ({ ...current, [field]: value }))
   }
 
@@ -319,7 +314,6 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onConfirmSignUp, onCo
     const pending = { ...sent, mode, sentAt: Date.now() }
     rememberPendingCode(pending)
     setPendingCode(pending)
-    tilesRef.current?.turn(24)
   }
 
   function dropPendingCode() {
@@ -421,7 +415,9 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onConfirmSignUp, onCo
     : t(isReset ? 'auth.resetTitle' : isSignUp ? 'auth.signupTitle' : 'auth.signinTitle')
   const helper = isCodeStep
     ? t(isReset ? 'auth.codeHelperReset' : 'auth.codeHelperSignup', { email: pendingCode.email })
-    : t(isReset ? 'auth.resetHelper' : isSignUp ? 'auth.signupHelper' : 'auth.signinHelper')
+    : isReset
+      ? t('auth.resetHelper')
+      : ''
 
   return (
     <section className="auth-page">
@@ -431,15 +427,14 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onConfirmSignUp, onCo
         path="/auth"
         noindex
       />
-      <div className="auth-wall tone-ajou">
-        <TileField cols={8} rows={10} seed="ajou-tashkent" order={0.96} settle handleRef={tilesRef} />
-        <p>{t('auth.wallCaption')}</p>
+      <div className="auth-wall">
+        <img src="/venues/garden.webp" alt="" />
       </div>
 
       <div className="auth-panel">
         <div className="auth-card">
           <h1>{title}</h1>
-          <p className="auth-card__helper">{helper}</p>
+          {helper ? <p className="auth-card__helper">{helper}</p> : null}
 
           {feedback.message ? (
             <div
@@ -463,11 +458,11 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onConfirmSignUp, onCo
                   {authProvidersStatus === 'loading' || googleIsPreparing ? t('auth.googleLoading') : t('auth.googleButton')}
                 </button>
               ) : null}
-              <p className={googleHelperMessage?.tone === 'error' ? 'auth-google__note auth-google__note--error' : 'auth-google__note'}>
-                {googleHelperMessage && authProvidersStatus !== 'loading' && !googleIsPreparing
-                  ? googleHelperMessage.text
-                  : t('auth.googleLead')}
-              </p>
+              {googleHelperMessage && authProvidersStatus !== 'loading' && !googleIsPreparing ? (
+                <p className={googleHelperMessage.tone === 'error' ? 'auth-google__note auth-google__note--error' : 'auth-google__note'}>
+                  {googleHelperMessage.text}
+                </p>
+              ) : null}
             </div>
           ) : null}
 
@@ -485,7 +480,6 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onConfirmSignUp, onCo
               asksPassword={isReset}
               sentAt={pendingCode.sentAt}
               isSubmitting={isSubmitting}
-              onType={() => tilesRef.current?.turn(2)}
               onSubmit={handleCodeSubmit}
               onResend={handleResendCode}
               onUseOtherEmail={() => {
@@ -504,10 +498,7 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onConfirmSignUp, onCo
                   autoComplete="email"
                   disabled={isSubmitting}
                   value={resetEmail}
-                  onChange={(event) => {
-                    tilesRef.current?.turn(2)
-                    setResetEmail(event.target.value)
-                  }}
+                  onChange={(event) => setResetEmail(event.target.value)}
                   placeholder={t('auth.emailPlaceholder')}
                   required
                 />
@@ -543,12 +534,8 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onConfirmSignUp, onCo
                   value={signUpData.email}
                   onChange={(event) => updateSignUpField('email', event.target.value)}
                   placeholder={t('auth.emailPlaceholder')}
-                  aria-describedby={allowedEmailDomains.length ? 'signup-email-hint' : undefined}
                   required
                 />
-                {allowedEmailDomains.length ? (
-                  <small id="signup-email-hint">{t('auth.universityEmailHint', { domains: allowedDomainsText })}</small>
-                ) : null}
               </label>
 
               <NewPasswordField
@@ -617,7 +604,7 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onConfirmSignUp, onCo
             </form>
           ) : null}
 
-          {!isCodeStep ? (
+          {!isCodeStep && (!isAdminSite || isReset) ? (
             <p className="auth-card__footer">
               {t(isReset ? 'auth.resetFooterPrompt' : isSignUp ? 'auth.signupFooterPrompt' : 'auth.signinFooterPrompt')}{' '}
               <button type="button" disabled={isSubmitting} onClick={() => switchMode(mode === 'signin' ? 'signup' : 'signin')}>
@@ -625,9 +612,6 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onConfirmSignUp, onCo
               </button>
             </p>
           ) : null}
-          <Link to="/students" className="auth-card__browse">
-            {t('auth.backToEvents')}
-          </Link>
         </div>
       </div>
     </section>

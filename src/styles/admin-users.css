@@ -26,8 +26,8 @@
 
 .admin-users-page__intro h1 {
   font-family: var(--font-display);
-  font-size: 43.52px;
-  font-weight: 850;
+  font-size: 30.65px;
+  font-weight: 700;
   color: var(--navy, var(--text));
   margin: 0 0 6px;
 }
@@ -155,8 +155,8 @@
 
 .admin-users-page__empty h3 {
   font-family: var(--font-display);
-  font-size: 28.16px;
-  font-weight: 850;
+  font-size: 19.83px;
+  font-weight: 700;
   color: var(--navy, var(--text));
   margin: 0 0 8px;
 }

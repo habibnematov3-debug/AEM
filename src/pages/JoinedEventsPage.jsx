@@ -78,10 +78,6 @@ function JoinedEventRow({ participation, status, languageCode, t, onCancel }) {
           {dateText}
           {timeText ? `, ${timeText}` : ''}, {event.location}
         </p>
-        {status === 'going' || status === 'now' ? (
-          <p className="joined-row__hint">{t('joinedEventsPage.passHint')}</p>
-        ) : null}
-        {status === 'waitlist' ? <p className="joined-row__hint">{t('joinedEventsPage.waitlistHint')}</p> : null}
       </div>
 
       <div className="joined-row__actions">
@@ -102,7 +98,7 @@ function JoinedEventRow({ participation, status, languageCode, t, onCancel }) {
   )
 }
 
-function JoinedEventsPage({ currentUser, searchValue = '' }) {
+function JoinedEventsPage({ searchValue = '' }) {
   const { languageCode, t } = useI18n()
   const [participations, setParticipations] = useState([])
   const [isLoading, setIsLoading] = useState(true)
@@ -140,7 +136,7 @@ function JoinedEventsPage({ currentUser, searchValue = '' }) {
     }
   }, [t])
 
-  const { activeRows, pastRows, counts } = useMemo(() => {
+  const { activeRows, pastRows } = useMemo(() => {
     const query = searchValue.trim().toLowerCase()
     const rows = participations
       .filter((participation) => {
@@ -161,22 +157,8 @@ function JoinedEventsPage({ currentUser, searchValue = '' }) {
       .filter(isPast)
       .sort((a, b) => eventStartKey(b.participation.event).localeCompare(eventStartKey(a.participation.event)))
 
-    const totals = { going: 0, waitlist: 0, attended: 0 }
-    participations.forEach((participation) => {
-      const status = getJoinedStatus(participation)
-      if (status === 'going' || status === 'now') totals.going += 1
-      if (status === 'waitlist') totals.waitlist += 1
-      if (status === 'attended') totals.attended += 1
-    })
-
-    return { activeRows: active, pastRows: past, counts: totals }
+    return { activeRows: active, pastRows: past }
   }, [participations, searchValue])
-
-  const summaryChips = [
-    { key: 'going', value: counts.going },
-    { key: 'waitlist', value: counts.waitlist },
-    { key: 'attended', value: counts.attended },
-  ].filter((chip) => chip.value > 0)
 
   async function handleConfirmCancel() {
     if (!pendingCancel) {
@@ -212,12 +194,8 @@ function JoinedEventsPage({ currentUser, searchValue = '' }) {
   return (
     <section className="joined-events-page">
       <PageSEO title={t('joinedEventsPage.title')} description={t('joinedEventsPage.subtitle')} path="/joined-events" />
-      <div className="joined-events-page__intro" data-tour="joined-intro">
-        <p className="joined-events-page__eyebrow">
-          {t('students.welcome', { name: currentUser?.name ?? t('common.defaultStudent') })}
-        </p>
+      <div className="joined-events-page__intro">
         <h1>{t('joinedEventsPage.title')}</h1>
-        <p>{t('joinedEventsPage.subtitle')}</p>
       </div>
 
       {feedback.message ? (
@@ -233,16 +211,6 @@ function JoinedEventsPage({ currentUser, searchValue = '' }) {
         </div>
       ) : null}
 
-      {summaryChips.length ? (
-        <ul className="joined-summary" aria-label={t('joinedEventsPage.summaryLabel')}>
-          {summaryChips.map((chip) => (
-            <li key={chip.key} className={`joined-summary__chip joined-summary__chip--${chip.key}`}>
-              <strong>{chip.value}</strong> {t(`joinedEventsPage.summaryChip.${chip.key}`)}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
       {isLoading ? (
         <div className="joined-events-page__empty">
           <h2>{t('joinedEventsPage.loadingTitle')}</h2>
@@ -250,7 +218,7 @@ function JoinedEventsPage({ currentUser, searchValue = '' }) {
       ) : activeRows.length || pastRows.length ? (
         <div className="joined-lists">
           {activeRows.length ? (
-            <div className="joined-list" data-tour="joined-first-card">
+            <div className="joined-list">
               {activeRows.map(({ participation, status }) => (
                 <JoinedEventRow
                   key={participation.id}

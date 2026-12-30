@@ -31,13 +31,14 @@ import TabBar from './components/TabBar'
 import { LanguageProvider, useI18n } from './i18n/LanguageContext'
 import { getStoredLanguageCode } from './i18n/translations'
 import { signInPath } from './utils/joinIntent'
+import { externalAdminUrl, isAdminSite, publicSiteUrl } from './utils/site'
 import './styles/app.css'
 import './styles/pages.css'
 
-const ONBOARDING_STORAGE_KEY_PREFIX = 'aem-onboarding-v1'
 const NEW_ACCOUNT_WINDOW_MS = 5 * 60 * 1000
 const LandingPage = lazy(() => import('./pages/LandingPage'))
 const AuthPage = lazy(() => import('./pages/AuthPage'))
+const CampusPage = lazy(() => import('./pages/CampusPage'))
 const StudentsPage = lazy(() => import('./pages/StudentsPage'))
 const JoinedEventsPage = lazy(() => import('./pages/JoinedEventsPage'))
 const OrganizerPage = lazy(() => import('./pages/OrganizerPage'))
@@ -48,31 +49,6 @@ const EventCheckInResultPage = lazy(() => import('./pages/EventCheckInResultPage
 const EventDetailsPage = lazy(() => import('./pages/EventDetailsPage'))
 const ProfilePage = lazy(() => import('./pages/ProfilePage'))
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'))
-const OnboardingTour = lazy(() => import('./components/OnboardingTour'))
-
-function getOnboardingStorageKey(user) {
-  if (!user?.id) {
-    return ''
-  }
-
-  return `${ONBOARDING_STORAGE_KEY_PREFIX}:${user.id}:${user.role}`
-}
-
-function hasSeenOnboarding(user) {
-  if (!user?.id || typeof window === 'undefined' || !window.localStorage) {
-    return false
-  }
-
-  return window.localStorage.getItem(getOnboardingStorageKey(user)) === 'done'
-}
-
-function markOnboardingSeen(user) {
-  if (!user?.id || typeof window === 'undefined' || !window.localStorage) {
-    return
-  }
-
-  window.localStorage.setItem(getOnboardingStorageKey(user), 'done')
-}
 
 function LoadingCard() {
   const { t } = useI18n()
@@ -102,8 +78,8 @@ function HomeRoute({ currentUser, authReady, children }) {
   const location = useLocation()
   const redirect = new URLSearchParams(location.search).get('redirect')
 
-  if (currentUser) {
-    return <Navigate to={getDefaultRouteForRole(currentUser.role)} replace />
+  if (currentUser || isAdminSite) {
+    return <Navigate to={isAdminSite ? '/admin' : getDefaultRouteForRole(currentUser.role)} replace />
   }
   // Older links open the sign-in form at "/?redirect=...".
   if (redirect) {
@@ -118,18 +94,10 @@ function HomeRoute({ currentUser, authReady, children }) {
 }
 
 function RequireAuth({ currentUser, authReady, children }) {
-  const { t } = useI18n()
   const location = useLocation()
 
   if (!authReady) {
-    return (
-      <section className="page">
-        <div className="route-card">
-          <h2>{t('common.loadingProfileTitle')}</h2>
-          <p>{t('common.loadingProfileDescription')}</p>
-        </div>
-      </section>
-    )
+    return <LoadingCard />
   }
 
   if (!currentUser) {
@@ -139,19 +107,27 @@ function RequireAuth({ currentUser, authReady, children }) {
   return children
 }
 
+// The admin panel moved to its own address; old links follow it there.
+function LeaveForAdminSite() {
+  const { pathname, search } = useLocation()
+
+  useEffect(() => {
+    window.location.replace(`${externalAdminUrl}${pathname}${search}`)
+  }, [pathname, search])
+
+  return <LoadingCard />
+}
+
 function RequireRole({ currentUser, authReady, allowedRoles, children }) {
   const { t } = useI18n()
   const location = useLocation()
 
+  if (externalAdminUrl) {
+    return <LeaveForAdminSite />
+  }
+
   if (!authReady) {
-    return (
-      <section className="page">
-        <div className="route-card">
-          <h2>{t('common.loadingAccessTitle')}</h2>
-          <p>{t('common.loadingAccessDescription')}</p>
-        </div>
-      </section>
-    )
+    return <LoadingCard />
   }
 
   if (!currentUser) {
@@ -159,6 +135,16 @@ function RequireRole({ currentUser, authReady, allowedRoles, children }) {
   }
 
   if (!allowedRoles.includes(currentUser.role)) {
+    if (isAdminSite) {
+      return (
+        <div className="route-card" role="alert">
+          <h2>{t('adminSite.onlyAdmins')}</h2>
+          <a href={publicSiteUrl} className="button button--primary">
+            {t('adminSite.back')}
+          </a>
+        </div>
+      )
+    }
     return <Navigate to={getDefaultRouteForRole(currentUser.role)} replace />
   }
 
@@ -191,15 +177,15 @@ function App() {
   const [events, setEvents] = useState([])
   const [authReady, setAuthReady] = useState(false)
   const [adminPendingCount, setAdminPendingCount] = useState(0)
-  const [isOnboardingOpen, setIsOnboardingOpen] = useState(false)
   const [notifications, setNotifications] = useState([])
   const [notificationsLoading, setNotificationsLoading] = useState(false)
   const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0)
   const location = useLocation()
-  const isFullWidthPage = location.pathname === '/' || location.pathname === '/auth'
+  const isFullWidthPage = ['/', '/auth', '/campus'].includes(location.pathname)
   const isPublicListPage =
     location.pathname === '/' ||
     location.pathname === '/students' ||
+    location.pathname === '/campus' ||
     /^\/events\/[^/]+$/.test(location.pathname)
   // Which list the current page needs: everyone's events or the organizer's own.
   const eventsScope = location.pathname === '/organizer' ? 'organizer' : isPublicListPage ? 'public' : ''
@@ -209,8 +195,13 @@ function App() {
   const [guestLanguage, setGuestLanguage] = useState(getStoredLanguageCode)
   const eventsLoading = Boolean(eventsScope) && loadedScope !== eventsScope
   const pageEvents = eventsLoading ? [] : events
-  const onboardingRole = currentUser?.role === 'admin' ? 'admin' : 'student'
-  const onboardingStartPath = currentUser ? getDefaultRouteForRole(currentUser.role) : '/students'
+
+  // The admin address must stay out of search results.
+  useEffect(() => {
+    if (!isAdminSite) return
+    const robots = document.querySelector('meta[name="robots"]')
+    robots?.setAttribute('content', 'noindex, nofollow')
+  }, [])
 
   // Pages for visitors set their own title through PageSEO; these do not.
   useEffect(() => {
@@ -276,7 +267,6 @@ function App() {
       return
     }
 
-    setIsOnboardingOpen(false)
     setNotifications([])
     setUnreadNotificationsCount(0)
   }, [currentUser])
@@ -327,28 +317,6 @@ function App() {
       window.clearInterval(refreshIntervalId)
     }
   }, [authReady, currentUser?.id])
-
-  useEffect(() => {
-    if (!authReady || !currentUser || isOnboardingOpen) {
-      return
-    }
-
-    if (location.pathname !== onboardingStartPath || hasSeenOnboarding(currentUser)) {
-      return
-    }
-
-    const timeoutId = window.setTimeout(() => {
-      setIsOnboardingOpen(true)
-    }, 260)
-
-    return () => window.clearTimeout(timeoutId)
-  }, [
-    authReady,
-    currentUser,
-    isOnboardingOpen,
-    location.pathname,
-    onboardingStartPath,
-  ])
 
   useEffect(() => {
     let isMounted = true
@@ -533,14 +501,6 @@ function App() {
     return result
   }
 
-  function handleCloseOnboarding() {
-    if (currentUser) {
-      markOnboardingSeen(currentUser)
-    }
-
-    setIsOnboardingOpen(false)
-  }
-
   async function handleMarkNotificationRead(notificationId) {
     try {
       const result = await markNotificationRead(notificationId)
@@ -575,7 +535,7 @@ function App() {
 
   return (
     <LanguageProvider languageCode={activeLanguageCode}>
-      <div className={currentUser ? 'app-shell app-shell--tabs' : 'app-shell'}>
+      <div className={currentUser && !isAdminSite ? 'app-shell app-shell--tabs' : 'app-shell'}>
         <SkipToMain />
         <ScrollToTop />
         <Header
@@ -633,14 +593,12 @@ function App() {
                   />
                 }
               />
+              <Route path="/campus" element={<CampusPage events={pageEvents} />} />
               <Route
                 path="/joined-events"
                 element={
                   <RequireAuth currentUser={currentUser} authReady={authReady}>
-                    <JoinedEventsPage
-                      currentUser={currentUser}
-                      searchValue={studentSearch}
-                    />
+                    <JoinedEventsPage searchValue={studentSearch} />
                   </RequireAuth>
                 }
               />
@@ -666,7 +624,6 @@ function App() {
                 element={
                   <RequireRole currentUser={currentUser} authReady={authReady} allowedRoles={['admin']}>
                     <AdminPage
-                      currentUser={currentUser}
                       onModerateEvent={handleModerateEvent}
                       onLoadStats={fetchAdminDashboard}
                     />
@@ -726,17 +683,7 @@ function App() {
             </Routes>
           </Suspense>
         </main>
-        {currentUser ? <TabBar currentUser={currentUser} adminPendingCount={adminPendingCount} /> : null}
-        {isOnboardingOpen ? (
-          <Suspense fallback={null}>
-            <OnboardingTour
-              key={`${currentUser?.id ?? 'guest'}-${onboardingRole}`}
-              role={onboardingRole}
-              onClose={handleCloseOnboarding}
-              onComplete={handleCloseOnboarding}
-            />
-          </Suspense>
-        ) : null}
+        {currentUser && !isAdminSite ? <TabBar currentUser={currentUser} adminPendingCount={adminPendingCount} /> : null}
       </div>
     </LanguageProvider>
   )

@@ -2,55 +2,56 @@
 
 /* Light mode tokens */
 :root {
-  /* Brand: the blue and gold of the Ajou University in Tashkent emblem. */
-  --accent: #005bac;
-  --accent-light: #2b86d9;
-  --accent-dark: #00407a;
-  --navy: #0a1f3d;
-  --navy-mid: #0b2a55;
-  --gold: #f2b437;
+  /* Taken from the 3D campus: clear sky, white panels, university blue. */
+  --accent: #1557d6;
+  --accent-light: #5b8df0;
+  --accent-dark: #0f43a8;
+  --navy: #10243f;
+  --navy-mid: #10243f;
+  --gold: #ffb84d;
+  --sky: linear-gradient(180deg, #cfe5f3 0%, #e6f1f8 55%, #f5f9fc 100%);
 
   /* Surfaces */
-  --bg: #eaf1f8;
-  --bg-subtle: #f3f7fb;
+  --bg: #f5f9fc;
+  --bg-subtle: #eef4f9;
   --surface: #ffffff;
-  --surface-strong: #f5f8fc;
+  --surface-strong: #f7fafc;
   --surface-raised: #ffffff;
 
   /* Borders */
-  --border: #cbd9e8;
-  --border-strong: #9fb5cc;
-  --border-subtle: #dfe8f2;
+  --border: #d9e4ed;
+  --border-strong: #aebfce;
+  --border-subtle: #e6eef4;
 
   /* Text */
-  --text: #0a1f3d;
-  --text-2: #435a78;
-  --text-3: #586f8b;
-  --muted: #566d8a;
+  --text: #10243f;
+  --text-2: #4c6078;
+  --text-3: #5f7389;
+  --muted: #566a81;
 
   /* Semantic */
-  --blue: #005bac;
-  --blue-light: #d8e9f9;
-  --green: #0a7558;
-  --green-light: #d3f0e6;
+  --blue: #1557d6;
+  --blue-light: #e4edfd;
+  --green: #0f7a55;
+  --green-light: #dcf3ea;
   --amber: #9a5b00;
   --amber-light: #fdeec9;
-  --red: #b3203f;
-  --red-light: #fbe0e6;
+  --red: #cf3a1b;
+  --red-light: #fdeae5;
 
   /* Shadows */
-  --shadow-sm: 0 1px 2px rgba(10, 31, 61, 0.08);
-  --shadow: 0 2px 6px rgba(10, 31, 61, 0.08);
-  --shadow-md: 0 6px 18px rgba(10, 31, 61, 0.12);
-  --shadow-lg: 0 12px 32px rgba(10, 31, 61, 0.16);
-  --shadow-xl: 0 24px 60px rgba(10, 31, 61, 0.24);
+  --shadow-sm: 0 1px 2px rgba(16, 36, 63, 0.06);
+  --shadow: 0 2px 10px rgba(16, 36, 63, 0.08);
+  --shadow-md: 0 8px 24px rgba(16, 36, 63, 0.1);
+  --shadow-lg: 0 16px 40px rgba(16, 36, 63, 0.14);
+  --shadow-xl: 0 28px 70px rgba(16, 36, 63, 0.2);
 
   /* Radii */
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 10px;
-  --radius-2xl: 12px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 22px;
+  --radius-2xl: 28px;
   --radius-pill: 999px;
 
   /* r- aliases for backward compatibility */
@@ -71,9 +72,9 @@
   --space-12: 48px;
 
   /* Typography */
-  --font-display: 'Sofia Sans Extra Condensed Variable', 'Arial Narrow', sans-serif;
-  --font-sans: 'Sofia Sans Variable', system-ui, sans-serif;
-  --font-body: 'Sofia Sans Variable', system-ui, sans-serif;
+  --font-display: 'Onest Variable', system-ui, sans-serif;
+  --font-sans: 'Onest Variable', system-ui, sans-serif;
+  --font-body: 'Onest Variable', system-ui, sans-serif;
   --font-mono: 'Fira Code', 'Cascadia Code', Consolas, monospace;
 
   /* Animation */
@@ -84,7 +85,7 @@
   --ease: cubic-bezier(0.4, 0, 0.2, 1);
 
   /* Focus ring */
-  --focus-ring: 0 0 0 3px rgba(0, 91, 172, 0.3);
+  --focus-ring: 0 0 0 3px rgba(21, 87, 214, 0.3);
 
   /* Compatibility aliases used across existing styles */
   --bg-alt: var(--surface);
@@ -159,7 +160,7 @@ body {
   font-synthesis-weight: none;
   margin: 0;
   font-family: var(--font-body);
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 400;
   line-height: 1.5;
   color: var(--text);
@@ -185,17 +186,17 @@ p, h1, h2, h3, h4, h5, h6 {
 
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-display);
-  font-weight: 800;
-  line-height: 1;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.025em;
   color: var(--text);
   text-wrap: balance;
 }
 
-/* The condensed face needs size; small headings read better in the text face. */
 h3, h4, h5, h6 {
-  font-family: var(--font-sans);
-  font-weight: 700;
+  font-weight: 650;
   line-height: 1.25;
+  letter-spacing: -0.015em;
 }
 
 a {
@@ -247,7 +248,7 @@ textarea:focus-visible {
 
 /* Selection */
 ::selection {
-  background: rgba(242, 180, 55, 0.5);
+  background: rgba(21, 87, 214, 0.2);
   color: var(--text);
 }
 
@@ -363,8 +364,8 @@ textarea:focus-visible {
   border: 2px solid transparent;
   border-radius: var(--radius-md);
   font-family: var(--font-sans);
-  font-size: 1.05rem;
-  font-weight: 700;
+  font-size: 1rem;
+  font-weight: 600;
   line-height: 1.1;
   text-align: center;
   cursor: pointer;
@@ -377,16 +378,13 @@ textarea:focus-visible {
 .button--primary { background: var(--accent); color: #fff; }
 .button--primary:hover:not(:disabled) { background: var(--accent-dark); }
 
-.button--gold { background: var(--gold); color: var(--navy); }
-.button--gold:hover:not(:disabled) { background: #ffc95a; }
+.button--outline { background: var(--blue-light); color: var(--accent); }
+.button--outline:hover:not(:disabled) { background: #d3e1fb; }
 
-.button--outline { border-color: currentColor; background: transparent; color: var(--accent); }
-.button--outline:hover:not(:disabled) { background: var(--blue-light); }
+.button--white { background: #fff; color: var(--text); box-shadow: var(--shadow); }
+.button--white:hover:not(:disabled) { color: var(--accent); }
 
-.button--on-blue { border-color: rgba(255, 255, 255, 0.55); background: transparent; color: #fff; }
-.button--on-blue:hover:not(:disabled) { border-color: #fff; background: rgba(255, 255, 255, 0.12); }
-
-.button--small { min-height: 42px; padding: 0 16px; font-size: 0.98rem; }
+.button--small { min-height: 42px; padding: 0 16px; font-size: 0.94rem; }
 
 .countdown {
   display: inline-flex;
@@ -403,8 +401,9 @@ textarea:focus-visible {
 
 .countdown__part b {
   font-family: var(--font-display);
-  font-size: 1.9em;
-  font-weight: 850;
+  font-size: 1.35em;
+  font-weight: 700;
+  letter-spacing: -0.03em;
   line-height: 1;
   animation: countRoll 320ms var(--ease-out);
 }

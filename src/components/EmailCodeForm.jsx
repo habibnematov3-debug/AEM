@@ -24,7 +24,7 @@ function ResendButton({ sentAt, disabled, onResend }) {
 }
 
 // Second step of sign-up and of password reset; the reset also asks for the new password.
-function EmailCodeForm({ asksPassword, sentAt, isSubmitting, onType, onSubmit, onResend, onUseOtherEmail }) {
+function EmailCodeForm({ asksPassword, sentAt, isSubmitting, onSubmit, onResend, onUseOtherEmail }) {
   const { t } = useI18n()
   const [code, setCode] = useState('')
   const [password, setPassword] = useState('')
@@ -48,10 +48,7 @@ function EmailCodeForm({ asksPassword, sentAt, isSubmitting, onType, onSubmit, o
             disabled={isSubmitting}
             value={code}
             // Codes are often pasted with spaces, so clean them up instead of limiting the length.
-            onChange={(event) => {
-              onType()
-              setCode(event.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH))
-            }}
+            onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH))}
             // Tapping a rejected code selects it, so the next one replaces it.
             onFocus={(event) => event.target.select()}
             aria-describedby="email-code-hint"
@@ -64,10 +61,7 @@ function EmailCodeForm({ asksPassword, sentAt, isSubmitting, onType, onSubmit, o
           <NewPasswordField
             label={t('auth.newPassword')}
             value={password}
-            onChange={(value) => {
-              onType()
-              setPassword(value)
-            }}
+            onChange={setPassword}
             disabled={isSubmitting}
           />
         ) : null}

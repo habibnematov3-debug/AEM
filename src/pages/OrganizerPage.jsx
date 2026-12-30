@@ -283,17 +283,13 @@ function OrganizerPage({
         path="/organizer"
       />
       <div className="organizer-events-page__topbar">
-        <div className="organizer-events-page__intro" data-tour="organizer-intro">
-          <p className="organizer-events-page__eyebrow">{t('organizerPage.eyebrow')}</p>
+        <div className="organizer-events-page__intro">
           <h1>{t('organizerPage.title')}</h1>
-          <p>{t('organizerPage.subtitle')}</p>
-          <p className="organizer-events-page__note">{t('organizerPage.reviewSummary')}</p>
         </div>
 
         <button
           type="button"
           className="organizer-events-page__create-button"
-          data-tour="organizer-create-event"
           onClick={() => {
             setFormFeedback({ type: '', message: '' })
             setEditingEvent(null)

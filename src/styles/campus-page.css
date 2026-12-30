@@ -1,0 +1,43 @@
+/* Full-screen 3D campus with the list of events that are on it. */
+
+.campus-page { position: relative; height: calc(100dvh - 68px); overflow: hidden; background: var(--sky); }
+.campus-page iframe { display: block; width: 100%; height: 100%; border: 0; }
+
+.campus-page__cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  background: var(--sky);
+  color: var(--text-2);
+  font-weight: 600;
+}
+
+.campus-page__cover img { width: min(900px, 92vw); height: auto; animation: campusWait 1.4s ease-in-out infinite alternate; }
+
+@keyframes campusWait {
+  from { opacity: 0.55; }
+}
+
+.campus-events { position: absolute; top: 16px; left: 16px; display: grid; gap: 8px; width: 278px; max-height: calc(100% - 140px); padding: 4px; overflow-y: auto; scrollbar-width: none; }
+.campus-events::-webkit-scrollbar { display: none; }
+
+.campus-events__item { display: grid; border-radius: 16px; background: #fff; box-shadow: var(--shadow-md); }
+.campus-events__item button { display: grid; gap: 2px; padding: 13px 16px; border: 0; border-radius: 16px; background: none; text-align: left; cursor: pointer; }
+.campus-events__item strong { font-weight: 650; line-height: 1.25; }
+.campus-events__item button span { color: var(--text-2); font-size: 0.92rem; }
+.campus-events__item button:hover strong { color: var(--accent); }
+.campus-events__item .button { margin: 0 12px 12px; animation: fadeIn 200ms ease-out; }
+.campus-events__item--on { box-shadow: 0 0 0 2px var(--accent), var(--shadow-md); }
+
+@media (max-width: 900px) {
+  .campus-page { height: calc(100dvh - 60px); }
+  .app-shell--tabs .campus-page { height: calc(100dvh - 126px - env(safe-area-inset-bottom)); }
+
+  .campus-events { top: 72px; right: 0; left: 0; display: flex; width: auto; max-height: none; padding: 4px 12px 14px; overflow-x: auto; scrollbar-width: none; }
+  .campus-events::-webkit-scrollbar { display: none; }
+  .campus-events__item { flex: 0 0 auto; align-content: start; max-width: 230px; }
+  .campus-events__item button { padding: 10px 14px; }
+}

@@ -62,7 +62,7 @@ function downloadIcs(event, eventUrl) {
   URL.revokeObjectURL(link.href)
 }
 
-function ShareEventPanel({ event }) {
+function ShareEventPanel({ event, withQr = false }) {
   const { languageCode, t } = useI18n()
   const [copied, setCopied] = useState(false)
   const [qrDataUrl, setQrDataUrl] = useState('')
@@ -101,10 +101,9 @@ function ShareEventPanel({ event }) {
   }
 
   return (
-    <section className="share-panel">
-      <h2>{t('share.title')}</h2>
+    <section className="share-panel" aria-label={t('share.title')}>
       <div className="share-panel__buttons">
-        <a className="button button--primary button--small" href={telegramUrl} target="_blank" rel="noopener noreferrer">
+        <a className="button button--outline button--small" href={telegramUrl} target="_blank" rel="noopener noreferrer">
           {t('share.telegram')}
         </a>
         {canNativeShare ? (
@@ -115,27 +114,6 @@ function ShareEventPanel({ event }) {
         <button type="button" className="button button--outline button--small" onClick={handleCopy}>
           {copied ? t('share.copied') : t('share.copy')}
         </button>
-        <button
-          type="button"
-          className="button button--outline button--small"
-          onClick={handleToggleQr}
-          aria-expanded={Boolean(qrDataUrl)}
-        >
-          {qrDataUrl ? t('share.hideQr') : t('share.showQr')}
-        </button>
-      </div>
-
-      {qrDataUrl ? (
-        <div className="share-panel__qr">
-          <img src={qrDataUrl} alt={t('share.qrAlt', { title: event.title })} width="200" height="200" />
-          <a className="button button--outline button--small" href={qrDataUrl} download={`aem-event-${event.id}-qr.png`}>
-            {t('share.downloadQr')}
-          </a>
-        </div>
-      ) : null}
-
-      <h2>{t('share.calendarTitle')}</h2>
-      <div className="share-panel__buttons">
         <a
           className="button button--outline button--small"
           href={googleCalendarUrl(event, eventUrl)}
@@ -147,7 +125,26 @@ function ShareEventPanel({ event }) {
         <button type="button" className="button button--outline button--small" onClick={() => downloadIcs(event, eventUrl)}>
           {t('share.ics')}
         </button>
+        {withQr ? (
+          <button
+            type="button"
+            className="button button--outline button--small"
+            onClick={handleToggleQr}
+            aria-expanded={Boolean(qrDataUrl)}
+          >
+            {qrDataUrl ? t('share.hideQr') : t('share.showQr')}
+          </button>
+        ) : null}
       </div>
+
+      {qrDataUrl ? (
+        <div className="share-panel__qr">
+          <img src={qrDataUrl} alt={t('share.qrAlt', { title: event.title })} width="200" height="200" />
+          <a className="button button--outline button--small" href={qrDataUrl} download={`aem-event-${event.id}-qr.png`}>
+            {t('share.downloadQr')}
+          </a>
+        </div>
+      ) : null}
     </section>
   )
 }

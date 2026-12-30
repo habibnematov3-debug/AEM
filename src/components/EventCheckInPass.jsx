@@ -148,7 +148,6 @@ function EventCheckInPass({ event, holder, printing = false }) {
           <TicketShape
             event={event}
             holder={holder}
-            label={t('eventDetails.ticketTitle')}
             printing={printing}
             code={
               checkedInAt ? (
@@ -166,12 +165,9 @@ function EventCheckInPass({ event, holder, printing = false }) {
               )
             }
           />
-          <p>
-            {checkedInAt ? t('eventDetails.checkInPassCheckedIn') : t('eventDetails.checkInPassDescription')}
-          </p>
           {passData?.token && !checkedInAt ? (
             <p>
-              {qrStatus === 'error' ? t('eventDetails.checkInPassQrError') : t('eventDetails.checkInPassHint')}{' '}
+              {qrStatus === 'error' ? `${t('eventDetails.checkInPassQrError')} ` : ''}
               <button type="button" className="event-pass__copy" onClick={handleCopyLink}>
                 {copyState === 'copied'
                   ? t('eventDetails.checkInPassCopied')

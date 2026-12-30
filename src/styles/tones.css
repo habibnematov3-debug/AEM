@@ -1,0 +1,9 @@
+/* One colour per topic, used for dots, calendar entries and ticket edges. */
+.tone-ajou        { --tone: #1557d6; }
+.tone-night       { --tone: #4a5f78; }
+.tone-pomegranate { --tone: #c92a62; }
+.tone-violet      { --tone: #6741d9; }
+.tone-green       { --tone: #12805c; }
+.tone-gold        { --tone: #a85b00; }
+.tone-brick       { --tone: #c8451b; }
+.tone-teal        { --tone: #0b7285; }

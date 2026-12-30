@@ -5,6 +5,7 @@ import { useI18n } from '../i18n/LanguageContext'
 import { formatDisplayDate } from '../i18n/formatDate'
 import { useWebSocket } from '../hooks/useWebSocket'
 import { signInPath } from '../utils/joinIntent'
+import { externalAdminUrl, isAdminSite, publicSiteUrl } from '../utils/site'
 import LanguageSelect from './LanguageSelect'
 import '../styles/header.css'
 
@@ -119,18 +120,22 @@ function Header({
   const profileImageUrl = currentUser?.profileImageUrl ?? ''
   const profileLabel = currentUser?.name || t('header.profile')
 
-  const navItems = [
-    { to: '/students', label: t('common.events'), tour: 'header-events-nav', active: pathname === '/students' || pathname.startsWith('/events/') },
-    ...(isSignedIn
-      ? [
-          { to: '/joined-events', label: t('header.tabTickets'), tour: 'header-joined-events-nav' },
-          { to: '/organizer', label: t('common.myEvents'), tour: 'header-my-events-nav' },
-        ]
-      : []),
-    ...(isAdmin
-      ? [{ to: '/admin', label: t('common.adminPanel'), tour: 'header-admin-nav', active: pathname.startsWith('/admin'), badge: adminPendingCount }]
-      : []),
-  ]
+  const adminItem = { to: '/admin', label: t('common.adminPanel'), active: pathname === '/admin', badge: adminPendingCount }
+  const navItems = isAdminSite
+    ? isAdmin
+      ? [adminItem, { to: '/admin/users', label: t('common.users') }]
+      : []
+    : [
+        { to: '/students', label: t('common.events'), active: pathname === '/students' || pathname.startsWith('/events/') },
+        { to: '/campus', label: t('header.campus') },
+        ...(isSignedIn
+          ? [
+              { to: '/joined-events', label: t('header.tabTickets') },
+              { to: '/organizer', label: t('common.myEvents') },
+            ]
+          : []),
+        ...(isAdmin ? [{ ...adminItem, active: pathname.startsWith('/admin'), href: externalAdminUrl }] : []),
+      ]
 
   useEffect(() => {
     if (!isNotificationsOpen) {
@@ -171,31 +176,44 @@ function Header({
   return (
     <header className="site-header">
       <div className="site-header__inner">
-        <Link to={isSignedIn ? '/students' : '/'} className="site-header__brand">
+        <Link to={isAdminSite ? '/admin' : isSignedIn ? '/students' : '/'} className="site-header__brand">
           <img src="/logo.png" alt="" width="40" height="40" />
-          <span>{t('common.appName')}</span>
+          <span>{isAdminSite ? 'AEM Admin' : t('common.appName')}</span>
         </Link>
 
         <nav className="site-header__nav" aria-label={t('header.mainNavigation')}>
-          {navItems.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              data-tour={item.tour}
-              className={item.active ?? pathname === item.to ? 'site-header__link site-header__link--active' : 'site-header__link'}
-            >
-              <span>{item.label}</span>
-              {item.badge ? (
-                <span className="site-header__badge" aria-label={t('header.pendingAdminBadge', { count: item.badge })}>
-                  {formatBadge(item.badge)}
-                </span>
-              ) : null}
-            </NavLink>
-          ))}
+          {navItems.map((item) => {
+            const className =
+              item.active ?? pathname === item.to ? 'site-header__link site-header__link--active' : 'site-header__link'
+            const content = (
+              <>
+                <span>{item.label}</span>
+                {item.badge ? (
+                  <span className="site-header__badge" aria-label={t('header.pendingAdminBadge', { count: item.badge })}>
+                    {formatBadge(item.badge)}
+                  </span>
+                ) : null}
+              </>
+            )
+            return item.href ? (
+              <a key={item.to} href={item.href} className={className}>
+                {content}
+              </a>
+            ) : (
+              <NavLink key={item.to} to={item.to} className={className}>
+                {content}
+              </NavLink>
+            )
+          })}
+          {isAdminSite ? (
+            <a href={publicSiteUrl} className="site-header__link">
+              {t('adminSite.back')}
+            </a>
+          ) : null}
         </nav>
 
         {showSearch ? (
-          <form className="site-header__search" role="search" data-tour="header-search" onSubmit={handleSearchSubmit}>
+          <form className="site-header__search" role="search" onSubmit={handleSearchSubmit}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.3 15.3L20 20" />
             </svg>

@@ -1,3 +1,5 @@
+import { externalAdminUrl } from '../utils/site'
+
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://127.0.0.1:8000'
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? ''
 const CURRENT_USER_STORAGE_KEY = 'aem-current-user'
@@ -310,7 +312,7 @@ export function buildAbsoluteCheckInResultUrl(eventId, token) {
 }
 
 export function getDefaultRouteForRole(role) {
-  if (role === 'admin') {
+  if (role === 'admin' && !externalAdminUrl) {
     return '/admin'
   }
 

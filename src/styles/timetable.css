@@ -4,7 +4,7 @@
 .tt-page > * { min-width: 0; }
 .tt-page h1 { margin: 0; font-size: clamp(2rem, 4vw, 2.75rem); line-height: 1.05; letter-spacing: -0.035em; }
 .tt-quiet { color: var(--text-2); }
-.tt-loading { min-height: 480px; border-radius: 22px; background: #e3ecf3; animation: ttWait 1.1s ease-in-out infinite alternate; }
+.tt-loading { display: grid; place-content: center; min-height: 480px; color: var(--text-2); border-radius: 22px; background: #e3ecf3; animation: ttWait 1.1s ease-in-out infinite alternate; }
 
 @keyframes ttWait {
   to { background: #eef4f8; }

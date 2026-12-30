@@ -6,21 +6,28 @@ a change on their side only has to be fixed here.
 """
 
 import json
+import logging
 import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from urllib.request import Request, urlopen
 
 from django.core.cache import cache
+from django.db import DatabaseError, transaction
 from django.utils import timezone
 
+from .models import TimetableCopy
+
+logger = logging.getLogger(__name__)
+
 BASE_URL = 'https://aut.edupage.org/timetable/server'
-TIMEOUT_SECONDS = 12
+TIMEOUT_SECONDS = 8
 MAX_TIMETABLES = 3
-FRESH_KEY = 'edupage-timetable:fresh'
-LAST_GOOD_KEY = 'edupage-timetable:last-good'
-FRESH_SECONDS = 60 * 60
-LAST_GOOD_SECONDS = 7 * 24 * 60 * 60
+# Each server instance also keeps the timetable in memory for a while.
+CACHE_KEY = 'edupage-timetable'
+CACHE_SECONDS = 10 * 60
+COPY_ID = 1
+COPY_FRESH_FOR = timedelta(hours=2)
 
 
 class TimetableUnavailable(Exception):
@@ -179,18 +186,47 @@ def fetch_timetables():
     return timetables
 
 
+def refresh_timetables():
+    """Reads EduPage now and keeps the result for every server instance."""
+    timetables = fetch_timetables()
+    cache.set(CACHE_KEY, timetables, CACHE_SECONDS)
+    try:
+        with transaction.atomic():
+            TimetableCopy.objects.update_or_create(
+                id=COPY_ID, defaults={'timetables': timetables, 'fetched_at': timezone.now()},
+            )
+    except DatabaseError:
+        logger.exception('The timetable copy could not be saved')
+    return timetables
+
+
+def _read_copy():
+    try:
+        with transaction.atomic():
+            return TimetableCopy.objects.filter(id=COPY_ID).first()
+    except DatabaseError:
+        logger.exception('The timetable copy could not be read')
+        return None
+
+
 def get_timetables():
-    """Timetables for the site; the last good copy when EduPage is down."""
-    timetables = cache.get(FRESH_KEY)
+    """Timetables for the site.
+
+    EduPage does not always answer our server, so pages are served from the copy
+    in the database. An hourly job renews it; a request asks EduPage itself only
+    when the copy is missing or that job has not managed to renew it.
+    """
+    timetables = cache.get(CACHE_KEY)
     if timetables is not None:
         return timetables
-    try:
-        timetables = fetch_timetables()
-    except Exception as exc:  # network errors and unknown shapes end the same way
-        last_good = cache.get(LAST_GOOD_KEY)
-        if last_good is not None:
-            return last_good
-        raise TimetableUnavailable from exc
-    cache.set(FRESH_KEY, timetables, FRESH_SECONDS)
-    cache.set(LAST_GOOD_KEY, timetables, LAST_GOOD_SECONDS)
-    return timetables
+
+    copy = _read_copy()
+    if copy is None or timezone.now() - copy.fetched_at > COPY_FRESH_FOR:
+        try:
+            return refresh_timetables()
+        except Exception as exc:  # network errors and unknown shapes end the same way
+            if copy is None:
+                raise TimetableUnavailable from exc
+            logger.warning('EduPage did not answer, the copy of %s is used: %r', copy.fetched_at, exc)
+    cache.set(CACHE_KEY, copy.timetables, CACHE_SECONDS)
+    return copy.timetables

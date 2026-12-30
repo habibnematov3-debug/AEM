@@ -74,7 +74,7 @@ function LoadState({ hasFailed, retry }) {
   if (!hasFailed) {
     return (
       <div className="tt-loading" role="status">
-        <span className="sr-only">{t('common.loadingPage')}</span>
+        {t('common.loadingPage')}
       </div>
     )
   }

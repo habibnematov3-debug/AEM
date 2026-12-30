@@ -4,7 +4,12 @@ from django.core.management.base import BaseCommand
 from django.db import connection, transaction
 import sqlparse
 
-from accounts.core_schema import AUTH_SCHEMA_STATEMENTS, CABINET_SCHEMA_STATEMENTS, SURVEY_SCHEMA_STATEMENTS
+from accounts.core_schema import (
+    AUTH_SCHEMA_STATEMENTS,
+    CABINET_SCHEMA_STATEMENTS,
+    SURVEY_SCHEMA_STATEMENTS,
+    TIMETABLE_SCHEMA_STATEMENTS,
+)
 
 
 class Command(BaseCommand):
@@ -159,7 +164,12 @@ class Command(BaseCommand):
                     'ON admin_audit_logs (created_at DESC)'
                 )
 
-                for statement in (*AUTH_SCHEMA_STATEMENTS, *CABINET_SCHEMA_STATEMENTS, *SURVEY_SCHEMA_STATEMENTS):
+                for statement in (
+                    *AUTH_SCHEMA_STATEMENTS,
+                    *CABINET_SCHEMA_STATEMENTS,
+                    *SURVEY_SCHEMA_STATEMENTS,
+                    *TIMETABLE_SCHEMA_STATEMENTS,
+                ):
                     cursor.execute(statement)
 
         self.stdout.write(self.style.SUCCESS('AEM schema synchronized successfully.'))

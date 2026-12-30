@@ -17,6 +17,7 @@ from django.views.decorators.http import require_http_methods
 from .broadcast_ops import process_due_scheduled_broadcasts
 from .notifications import dispatch_due_event_reminders
 from .surveys import run_daily
+from .timetable import refresh_timetables
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +36,12 @@ def send_event_reminders_cron(request):
 
     sent_count = dispatch_due_event_reminders(hours_ahead=24)
     logger.info('Scheduled event reminders sent: %s', sent_count)
+
+    # The same hourly job renews the timetable, so that no visitor waits for EduPage.
+    try:
+        refresh_timetables()
+    except Exception as exc:  # the site keeps using the copy it has
+        logger.warning('The timetable was not renewed: %r', exc)
     return JsonResponse({'sent_count': sent_count})
 
 

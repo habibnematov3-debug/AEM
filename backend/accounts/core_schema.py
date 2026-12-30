@@ -170,6 +170,19 @@ SURVEY_SCHEMA_STATEMENTS = (
     'ALTER TABLE survey_reminders ENABLE ROW LEVEL SECURITY',
 )
 
+# The last timetable read from EduPage, for all server instances. It has one row.
+TIMETABLE_SCHEMA_STATEMENTS = (
+    """
+    CREATE TABLE IF NOT EXISTS timetable_copies (
+        id SMALLINT PRIMARY KEY,
+        timetables JSONB NOT NULL,
+        fetched_at TIMESTAMPTZ NOT NULL
+    )
+    """,
+    # Closed on Supabase's own API, as below.
+    'ALTER TABLE timetable_copies ENABLE ROW LEVEL SECURITY',
+)
+
 # Email confirmation, password reset, session revocation, super admins and study
 # groups. Shared with the bootstrap_schema command. Every statement is safe to run
 # again, and code from before these columns existed keeps working on a database
@@ -266,6 +279,7 @@ def ensure_core_schema() -> bool:
         *AUTH_SCHEMA_STATEMENTS,
         *CABINET_SCHEMA_STATEMENTS,
         *SURVEY_SCHEMA_STATEMENTS,
+        *TIMETABLE_SCHEMA_STATEMENTS,
     )
 
     try:

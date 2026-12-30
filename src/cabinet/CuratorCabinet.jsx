@@ -101,7 +101,9 @@ function CuratorCabinet({ groups, groupName, onChangeGroup, tab: linkedTab, onCh
           </button>
         </div>
       ) : !members ? (
-        <div className="tt-loading" role="status" aria-label={t('common.loadingPage')} />
+        <div className="tt-loading" role="status">
+          {t('common.loadingPage')}
+        </div>
       ) : tab === 'group' ? (
         <GroupMembers groupName={groupName} members={members} onConfirm={confirm} onRemove={setLeaving} />
       ) : (

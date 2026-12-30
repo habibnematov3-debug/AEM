@@ -133,6 +133,18 @@ class AuthRateLimit(models.Model):
         managed = False
 
 
+class TimetableCopy(models.Model):
+    """The last timetable read from EduPage, one row for all server instances (see timetable.py)."""
+
+    id = models.PositiveSmallIntegerField(primary_key=True)
+    timetables = models.JSONField()
+    fetched_at = models.DateTimeField()
+
+    class Meta:
+        db_table = 'timetable_copies'
+        managed = False
+
+
 class UserSettings(models.Model):
     class Themes(models.TextChoices):
         LIGHT = 'light', 'Light'

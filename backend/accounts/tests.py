@@ -693,8 +693,9 @@ class CronEndpointTests(TestCase):
         response = self.client.get('/api/cron/event-reminders/', HTTP_AUTHORIZATION='Bearer ')
         self.assertEqual(response.status_code, 401)
 
+    @patch('accounts.cron_views.refresh_timetables')
     @patch('accounts.cron_views.dispatch_due_event_reminders', return_value=3)
-    def test_event_reminders_runs_with_valid_secret(self, mocked):
+    def test_event_reminders_runs_with_valid_secret(self, mocked, _refresh):
         response = self.client.get(
             '/api/cron/event-reminders/',
             HTTP_AUTHORIZATION='Bearer test-cron-secret-1234567890',

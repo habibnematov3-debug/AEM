@@ -225,7 +225,7 @@ function TimetablePage({ events, isSignedIn, groupVersion }) {
         </section>
       ) : !timetables ? (
         <div className="tt-loading" role="status">
-          <span className="sr-only">{t('common.loadingPage')}</span>
+          {t('common.loadingPage')}
         </div>
       ) : !timetables.length ? (
         <section className="wall-message">

@@ -127,7 +127,9 @@ function Cabinet({ teacherName, curatorGroups, events }) {
           </button>
         </div>
       ) : !cabinet.data || !timetables ? (
-        <div className="tt-loading" role="status" aria-label={t('common.loadingPage')} />
+        <div className="tt-loading" role="status">
+          {t('common.loadingPage')}
+        </div>
       ) : role === 'professor' ? (
         <ProfessorCabinet {...shared} teacherName={teacherName} />
       ) : (

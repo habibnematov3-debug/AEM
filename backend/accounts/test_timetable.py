@@ -1,10 +1,14 @@
-from datetime import date
+from datetime import date, timedelta
 from unittest.mock import patch
 
 from django.core.cache import cache
-from django.test import SimpleTestCase
+from django.db import DatabaseError, connection
+from django.test import SimpleTestCase, TestCase, override_settings
+from django.utils import timezone
 
 from . import timetable
+from .core_schema import TIMETABLE_SCHEMA_STATEMENTS
+from .models import TimetableCopy
 from .timetable import normalize_timetable, parse_end_date, parse_room
 
 
@@ -110,7 +114,13 @@ class TimetableShapeTests(SimpleTestCase):
         self.assertTrue(result['is_exam'])
 
 
-class TimetableEndpointTests(SimpleTestCase):
+class TimetableEndpointTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        with connection.cursor() as cursor:
+            for statement in TIMETABLE_SCHEMA_STATEMENTS:
+                cursor.execute(statement)
+
     def setUp(self):
         cache.clear()
         self.addCleanup(cache.clear)
@@ -153,10 +163,61 @@ class TimetableEndpointTests(SimpleTestCase):
         self.assertEqual(response.status_code, 503)
         self.assertEqual(response['Cache-Control'], 'no-store')
 
-    def test_last_good_copy_is_used_while_edupage_is_down(self):
+    def age_copy(self, **age):
+        """As if another server instance had read EduPage this long ago."""
+        cache.clear()
+        TimetableCopy.objects.update(fetched_at=timezone.now() - timedelta(**age))
+
+    def test_other_instances_use_the_copy_without_asking_edupage(self):
         with self.edupage(SUMMARY):
             good = self.client.get('/api/timetable/').json()
-        cache.delete(timetable.FRESH_KEY)
-        with patch.object(timetable, '_post', side_effect=KeyError('r')):
+        self.age_copy(minutes=90)
+        with patch.object(timetable, '_post') as post:
             response = self.client.get('/api/timetable/')
         self.assertEqual((response.status_code, response.json()), (200, good))
+        post.assert_not_called()
+
+    def test_old_copy_is_renewed(self):
+        with self.edupage(SUMMARY):
+            self.client.get('/api/timetable/')
+        self.age_copy(hours=3)
+        with self.edupage({**SUMMARY, 'tt_num': '170'}):
+            response = self.client.get('/api/timetable/')
+        self.assertEqual([item['id'] for item in response.json()['timetables']], ['170'])
+        self.assertEqual(TimetableCopy.objects.get().timetables, response.json()['timetables'])
+
+    def test_old_copy_is_used_while_edupage_is_down(self):
+        with self.edupage(SUMMARY):
+            good = self.client.get('/api/timetable/').json()
+        self.age_copy(days=30)
+        for problem in (TimeoutError, KeyError('r')):
+            cache.clear()
+            with patch.object(timetable, '_post', side_effect=problem) as post, self.assertLogs('accounts.timetable', 'WARNING'):
+                responses = [self.client.get('/api/timetable/') for _ in range(2)]
+            self.assertEqual([(item.status_code, item.json()) for item in responses], [(200, good)] * 2)
+            # The next visitor does not wait for EduPage again.
+            self.assertEqual(post.call_count, 1)
+
+    def test_works_without_the_copy_table(self):
+        with (
+            self.edupage(SUMMARY),
+            patch.object(TimetableCopy.objects, 'filter', side_effect=DatabaseError),
+            patch.object(TimetableCopy.objects, 'update_or_create', side_effect=DatabaseError),
+            self.assertLogs('accounts.timetable', 'ERROR'),
+        ):
+            self.assertEqual(self.client.get('/api/timetable/').status_code, 200)
+
+    @override_settings(CRON_SECRET='test-cron-secret-1234567890')
+    @patch('accounts.cron_views.dispatch_due_event_reminders', return_value=3)
+    def test_hourly_job_renews_the_copy(self, _reminders):
+        def run():
+            return self.client.get(
+                '/api/cron/event-reminders/', HTTP_AUTHORIZATION='Bearer test-cron-secret-1234567890',
+            )
+
+        with self.edupage(SUMMARY):
+            self.assertEqual(run().json(), {'sent_count': 3})
+        self.assertEqual(TimetableCopy.objects.get().timetables[0]['id'], '154')
+        with patch.object(timetable, '_post', side_effect=TimeoutError), self.assertLogs('accounts.cron_views', 'WARNING'):
+            self.assertEqual(run().json(), {'sent_count': 3})
+        self.assertEqual(TimetableCopy.objects.get().timetables[0]['id'], '154')

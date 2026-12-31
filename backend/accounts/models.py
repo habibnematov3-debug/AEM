@@ -468,6 +468,9 @@ class GroupPost(models.Model):
     due_on = models.DateField(blank=True, null=True)
     # Homework only: students hand it in on the site.
     takes_answers = models.BooleanField(default=False)
+    # Messages and lesson changes: the site keeps who has seen them.
+    tracks_reads = models.BooleanField(default=False)
+    reminded_on = models.DateField(blank=True, null=True)
     # Lesson changes only: the date of the lesson, and what happens to it.
     lesson_date = models.DateField(blank=True, null=True)
     change = models.JSONField(blank=True, null=True)
@@ -544,6 +547,30 @@ class GroupPostFile(StoredFile):
     class Meta:
         db_table = 'group_post_files'
         managed = False
+
+
+class GroupPostRead(models.Model):
+    """A student has opened a message."""
+
+    id = models.BigAutoField(primary_key=True)
+    post = models.ForeignKey(
+        GroupPost,
+        on_delete=models.CASCADE,
+        related_name='reads',
+        db_column='post_id',
+    )
+    user = models.ForeignKey(
+        AEMUser,
+        on_delete=models.CASCADE,
+        related_name='+',
+        db_column='user_id',
+    )
+    read_at = models.DateTimeField()
+
+    class Meta:
+        db_table = 'group_post_reads'
+        managed = False
+        unique_together = (('post', 'user'),)
 
 
 class TaskAnswer(models.Model):

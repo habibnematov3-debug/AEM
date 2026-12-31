@@ -5,6 +5,9 @@ import { addDays, getFreeRooms, getLessonsOn, getTimetableOn, getWhenText, parse
 
 // How long homework that was not handed in stays among what is to do.
 const OVERDUE_DAYS = 14
+// A message asks for the tutor's attention from the second day, for a month.
+const UNSEEN_FROM = 86_400_000
+const UNSEEN_TILL = 30 * UNSEEN_FROM
 // How far ahead the next lesson is looked for.
 const NEXT_LESSON_DAYS = 21
 
@@ -72,6 +75,14 @@ export function sortMyTasks(tasks, now = new Date()) {
 export function countAnswers(students) {
   const answers = students.map((student) => student.answer).filter(Boolean)
   return { total: students.length, handedIn: answers.length, waiting: answers.filter((answer) => !answer.isChecked).length }
+}
+
+/** The tutor's messages that some students have not opened, though they had a day. */
+export function getUnseenMessages(posts, now = Date.now()) {
+  return posts.filter((post) => {
+    const age = now - new Date(post.createdAt)
+    return post.reads && post.reads.seen < post.reads.total && age >= UNSEEN_FROM && age <= UNSEEN_TILL
+  })
 }
 
 /** [[subject, posts]] in the order of the alphabet. */

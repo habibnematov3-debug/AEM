@@ -5,7 +5,7 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import cabinet, cabinet_files, homework
+from . import cabinet, cabinet_files, homework, reads, tutor_home
 from .cabinet import CabinetError
 from .models import AdminAuditLog, AEMUser, GroupPost, GroupPostFile, TaskAnswerFile
 from .serializers import AdminUserSerializer, CurrentUserSerializer
@@ -103,6 +103,20 @@ class CabinetPostAPIView(CabinetAPIView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
+class PostReaderListAPIView(CabinetPostAPIView):
+    """Who has seen a message; POST reminds the others."""
+
+    http_method_names = ['get', 'post', 'options']
+
+    def get(self, request, post_id):
+        return Response(reads.get_readers(self.get_post(post_id)))
+
+    def post(self, request, post_id):
+        post = self.get_post(post_id)
+        count = reads.remind(post)
+        return Response({'reminded': count, **reads.get_readers(post)})
+
+
 class CabinetFileListAPIView(CabinetAPIView):
     """A one-time address for the browser to send one file to."""
 
@@ -186,6 +200,19 @@ class GroupFeedAPIView(CabinetAPIView):
     def get(self, request):
         posts = homework.serialize_feed(self.user, cabinet.get_feed(self.user))
         return Response({'group': self.user.study_group or '', 'posts': posts})
+
+
+class GroupFeedReadAPIView(CabinetAPIView):
+    """The student has opened these messages."""
+
+    def post(self, request):
+        reads.mark_read(self.user, self.get_data().get('ids'))
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class TutorHomeAPIView(CabinetAPIView):
+    def get(self, request):
+        return Response(tutor_home.get_home(self.user))
 
 
 class CuratorGroupAPIView(CabinetAPIView):

@@ -633,15 +633,36 @@ def get_staff_surveys(user, role):
         return result
 
     groups = cabinet.get_curator_groups(user)
-    asked = Q(is_for_all=True) | Q(id__in=SurveyAudience.objects.filter(group_name__in=groups).values('survey_id'))
-    received = _load(published.filter(asked, role=Roles.ADMIN, closed_at__isnull=True, closes_on__gte=timezone.localdate()))
-    received = list(received.order_by('closes_on', 'id'))
+    received = list(_load(_get_open(_asks_as_university(groups))))
     progress = get_progress(received, set(groups))
     reminded = _get_reminded(received)
     result['other'] = [
         {**serialize(survey), 'groups': _list_groups(survey, progress, reminded)} for survey in received
     ]
     return result
+
+
+def _asks_as_university(groups):
+    asked = SurveyAudience.objects.filter(group_name__in=groups).values('survey_id')
+    return Q(role=Roles.ADMIN) & (Q(is_for_all=True) | Q(id__in=asked))
+
+
+def _get_open(condition):
+    return Survey.objects.filter(
+        condition, published_at__isnull=False, closed_at__isnull=True, closes_on__gte=timezone.localdate(),
+    ).order_by('closes_on', 'id')
+
+
+def get_open_for_tutor(user, groups):
+    """Open surveys that students of these groups have not answered yet."""
+    found = list(_load(_get_open(Q(role=Roles.CURATOR, author=user) | _asks_as_university(groups))))
+    progress = get_progress(found, set(groups))
+    rows = []
+    for survey in found:
+        waiting = sum(asked - answered for answered, asked in progress.get(survey.id, {}).values())
+        if waiting:
+            rows.append({'id': survey.id, 'title': survey.title, 'closes_on': survey.closes_on, 'waiting': waiting})
+    return rows
 
 
 def _get_reminded(surveys):

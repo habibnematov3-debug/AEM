@@ -53,6 +53,9 @@ function normalizePost(raw) {
     // The author gets numbers, a student their own answer.
     counts: raw.answers && { total: raw.answers.total, handedIn: raw.answers.handed_in, waiting: raw.answers.waiting },
     answer: normalizeAnswer(raw.answer),
+    // The same for messages: how many have opened it, or whether this student has.
+    reads: raw.reads && { total: raw.reads.total, seen: raw.reads.seen, canRemind: raw.reads.can_remind },
+    isRead: raw.is_read !== false,
     lessonDate: raw.lesson_date,
     change: raw.change,
     event: raw.event && {
@@ -165,6 +168,40 @@ export async function gradeAnswer(id, { grade, feedback, submittedAt }) {
     body: JSON.stringify({ grade, feedback, submitted_at: submittedAt }),
   })
   return normalizeAnswer(payload.answer)
+}
+
+const normalizeReaders = ({ students, reads, reminded = 0 }) => ({
+  students: students.map((student) => ({ id: student.id, name: student.name, group: student.group, hasSeen: Boolean(student.read_at) })),
+  reads: reads && { total: reads.total, seen: reads.seen, canRemind: reads.can_remind },
+  reminded,
+})
+
+/** Everybody a message was sent to, and whether they have opened it. */
+export async function fetchReaders(postId) {
+  return normalizeReaders(await apiRequest(`/api/cabinet/posts/${postId}/readers/`))
+}
+
+/** Reminds those who have not opened it, once a day. */
+export async function remindReaders(postId) {
+  return normalizeReaders(await apiRequest(`/api/cabinet/posts/${postId}/readers/`, { method: 'POST' }))
+}
+
+export function markPostsRead(ids) {
+  return apiRequest('/api/cabinet/feed/read/', { method: 'POST', body: JSON.stringify({ ids }) })
+}
+
+/** The tutor's first page. */
+export async function fetchTutorHome() {
+  const { groups, surveys, students, changes } = await apiRequest('/api/cabinet/home/')
+  return {
+    groups,
+    surveys: surveys.map(({ closes_on: closesOn, ...survey }) => ({ ...survey, closesOn })),
+    students: students.map((student) => ({
+      ...student,
+      missed: student.missed.map(({ due_on: dueOn, ...task }) => ({ ...task, dueOn })),
+    })),
+    changes: changes.map(normalizePost),
+  }
 }
 
 const groupPath = (name) => `/api/cabinet/groups/${encodeURIComponent(name)}/`

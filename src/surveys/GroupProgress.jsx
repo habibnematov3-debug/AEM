@@ -5,12 +5,12 @@ const MAX_DOTS = 40
 
 /**
  * How many of the people have answered. A group is shown as its people, one dot
- * each; more people than fit in two rows are shown as a bar.
+ * each; more people than fit in two rows are shown as a bar. `text` replaces the
+ * words about answers.
  */
-function GroupProgress({ answered, asked, label }) {
+function GroupProgress({ answered, asked, label, text }) {
   const { t } = useI18n()
   if (!asked) return null
-  const text = t('surveys.progress', { answered, asked })
   return (
     <div className="sv-progress">
       {asked <= MAX_DOTS ? (
@@ -26,7 +26,7 @@ function GroupProgress({ answered, asked, label }) {
       )}
       <span className="sv-progress__text">
         {label ? <strong>{label}</strong> : null}
-        {text}
+        {text ?? t('surveys.progress', { answered, asked })}
       </span>
     </div>
   )

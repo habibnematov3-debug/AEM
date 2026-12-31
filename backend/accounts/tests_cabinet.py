@@ -412,7 +412,7 @@ class CuratorTests(CabinetTestCase):
         event = self.make_event()
         post = self.call('POST', 'cabinet/posts/', self.curator, self.message(event_id=event.id), 201)['post']
         self.assertEqual((post['title'], post['event']['id']), ('Chess', event.id))
-        self.assertEqual(Notification.objects.get(user=self.student).link_url, f'/events/{event.id}')
+        self.assertEqual(Notification.objects.get(user=self.student).link_url, f'/events/{event.id}?post={GroupPost.objects.get().id}')
         waiting = self.make_event(moderation_status=Event.ModerationStatuses.PENDING)
         self.refuse('event_not_found', 'POST', 'cabinet/posts/', self.curator, self.message(event_id=waiting.id))
 

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { downloadFile } from '../api/cabinetApi'
@@ -102,23 +102,54 @@ function getSource(post, isOwn, t, languageCode, hasSubject) {
   return [hasSubject ? post.subject : '', ...parts].filter(Boolean).join(', ')
 }
 
+/** Calls `onSeen` once the element has been on the screen long enough to be noticed. */
+function useSeen(element, onSeen) {
+  useEffect(() => {
+    if (!onSeen) return undefined
+    let timer
+    const observer = new IntersectionObserver(([entry]) => {
+      window.clearTimeout(timer)
+      if (entry.isIntersecting) timer = window.setTimeout(onSeen, 1000)
+    }, { threshold: 0.9 })
+    observer.observe(element.current)
+    return () => {
+      window.clearTimeout(timer)
+      observer.disconnect()
+    }
+  }, [element, onSeen])
+}
+
+/** A title that tells when a student has seen the message. */
+function NewTitle({ onSeen, children }) {
+  const { t } = useI18n()
+  const element = useRef(null)
+  useSeen(element, onSeen)
+  return (
+    <h3 ref={element}>
+      {children}
+      <em className="post__new">{t('cabinet.messages.new')}</em>
+    </h3>
+  )
+}
+
 /**
  * One homework, file set, message or lesson change. `actions` are the author's
  * own buttons, `children` what belongs to homework: the answers to it.
  */
-export function PostCard({ post, isOwn = false, hasSubject = true, actions, children }) {
+export function PostCard({ post, isOwn = false, hasSubject = true, actions, onSeen, children }) {
   const { languageCode, t } = useI18n()
   const special = post.change
     ? describeChange(post, t, languageCode)
     : post.event && { title: t('cabinet.events.invitation', { title: post.title }), details: getEventText(post.event, languageCode) }
   const title = special?.title ?? post.title
   const due = post.dueOn ? getDue(post.dueOn, t, languageCode) : null
+  const heading = post.event ? <Link to={`/events/${post.event.id}`}>{title}</Link> : title
 
   return (
     <li className={due ? 'post post--dated' : 'post'}>
       {due ? <DueDate dueOn={post.dueOn} /> : null}
       <div className="post__main">
-        <h3>{post.event ? <Link to={`/events/${post.event.id}`}>{title}</Link> : title}</h3>
+        {onSeen ? <NewTitle onSeen={onSeen}>{heading}</NewTitle> : <h3>{heading}</h3>}
         {due ? <p className={`post__due post__due--${due.state}`}>{due.text}</p> : null}
         <p className="post__source">
           {special ? `${special.details}, ` : ''}
@@ -179,14 +210,19 @@ export function MaterialList({ materials, isOwn, renderActions }) {
   ))
 }
 
-/** Curator's messages and invitations; students also see lesson changes here. */
-export function MessageList({ messages, isOwn, renderActions }) {
+/**
+ * Curator's messages and invitations; students also see lesson changes here.
+ * `getOnSeen` is for students, `renderReaders` for the author.
+ */
+export function MessageList({ messages, isOwn, renderActions, renderReaders, getOnSeen }) {
   const { t } = useI18n()
   if (!messages.length) return <p className="tt-empty">{t('cabinet.messages.empty')}</p>
   return (
     <ul className="posts">
       {messages.map((post) => (
-        <PostCard key={post.id} post={post} isOwn={isOwn} actions={renderActions?.(post)} />
+        <PostCard key={post.id} post={post} isOwn={isOwn} actions={renderActions?.(post)} onSeen={getOnSeen?.(post)}>
+          {renderReaders?.(post)}
+        </PostCard>
       ))}
     </ul>
   )

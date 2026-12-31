@@ -37,6 +37,9 @@ TEACHER_KINDS = (Kinds.TASK, Kinds.MATERIAL, Kinds.CHANGE)
 # Where on the timetable page students find each kind.
 STUDENT_TABS = {Kinds.TASK: 'tasks', Kinds.MATERIAL: 'files', Kinds.MESSAGE: 'messages'}
 
+# What students find under "messages", with the number of new ones.
+READ_KINDS = (Kinds.MESSAGE, Kinds.CHANGE)
+
 FEED_DAYS = 240
 FEED_LIMIT = 300
 # Gmail refuses messages to more than 100 addresses.
@@ -352,6 +355,8 @@ def save_post(user, data, post=None):
                 if _lesson_key(other) == _lesson_key(post):
                     other.delete()
         post.updated_at = now
+        if is_new:
+            post.tracks_reads = kind in READ_KINDS
         post.save()
         if not is_new:
             post.audience.all().delete()
@@ -406,11 +411,25 @@ def is_reader(post, user):
 
 def get_readers(post):
     """The students it was sent to."""
-    audience = list(post.audience.all())
-    students = AEMUser.objects.filter(
-        is_active=True, study_group__in=[item.group_name for item in audience],
-    ).exclude(id=post.author_id).select_related('settings')
-    return [user for user in students if any(item.includes(user) for item in audience)]
+    return map_readers([post])[post.id]
+
+
+def map_readers(posts):
+    """{post id: the students it was sent to}, in one query for any number of posts."""
+    names = {item.group_name for post in posts for item in post.audience.all()}
+    people = {}
+    for user in AEMUser.objects.filter(is_active=True, study_group__in=names).select_related('settings'):
+        people.setdefault(user.study_group, []).append(user)
+    readers = {}
+    for post in posts:
+        found = {
+            user.id: user
+            for item in post.audience.all()
+            for user in people.get(item.group_name, [])
+            if user.id != post.author_id and item.includes(user)
+        }
+        readers[post.id] = list(found.values())
+    return readers
 
 
 def serialize_files(files):
@@ -500,7 +519,8 @@ def _notice_values(post, language):
 
 def _link(post):
     if post.event_id:
-        return f'/events/{post.event_id}'
+        # The number lets the event page say that the invitation was seen.
+        return f'/events/{post.event_id}?post={post.id}'
     if post.kind == Kinds.CHANGE:
         return '/timetable'
     return f'/timetable?tab={STUDENT_TABS[post.kind]}'
@@ -528,12 +548,18 @@ def notify_person(user, kind, link_url='', **values):
     send_notices([(user, title, message)], link_url)
 
 
-def notify_students(post, kind):
-    students = get_readers(post)
+def tell(post, kind, students):
+    """A notification for these students. Returns {language: (title, message)}."""
     texts = {}
     for language in {get_language(user) for user in students}:
         texts[language] = get_text(kind, language, **_notice_values(post, language))
     send_notices([(user, *texts[get_language(user)]) for user in students], _link(post))
+    return texts
+
+
+def notify_students(post, kind):
+    students = get_readers(post)
+    texts = tell(post, kind, students)
     if post.kind == Kinds.CHANGE and _is_soon(post):
         email_students(students, texts)
 

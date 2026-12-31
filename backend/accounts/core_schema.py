@@ -118,11 +118,25 @@ CABINET_SCHEMA_STATEMENTS = (
     )
     """,
     'CREATE INDEX IF NOT EXISTS idx_task_answer_files_answer ON task_answer_files (answer_id)',
+    # Who has seen a message. Posts from before it was kept stay without readers.
+    'ALTER TABLE group_posts ADD COLUMN IF NOT EXISTS tracks_reads BOOLEAN NOT NULL DEFAULT FALSE',
+    'ALTER TABLE group_posts ADD COLUMN IF NOT EXISTS reminded_on DATE NULL',
+    """
+    CREATE TABLE IF NOT EXISTS group_post_reads (
+        id BIGSERIAL PRIMARY KEY,
+        post_id BIGINT NOT NULL REFERENCES group_posts (id) ON DELETE CASCADE,
+        user_id BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        read_at TIMESTAMPTZ NOT NULL,
+        CONSTRAINT uq_group_post_reads UNIQUE (post_id, user_id)
+    )
+    """,
+    'CREATE INDEX IF NOT EXISTS idx_group_post_reads_user ON group_post_reads (user_id)',
     # Closed on Supabase's own API, as below.
     'ALTER TABLE group_curators ENABLE ROW LEVEL SECURITY',
     'ALTER TABLE group_posts ENABLE ROW LEVEL SECURITY',
     'ALTER TABLE group_post_audience ENABLE ROW LEVEL SECURITY',
     'ALTER TABLE group_post_files ENABLE ROW LEVEL SECURITY',
+    'ALTER TABLE group_post_reads ENABLE ROW LEVEL SECURITY',
     'ALTER TABLE task_answers ENABLE ROW LEVEL SECURITY',
     'ALTER TABLE task_answer_files ENABLE ROW LEVEL SECURITY',
     NOTIFICATION_TYPES_STATEMENT,

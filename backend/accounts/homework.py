@@ -7,7 +7,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
-from . import cabinet_files
+from . import cabinet_files, reads
 from .cabinet import (
     CabinetError,
     Kinds,
@@ -16,6 +16,7 @@ from .cabinet import (
     get_author_name,
     get_readers,
     is_reader,
+    map_readers,
     notify_person,
     require_teacher,
     serialize_files,
@@ -154,12 +155,12 @@ def get_roster(task):
 
 
 def serialize_own_posts(posts):
-    """For the author: homework says how many have handed it in and how many wait for a grade."""
+    """For the author: homework says how many have handed it in and how many wait
+    for a grade, a message how many have seen it."""
     tasks = [post for post in posts if post.takes_answers]
-    people = {}
-    names = {item.group_name for task in tasks for item in task.audience.all()}
-    for user in AEMUser.objects.filter(is_active=True, study_group__in=names):
-        people.setdefault(user.study_group, []).append(user)
+    messages = [post for post in posts if post.tracks_reads]
+    readers = map_readers(tasks + messages)
+    seen = reads.get_seen(messages)
     answered, waiting = {}, {}
     for task_id, user_id, checked_at in TaskAnswer.objects.filter(post__in=tasks).values_list(
         'post_id', 'user_id', 'checked_at',
@@ -169,17 +170,13 @@ def serialize_own_posts(posts):
 
     result = []
     for post in posts:
-        row = {**serialize_post(post), 'answers': None}
+        row = {**serialize_post(post), 'answers': None, 'reads': None}
+        if post.tracks_reads:
+            row['reads'] = reads.count_reads(post, readers[post.id], seen[post.id])
         if post.takes_answers:
             handed_in = answered.get(post.id, set())
-            readers = {
-                user.id
-                for item in post.audience.all()
-                for user in people.get(item.group_name, [])
-                if user.id != post.author_id and item.includes(user)
-            }
             row['answers'] = {
-                'total': len(readers | handed_in),
+                'total': len({user.id for user in readers[post.id]} | handed_in),
                 'handed_in': len(handed_in),
                 'waiting': waiting.get(post.id, 0),
             }
@@ -188,7 +185,8 @@ def serialize_own_posts(posts):
 
 
 def serialize_feed(user, posts):
-    """For a student: homework comes with their own answer."""
+    """For a student: homework comes with their own answer, messages say whether they are new."""
+    read = reads.get_read_ids(user, posts)
     ids = [post.id for post in posts if post.takes_answers]
     answers = {answer.post_id: serialize_answer(answer) for answer in get_answers(user=user, post__in=ids)}
-    return [{**serialize_post(post), 'answer': answers.get(post.id)} for post in posts]
+    return [{**serialize_post(post), 'answer': answers.get(post.id), 'is_read': post.id in read} for post in posts]

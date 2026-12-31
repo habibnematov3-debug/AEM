@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 
+import { markPostsRead } from '../api/cabinetApi'
 import { useI18n } from '../i18n/LanguageContext'
 import { getLanguageLocale } from '../i18n/translations'
 import {
@@ -128,6 +129,12 @@ function EventDetailsPage({
     }
     // Signing in changes what the server says about this event (joined, liked).
   }, [currentUser?.id, eventId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The notification of a tutor's invitation leads here: the tutor sees it was opened.
+  const invitationId = Number(new URLSearchParams(location.search).get('post'))
+  useEffect(() => {
+    if (currentUser?.id && invitationId) markPostsRead([invitationId]).catch(() => {})
+  }, [currentUser?.id, invitationId])
 
   const finishJoinIntent = useEffectEvent(() => {
     const isJoinable =

@@ -90,7 +90,7 @@ function LessonPeople({ lesson, kind }) {
 }
 
 /** What a professor changed about this lesson. */
-function LessonChange({ lesson }) {
+export function LessonChange({ lesson }) {
   const { languageCode, t } = useI18n()
   if (!lesson.change) return null
   const { type, to } = lesson.change.change

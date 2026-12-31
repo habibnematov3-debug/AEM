@@ -10,12 +10,14 @@ import { getErrorText } from '../utils/cabinet'
 import FormWindow from './FormWindow'
 import GroupEvents from './GroupEvents'
 import GroupMembers from './GroupMembers'
+import MessageReaders from './MessageReaders'
 import PostForm from './PostForm'
+import TutorHome from './TutorHome'
 
-const TABS = ['group', 'messages', 'surveys', 'events']
+const TABS = ['home', 'group', 'messages', 'surveys', 'events']
 
-/** The people, messages and events of one group. */
-function CuratorCabinet({ groups, groupName, onChangeGroup, tab: linkedTab, onChangeTab, surveyId, onOpenSurvey, timetables, events, cabinet, renderOwnActions, say }) {
+/** The first page for all groups of a tutor; the people, messages and events of one. */
+function CuratorCabinet({ groups, groupName, onChangeGroup, onOpenGroup, tab: linkedTab, onChangeTab, postId, onOpenMessage, surveyId, onOpenSurvey, timetables, events, cabinet, renderOwnActions, say }) {
   const { t } = useI18n()
   const { posts, memberCounts } = cabinet.data
   const [loaded, setLoaded] = useState({ groupName: '', members: null })
@@ -23,7 +25,8 @@ function CuratorCabinet({ groups, groupName, onChangeGroup, tab: linkedTab, onCh
   const [form, setForm] = useState(null)
   const [invited, setInvited] = useState(null)
   const [leaving, setLeaving] = useState(null)
-  const tab = TABS.includes(linkedTab) ? linkedTab : 'group'
+  const tab = TABS.includes(linkedTab) ? linkedTab : 'home'
+  const isAboutAll = tab === 'home' || tab === 'surveys'
   const members = loaded.groupName === groupName ? loaded.members : null
 
   const load = useCallback(() => {
@@ -54,8 +57,7 @@ function CuratorCabinet({ groups, groupName, onChangeGroup, tab: linkedTab, onCh
 
   return (
     <>
-      {/* Surveys are about all of the curator's groups at once. */}
-      {groups.length > 1 && tab !== 'surveys' ? (
+      {groups.length > 1 && !isAboutAll ? (
         <div className="cab-chips" role="group" aria-label={t('cabinet.group.pick')}>
           {groups.map((name) => (
             <button key={name} type="button" aria-pressed={name === groupName} onClick={() => onChangeGroup(name)}>
@@ -72,7 +74,7 @@ function CuratorCabinet({ groups, groupName, onChangeGroup, tab: linkedTab, onCh
           onChange={onChangeTab}
           tabs={TABS.map((value) => ({ value, label: t(`cabinet.tabs.${value}`) }))}
         />
-        {tab === 'messages' ? (
+        {tab === 'messages' || tab === 'home' ? (
           <button type="button" className="button button--primary" onClick={() => setForm({})}>
             {t('cabinet.messages.add')}
           </button>
@@ -89,10 +91,19 @@ function CuratorCabinet({ groups, groupName, onChangeGroup, tab: linkedTab, onCh
         )}
       </div>
 
-      {tab === 'surveys' ? (
+      {tab === 'home' ? (
+        <TutorHome groups={groups} posts={posts} timetables={timetables} onOpenGroup={onOpenGroup} onOpenMessage={onOpenMessage} onOpenSurvey={onOpenSurvey} />
+      ) : tab === 'surveys' ? (
         <SurveyDesk role="curator" audience={audience} memberCounts={memberCounts} openId={surveyId} onOpen={onOpenSurvey} say={say} />
       ) : tab === 'messages' ? (
-        <MessageList messages={messages} isOwn renderActions={(post) => renderOwnActions(post, post.event ? null : () => setForm({ post }))} />
+        <MessageList
+          messages={messages}
+          isOwn
+          renderActions={(post) => renderOwnActions(post, post.event ? null : () => setForm({ post }))}
+          renderReaders={(post) =>
+            post.reads?.total ? <MessageReaders post={post} isLinked={String(post.id) === postId} onReads={cabinet.setReads} say={say} /> : null
+          }
+        />
       ) : hasFailed ? (
         <div className="tt-empty" role="alert">
           <p>{t('cabinet.errors.failed')}</p>
@@ -115,7 +126,7 @@ function CuratorCabinet({ groups, groupName, onChangeGroup, tab: linkedTab, onCh
           kind="message"
           post={form.post}
           teaching={[{ subject: '', groups: audience }]}
-          startGroups={[groupName]}
+          startGroups={tab === 'home' ? groups : [groupName]}
           timetables={timetables}
           memberCounts={memberCounts}
           onSave={save}

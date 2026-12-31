@@ -43,10 +43,12 @@ export function useCabinet() {
     [reload],
   )
 
-  /** Numbers of a homework that changed while its answers were open. */
-  const setCounts = useCallback((id, counts) => {
-    setData((current) => ({ ...current, posts: current.posts.map((post) => (post.id === id ? { ...post, counts } : post)) }))
+  const change = useCallback((id, values) => {
+    setData((current) => ({ ...current, posts: current.posts.map((post) => (post.id === id ? { ...post, ...values } : post)) }))
   }, [])
+  /** Numbers of a homework or a message that changed while it was open. */
+  const setCounts = useCallback((id, counts) => change(id, { counts }), [change])
+  const setReads = useCallback((id, reads) => change(id, { reads }), [change])
 
-  return { data, hasFailed, reload, save, remove, setCounts }
+  return { data, hasFailed, reload, save, remove, setCounts, setReads }
 }

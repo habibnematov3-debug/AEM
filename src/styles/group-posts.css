@@ -24,6 +24,7 @@
 .post__main > * { margin: 0; min-width: 0; }
 .post h3 { font-size: 1.12rem; font-weight: 650; line-height: 1.3; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .post h3 a:hover { color: var(--accent); }
+.post__new { display: inline-block; margin-left: 10px; padding: 1px 9px; border-radius: 8px; background: var(--accent); color: #fff; font-size: 0.82rem; font-style: normal; font-weight: 600; letter-spacing: 0; vertical-align: 2px; }
 .post__due { width: fit-content; color: var(--text-2); font-weight: 600; }
 .post__due--soon { color: #8a5200; }
 .post__source { color: var(--text-2); font-size: 0.95rem; overflow-wrap: anywhere; }

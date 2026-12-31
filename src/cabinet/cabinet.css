@@ -20,6 +20,61 @@
 .cab-panel__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; }
 .cab-notify { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 12px 12px 18px; border-radius: 14px; background: var(--amber-light); color: #6b4000; font-weight: 600; }
 
+/* The tutor's first page: what to do and the students, today's lessons beside them */
+.home { display: grid; grid-template: auto 1fr / minmax(0, 1.35fr) minmax(0, 1fr); align-items: start; gap: 18px; }
+.home__lessons { grid-area: 1 / 2 / span 2; }
+.home .cab-panel { gap: 12px; }
+.home-calm { margin: 0; color: var(--text-2); }
+.home-list, .home-students, .home-day ol, .home-why ul { margin: 0; padding: 0; list-style: none; }
+.home-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 0; }
+.home-list li + li, .home-students > li + li { border-top: 1px solid var(--border-subtle); }
+.home-list li:last-child { padding-bottom: 0; }
+.home-list div { display: grid; gap: 2px; min-width: 0; }
+.home-list strong { font-weight: 620; overflow-wrap: anywhere; }
+.home-list span { color: var(--text-2); font-size: 0.95rem; }
+.home-list .button { flex: none; }
+
+.home-day + .home-day { padding-top: 14px; border-top: 1px solid var(--border-subtle); }
+.home-day h3 { margin: 0 0 8px; font-size: 1rem; font-weight: 650; }
+.home-day h3 a:hover { color: var(--accent); }
+.home-day p { margin: 0; }
+.home-day ol { display: grid; gap: 10px; }
+.home-day li { display: grid; grid-template-columns: 3.4em minmax(0, 1fr); gap: 0 8px; }
+.home-day time { font-weight: 650; font-variant-numeric: tabular-nums; }
+.home-day li div { display: grid; justify-items: start; gap: 1px; min-width: 0; }
+.home-day li strong { font-weight: 600; overflow-wrap: anywhere; }
+.home-day li div > span:not(.tt-change) { color: var(--text-2); font-size: 0.95rem; }
+.home-day li em { margin-left: 8px; color: var(--accent); font-size: 0.92rem; font-style: normal; font-weight: 650; }
+.home-day .is-off strong { color: var(--text-2); text-decoration: line-through; }
+
+.home-students summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 12px 0; list-style: none; cursor: pointer; }
+.home-students summary::-webkit-details-marker { display: none; }
+.home-students summary strong { font-weight: 620; overflow-wrap: anywhere; }
+.home-students summary:hover strong { color: var(--accent); }
+.home-students small { color: var(--text-2); font-size: 0.92rem; font-weight: 500; }
+.home-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.home-tags em { padding: 3px 10px; border-radius: 8px; background: var(--bg-subtle); color: var(--text-2); font-size: 0.92rem; font-style: normal; font-weight: 550; }
+.home-tags .is-late { background: var(--amber-light); color: #6b4000; }
+.home-why { display: grid; justify-items: start; gap: 8px; padding: 0 0 16px; }
+.home-why ul { display: grid; gap: 6px; }
+.home-why small { display: block; }
+.home-why p { margin: 0; color: var(--text-2); }
+.home-why a { color: var(--accent); font-weight: 600; }
+.home-more { justify-self: start; margin-left: -6px; }
+
+/* Who has opened a message */
+.post:has(.readers) { scroll-margin-top: 90px; }
+.readers { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border-subtle); }
+.readers summary { list-style: none; cursor: pointer; }
+.readers summary::-webkit-details-marker { display: none; }
+.readers summary .sv-progress__text::after { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 0 3px 10px; border: solid var(--text-3); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.readers[open] summary .sv-progress__text::after { margin-bottom: -1px; transform: rotate(225deg); }
+.readers__names { margin-top: 16px; }
+.readers__names h4 { margin: 0 0 6px; font-size: 1rem; font-weight: 650; }
+.readers__names small { color: var(--text-2); font-weight: 500; }
+.readers__names ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 4px 20px; margin: 0; padding: 0; list-style: none; }
+.readers__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 12px; }
+
 /* People of a group */
 .cab-members { margin: 0; padding: 0; list-style: none; }
 .cab-members li { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; align-items: center; gap: 6px 20px; padding: 12px 0; border-top: 1px solid var(--border-subtle); }
@@ -147,6 +202,9 @@
   .cab-field__row > .cab-field--wide { flex-basis: 100%; }
   .cab-field__row > .cab-field :is(input[type='date'], select) { width: 100%; min-width: 0; padding-inline: 10px; }
   .cab-panel { padding: 18px 16px; }
+  .home { grid-template: none / minmax(0, 1fr); gap: 14px; }
+  .home__lessons { grid-area: auto; }
+  .home-list li { flex-wrap: wrap; }
   .check { grid-template-columns: minmax(0, 1fr); padding: 16px; }
   .cab-members li { grid-template-columns: minmax(0, 1fr); padding: 14px 0 8px; }
   .cab-members__actions { justify-content: flex-start; margin-left: -6px; }

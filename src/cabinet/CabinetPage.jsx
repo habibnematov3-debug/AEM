@@ -92,14 +92,18 @@ function Cabinet({ teacherName, curatorGroups, events }) {
       window.scrollTo(0, 0)
     },
     surveyId: searchParams.get('survey') ?? '',
+    postId: searchParams.get('post') ?? '',
+    onOpenMessage: (post) => go({ tab: 'messages', group: post.audience[0].name, post: post.id }, { isStep: true }),
     onOpenSurvey: (survey) => go({ tab: 'surveys', ...(survey ? { survey } : {}) }, { isStep: true }),
   }
+
+  const isAboutAll = ['home', 'surveys', null].includes(shared.tab)
 
   return (
     <>
       <header className="tt-head">
-        {/* Surveys go to any of the tutor's groups, the other sections show one. */}
-        <h1>{role === 'professor' ? teacherName : shared.tab === 'surveys' ? curatorGroups.join(', ') : groupName}</h1>
+        {/* The first page and surveys are about all of the tutor's groups, the other sections show one. */}
+        <h1>{role === 'professor' ? teacherName : isAboutAll ? curatorGroups.join(', ') : groupName}</h1>
         {isBoth ? (
           <div className="segmented tt-head__actions" role="group" aria-label={t('cabinet.roles')}>
             {['professor', 'curator'].map((item) => (
@@ -134,7 +138,7 @@ function Cabinet({ teacherName, curatorGroups, events }) {
       ) : role === 'professor' ? (
         <ProfessorCabinet {...shared} teacherName={teacherName} />
       ) : (
-        <CuratorCabinet {...shared} groups={curatorGroups} groupName={groupName} onChangeGroup={(group) => go({ group, tab: shared.tab ?? 'group' })} />
+        <CuratorCabinet {...shared} groups={curatorGroups} groupName={groupName} onChangeGroup={(group) => go({ group, tab: shared.tab })} onOpenGroup={(group) => go({ group, tab: 'group' }, { isStep: true })} />
       )}
 
       {leaving ? (

@@ -1,0 +1,232 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+
+import { fetchTutorHome } from '../api/cabinetApi'
+import { LessonChange } from '../components/WeekView'
+import { formatDisplayDate } from '../i18n/formatDate'
+import { useI18n } from '../i18n/LanguageContext'
+import { getUnseenMessages } from '../utils/cabinet'
+import { toDateKey } from '../utils/eventTime'
+import { getClosingText } from '../utils/surveys'
+import { applyChanges, getLessonsOn, isLessonOff, parseDateKey, toMinutes } from '../utils/timetable'
+
+const SHORT_LIST = 8
+
+/** What waits for the tutor: one line and one button each. */
+function Todo({ items }) {
+  const { t } = useI18n()
+  return (
+    <section className="cab-panel home__todo">
+      <h2>{t('cabinet.home.todo')}</h2>
+      {items.length ? (
+        <ul className="home-list">
+          {items.map((item) => (
+            <li key={item.key}>
+              <div>
+                <strong>{item.title}</strong>
+                <span>{item.text}</span>
+              </div>
+              <button type="button" className="button button--outline button--small" onClick={item.onClick}>
+                {item.action}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="home-calm">{t('cabinet.home.calm')}</p>
+      )}
+    </section>
+  )
+}
+
+function Lessons({ timetables, groups, changes }) {
+  const { languageCode, t } = useI18n()
+  const now = new Date()
+  const today = toDateKey(now)
+  const minutes = now.getHours() * 60 + now.getMinutes()
+  const isNow = (lesson) => !isLessonOff(lesson) && toMinutes(lesson.start) <= minutes && minutes < toMinutes(lesson.end)
+  const days = groups.map((name) => ({
+    name,
+    lessons: applyChanges(getLessonsOn(timetables, today, { kind: 'group', name }), changes.filter((post) => post.audience.some((item) => item.name === name)), today).sort(
+      (a, b) => a.start.localeCompare(b.start),
+    ),
+  }))
+  return (
+    <section className="cab-panel home__lessons">
+      <h2>{t('cabinet.today.title', { date: formatDisplayDate(now, languageCode, { day: 'numeric', month: 'long' }) })}</h2>
+      {days.map(({ name, lessons }) => (
+        <div key={name} className="home-day">
+          <h3>
+            <Link to={`/timetable?${new URLSearchParams({ group: name })}`}>{name}</Link>
+          </h3>
+          {lessons.length ? (
+            <ol>
+              {lessons.map((lesson) => (
+                <li key={`${lesson.start} ${lesson.subject} ${lesson.rooms} ${lesson.isMoved}`} className={isLessonOff(lesson) ? 'is-off' : undefined}>
+                  <time>{lesson.start}</time>
+                  <div>
+                    <strong>
+                      {lesson.subject}
+                      {isNow(lesson) ? <em>{t('timetable.now')}</em> : null}
+                    </strong>
+                    <span>{[lesson.rooms.join(', '), lesson.teachers.join(', ')].filter(Boolean).join(', ')}</span>
+                    <LessonChange lesson={lesson} />
+                  </div>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className="tt-quiet">{t('cabinet.home.noLessons')}</p>
+          )}
+        </div>
+      ))}
+    </section>
+  )
+}
+
+function Student({ student, hasGroup }) {
+  const { languageCode, t } = useI18n()
+  const { missed, unseen } = student
+  const getDate = (key) => formatDisplayDate(parseDateKey(key), languageCode, { day: 'numeric', month: 'long' })
+  return (
+    <li>
+      <details>
+        <summary>
+          <strong>
+            {student.name}
+            {hasGroup ? <small> {student.group}</small> : null}
+          </strong>
+          <span className="home-tags">
+            {missed.length ? <em className="is-late">{t('cabinet.home.missed', { count: missed.length })}</em> : null}
+            {unseen.length ? <em>{t('cabinet.home.unseen', { count: unseen.length })}</em> : null}
+          </span>
+        </summary>
+        <div className="home-why">
+          {missed.length ? (
+            <ul>
+              {missed.map((task) => (
+                <li key={`${task.title} ${task.dueOn} ${task.subject}`}>
+                  {task.title}
+                  <small>{[t('cabinet.due.by', { date: getDate(task.dueOn) }), task.subject].join(', ')}</small>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {unseen.length ? (
+            <p>
+              {t('cabinet.home.unseenList')}: {unseen.map((post) => post.title).join(', ')}
+            </p>
+          ) : null}
+          <a href={`mailto:${student.email}`}>{student.email}</a>
+        </div>
+      </details>
+    </li>
+  )
+}
+
+/** Students with homework not handed in or messages not opened, the worst first. */
+function Students({ students, groups }) {
+  const { t } = useI18n()
+  const [group, setGroup] = useState('')
+  const [isAll, setIsAll] = useState(false)
+  const inGroup = students.filter((student) => !group || student.group === group)
+  const shown = isAll ? inGroup : inGroup.slice(0, SHORT_LIST)
+
+  return (
+    <section className="cab-panel home__students">
+      <div className="cab-panel__head">
+        <h2>{t('cabinet.home.students')}</h2>
+        {groups.length > 1 && students.length ? (
+          <div className="cab-chips" role="group" aria-label={t('cabinet.group.pick')}>
+            {['', ...groups].map((name) => (
+              <button key={name} type="button" aria-pressed={group === name} onClick={() => setGroup(name)}>
+                {name || t('cabinet.home.allGroups')}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+      {shown.length ? (
+        <ul className="home-students">
+          {shown.map((student) => (
+            <Student key={student.id} student={student} hasGroup={groups.length > 1 && !group} />
+          ))}
+        </ul>
+      ) : (
+        <p className="home-calm">{t('cabinet.home.allGood')}</p>
+      )}
+      {inGroup.length > shown.length ? (
+        <button type="button" className="cab-link home-more" onClick={() => setIsAll(true)}>
+          {t('cabinet.home.more', { count: inGroup.length - shown.length })}
+        </button>
+      ) : null}
+    </section>
+  )
+}
+
+/** The tutor's first page: what to do, today's lessons and who needs a word. */
+function TutorHome({ groups, posts, timetables, onOpenGroup, onOpenMessage, onOpenSurvey }) {
+  const { languageCode, t } = useI18n()
+  const [home, setHome] = useState(null)
+  const [hasFailed, setHasFailed] = useState(false)
+
+  const load = useCallback(() => {
+    setHasFailed(false)
+    fetchTutorHome()
+      .then(setHome)
+      .catch(() => setHasFailed(true))
+  }, [])
+  useEffect(() => {
+    fetchTutorHome()
+      .then(setHome)
+      .catch(() => setHasFailed(true))
+  }, [])
+
+  if (hasFailed) {
+    return (
+      <div className="tt-empty" role="alert">
+        <p>{t('cabinet.errors.failed')}</p>
+        <button type="button" className="button button--outline button--small" onClick={load}>
+          {t('common.retry')}
+        </button>
+      </div>
+    )
+  }
+  if (!home) return <div className="tt-loading" role="status" aria-label={t('common.loadingPage')} />
+
+  const items = [
+    ...home.groups
+      .filter((group) => group.unconfirmed)
+      .map((group) => ({
+        key: `group ${group.name}`,
+        title: t('cabinet.home.newStudents', { group: group.name }),
+        text: t('cabinet.group.unconfirmed', { count: group.unconfirmed }),
+        action: t('cabinet.home.check'),
+        onClick: () => onOpenGroup(group.name),
+      })),
+    ...getUnseenMessages(posts).map((post) => ({
+      key: `post ${post.id}`,
+      title: post.title,
+      text: t('cabinet.home.notOpened', { count: post.reads.total - post.reads.seen }),
+      action: t('cabinet.home.who'),
+      onClick: () => onOpenMessage(post),
+    })),
+    ...home.surveys.map((survey) => ({
+      key: `survey ${survey.id}`,
+      title: survey.title,
+      text: `${t('cabinet.home.notAnswered', { count: survey.waiting })} ${getClosingText({ ...survey, state: 'open' }, t, languageCode)}.`,
+      action: t('cabinet.home.who'),
+      onClick: () => onOpenSurvey(survey.id),
+    })),
+  ]
+
+  return (
+    <div className="home">
+      <Todo items={items} />
+      <Lessons timetables={timetables} groups={groups} changes={home.changes} />
+      <Students students={home.students} groups={groups} />
+    </div>
+  )
+}
+
+export default TutorHome

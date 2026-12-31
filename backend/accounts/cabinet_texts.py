@@ -63,6 +63,11 @@ _TEXTS = {
         'ru': ('Тьютор приглашает: {title}', '{when}, {place}. {body}'),
         'uz': ('Tutor taklif qildi: {title}', '{when}, {place}. {body}'),
     },
+    'message_reminder': {
+        'en': ('You have not opened this yet: {title}', '{author}. {body}'),
+        'ru': ('Вы ещё не открыли: {title}', '{author}. {body}'),
+        'uz': ('Hali ochmagan e’loningiz: {title}', '{author}. {body}'),
+    },
     'left_group': {
         'en': ('Choose your group again', 'The tutor of {group} removed you from the group list.'),
         'ru': ('Выберите группу заново', 'Тьютор группы {group} убрал вас из списка.'),

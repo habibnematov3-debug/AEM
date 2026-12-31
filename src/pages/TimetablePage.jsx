@@ -105,7 +105,7 @@ function GroupSection({ tab, feed }) {
   if (!feed.isLoaded) return <div className="tt-loading" role="status" aria-label={t('common.loadingPage')} />
   if (tab === 'tasks') return <MyTasks tasks={posts.filter((post) => post.kind === 'task')} onAnswer={feed.setAnswer} />
   if (tab === 'files') return <MaterialList materials={posts.filter((post) => post.kind === 'material')} />
-  return <MessageList messages={posts.filter((post) => post.kind === 'message' || post.kind === 'change')} />
+  return <MessageList messages={posts.filter((post) => post.kind === 'message' || post.kind === 'change')} getOnSeen={feed.getOnSeen} />
 }
 
 function Schedule({ timetables, selection, myGroup, isSignedIn, groupVersion, tutor, events, onFind }) {
@@ -172,7 +172,7 @@ function Schedule({ timetables, selection, myGroup, isSignedIn, groupVersion, tu
             { value: 'timetable', label: t('cabinet.tabs.timetable') },
             { value: 'tasks', label: t('cabinet.tabs.tasks'), count: openTasks },
             { value: 'files', label: t('cabinet.tabs.files') },
-            { value: 'messages', label: t('cabinet.tabs.messages') },
+            { value: 'messages', label: t('cabinet.tabs.messages'), count: feed.newCount },
           ]}
         />
       ) : null}

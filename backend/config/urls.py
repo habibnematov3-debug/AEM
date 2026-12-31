@@ -45,7 +45,10 @@ from accounts.cabinet_views import (
     CuratorGroupAPIView,
     CuratorGroupMemberAPIView,
     GroupFeedAPIView,
+    GroupFeedReadAPIView,
+    PostReaderListAPIView,
     TaskAnswerListAPIView,
+    TutorHomeAPIView,
 )
 from accounts.cron_views import process_scheduled_broadcasts_cron, run_surveys_cron, send_event_reminders_cron
 from accounts.survey_views import (
@@ -131,6 +134,9 @@ urlpatterns = [
     path('api/cabinet/answers/files/<int:file_id>/', AnswerFileAPIView.as_view(), name='cabinet-answer-file'),
     path('api/cabinet/files/', CabinetFileListAPIView.as_view(), name='cabinet-files'),
     path('api/cabinet/files/<int:file_id>/', CabinetFileAPIView.as_view(), name='cabinet-file'),
+    path('api/cabinet/home/', TutorHomeAPIView.as_view(), name='cabinet-tutor-home'),
+    path('api/cabinet/posts/<int:post_id>/readers/', PostReaderListAPIView.as_view(), name='cabinet-readers'),
+    path('api/cabinet/feed/read/', GroupFeedReadAPIView.as_view(), name='cabinet-feed-read'),
     path('api/cabinet/feed/', GroupFeedAPIView.as_view(), name='cabinet-feed'),
     path('api/cabinet/groups/<str:group_name>/', CuratorGroupAPIView.as_view(), name='cabinet-group'),
     path(

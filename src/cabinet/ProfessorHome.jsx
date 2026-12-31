@@ -5,7 +5,7 @@ import { formatDisplayDate } from '../i18n/formatDate'
 import { useI18n } from '../i18n/LanguageContext'
 import { getAudienceNames, getDue, splitTasks } from '../utils/cabinet'
 import { toDateKey } from '../utils/eventTime'
-import { addDays, applyChanges, getLessonsOn, isLessonOff, toMinutes } from '../utils/timetable'
+import { addDays, applyChanges, getCoverage, getLessonsOn, isLessonOff, toMinutes } from '../utils/timetable'
 import Todo from './Todo'
 
 // How far ahead the next day with lessons is looked for.
@@ -34,7 +34,7 @@ function QuickActions({ actions }) {
 }
 
 /** Today's lessons; when there are none or they are over, the nearest day with lessons. */
-function DayLessons({ getLessons, onOpenLesson }) {
+function DayLessons({ timetables, getLessons, onOpenLesson }) {
   const { languageCode, t } = useI18n()
   const now = useNow()
   const minutes = now.getHours() * 60 + now.getMinutes()
@@ -53,6 +53,8 @@ function DayLessons({ getLessons, onOpenLesson }) {
     }
   }
   const isToday = date === now
+  const to = getCoverage(timetables)?.to
+  const isOver = Boolean(to) && toDateKey(now) > to
 
   function getState(lesson) {
     if (lesson !== next) return ''
@@ -101,7 +103,10 @@ function DayLessons({ getLessons, onOpenLesson }) {
             </li>
           ))}
         </ol>
-      ) : null}
+      ) : (
+        // Between two semesters the university has no timetable yet.
+        <p className="home-calm">{t(isOver ? 'cabinet.today.notPublished' : 'cabinet.today.none')}</p>
+      )}
     </section>
   )
 }
@@ -143,7 +148,7 @@ function ProfessorHome({ user, teacherName, isBoth, timetables, tasks, changes, 
         }}
       />
       <div className="home home--day">
-        <DayLessons getLessons={getLessons} onOpenLesson={onOpenLesson} />
+        <DayLessons timetables={timetables} getLessons={getLessons} onOpenLesson={onOpenLesson} />
         <Todo items={items} />
       </div>
       <Intro

@@ -168,35 +168,16 @@ class TimetableEndpointTests(TestCase):
         cache.clear()
         TimetableCopy.objects.update(fetched_at=timezone.now() - timedelta(**age))
 
-    def test_other_instances_use_the_copy_without_asking_edupage(self):
+    def test_the_copy_is_used_without_asking_edupage(self):
         with self.edupage(SUMMARY):
             good = self.client.get('/api/timetable/').json()
-        self.age_copy(minutes=90)
-        with patch.object(timetable, '_post') as post:
-            response = self.client.get('/api/timetable/')
-        self.assertEqual((response.status_code, response.json()), (200, good))
-        post.assert_not_called()
-
-    def test_old_copy_is_renewed(self):
-        with self.edupage(SUMMARY):
-            self.client.get('/api/timetable/')
-        self.age_copy(hours=3)
-        with self.edupage({**SUMMARY, 'tt_num': '170'}):
-            response = self.client.get('/api/timetable/')
-        self.assertEqual([item['id'] for item in response.json()['timetables']], ['170'])
-        self.assertEqual(TimetableCopy.objects.get().timetables, response.json()['timetables'])
-
-    def test_old_copy_is_used_while_edupage_is_down(self):
-        with self.edupage(SUMMARY):
-            good = self.client.get('/api/timetable/').json()
-        self.age_copy(days=30)
-        for problem in (TimeoutError, KeyError('r')):
-            cache.clear()
-            with patch.object(timetable, '_post', side_effect=problem) as post, self.assertLogs('accounts.timetable', 'WARNING'):
-                responses = [self.client.get('/api/timetable/') for _ in range(2)]
-            self.assertEqual([(item.status_code, item.json()) for item in responses], [(200, good)] * 2)
-            # The next visitor does not wait for EduPage again.
-            self.assertEqual(post.call_count, 1)
+        # Even an old copy: no visitor waits for EduPage while the hourly job cannot reach it.
+        for age in ({'minutes': 90}, {'hours': 3}, {'days': 30}):
+            self.age_copy(**age)
+            with patch.object(timetable, '_post') as post:
+                response = self.client.get('/api/timetable/')
+            self.assertEqual((response.status_code, response.json()), (200, good))
+            post.assert_not_called()
 
     def test_works_without_the_copy_table(self):
         with (
@@ -221,3 +202,12 @@ class TimetableEndpointTests(TestCase):
         with patch.object(timetable, '_post', side_effect=TimeoutError), self.assertLogs('accounts.cron_views', 'WARNING'):
             self.assertEqual(run().json(), {'sent_count': 3})
         self.assertEqual(TimetableCopy.objects.get().timetables[0]['id'], '154')
+        # A new timetable reaches the visitors with the next run that works.
+        self.age_copy(days=30)
+        with self.edupage({**SUMMARY, 'tt_num': '170'}):
+            run()
+        cache.clear()
+        with patch.object(timetable, '_post') as post:
+            timetables = self.client.get('/api/timetable/').json()['timetables']
+        self.assertEqual([item['id'] for item in timetables], ['170'])
+        post.assert_not_called()

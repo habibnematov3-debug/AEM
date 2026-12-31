@@ -13,14 +13,16 @@ import '../styles/campus-page.css'
 const CAMPUS_URL = '/campus-3d/'
 const CAMPUS_LANGUAGE_KEY = 'ajou-lang'
 const READY_TIMEOUT_MS = 40_000
-const HIDDEN_CONTROLS =
-  'header, #lang { display: none !important; } @media (max-width: 900px) { #directory { display: none !important; } }'
+const HIDDEN_CONTROLS = 'header, #lang { display: none !important; }'
+// While one of these is open, or during a walk, the campus needs the space of our event list.
+const CAMPUS_PANELS = ['directory', 'settings', 'journey', 'trip']
 
 function CampusPage({ events }) {
   const { languageCode, t } = useI18n()
   const [searchParams, setSearchParams] = useSearchParams()
   const frameRef = useRef(null)
   const [status, setStatus] = useState('loading')
+  const [isCampusBusy, setIsCampusBusy] = useState(false)
   const selectedId = searchParams.get('event') ?? ''
   // The timetable opens this page for one of its rooms.
   const room = selectedId ? '' : (searchParams.get('room') ?? '')
@@ -77,6 +79,18 @@ function CampusPage({ events }) {
   }, [getCampusButton])
 
   useEffect(() => {
+    const body = status === 'ready' ? frameRef.current?.contentDocument?.body : null
+    if (!body) return undefined
+    const panels = CAMPUS_PANELS.map(getCampusButton).filter(Boolean)
+    const update = () => setIsCampusBusy(body.classList.contains('walking') || panels.some((panel) => !panel.hidden))
+    const observer = new MutationObserver(update)
+    observer.observe(body, { attributes: true, attributeFilter: ['class'] })
+    panels.forEach((panel) => observer.observe(panel, { attributes: true, attributeFilter: ['hidden'] }))
+    update()
+    return () => observer.disconnect()
+  }, [getCampusButton, status])
+
+  useEffect(() => {
     if (status === 'ready') getCampusButton(`lang-${languageCode}`)?.click()
   }, [getCampusButton, languageCode, status])
 
@@ -108,7 +122,7 @@ function CampusPage({ events }) {
         </div>
       ) : null}
 
-      {onMap.length || roomPlace !== undefined ? (
+      {(onMap.length || roomPlace !== undefined) && !isCampusBusy ? (
         <ul className="campus-events">
           {roomPlace !== undefined ? (
             <li className="campus-events__item campus-events__item--on">

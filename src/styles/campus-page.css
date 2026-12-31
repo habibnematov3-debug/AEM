@@ -36,7 +36,8 @@
   .campus-page { height: calc(100dvh - 60px); }
   .app-shell--tabs .campus-page { height: calc(100dvh - 126px - env(safe-area-inset-bottom)); }
 
-  .campus-events { top: 72px; right: 0; left: 0; display: flex; width: auto; max-height: none; padding: 4px 12px 14px; overflow-x: auto; scrollbar-width: none; }
+  /* Below the two rows of buttons the campus has on a phone. */
+  .campus-events { top: 118px; right: 0; left: 0; display: flex; width: auto; max-height: none; padding: 4px 12px 14px; overflow-x: auto; scrollbar-width: none; }
   .campus-events::-webkit-scrollbar { display: none; }
   .campus-events__item { flex: 0 0 auto; align-content: start; max-width: 230px; }
   .campus-events__item button { padding: 10px 14px; }

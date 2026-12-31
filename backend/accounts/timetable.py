@@ -27,7 +27,6 @@ MAX_TIMETABLES = 3
 CACHE_KEY = 'edupage-timetable'
 CACHE_SECONDS = 10 * 60
 COPY_ID = 1
-COPY_FRESH_FOR = timedelta(hours=2)
 
 
 class TimetableUnavailable(Exception):
@@ -213,20 +212,18 @@ def get_timetables():
     """Timetables for the site.
 
     EduPage does not always answer our server, so pages are served from the copy
-    in the database. An hourly job renews it; a request asks EduPage itself only
-    when the copy is missing or that job has not managed to renew it.
+    in the database, whatever its age: only the hourly job renews it. A request
+    asks EduPage itself, and waits for it, only when there is no copy at all.
     """
     timetables = cache.get(CACHE_KEY)
     if timetables is not None:
         return timetables
 
     copy = _read_copy()
-    if copy is None or timezone.now() - copy.fetched_at > COPY_FRESH_FOR:
+    if copy is None:
         try:
             return refresh_timetables()
         except Exception as exc:  # network errors and unknown shapes end the same way
-            if copy is None:
-                raise TimetableUnavailable from exc
-            logger.warning('EduPage did not answer, the copy of %s is used: %r', copy.fetched_at, exc)
+            raise TimetableUnavailable from exc
     cache.set(CACHE_KEY, copy.timetables, CACHE_SECONDS)
     return copy.timetables

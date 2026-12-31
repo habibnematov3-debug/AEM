@@ -21,7 +21,7 @@
 .event-facts svg { flex: none; width: 24px; margin-top: 1px; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .event-facts li > span { display: grid; min-width: 0; color: var(--text-2); }
 .event-facts strong { color: var(--text); font-weight: 650; overflow-wrap: anywhere; }
-.event-facts a { width: fit-content; color: var(--accent); font-weight: 600; }
+.event-facts a { display: inline-flex; align-items: center; width: fit-content; min-height: 36px; color: var(--accent); font-weight: 600; }
 .event-facts a:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 .join-panel { display: grid; gap: 18px; padding: 22px; border-radius: 22px; background: var(--surface); box-shadow: var(--shadow); }

@@ -185,13 +185,6 @@ function App() {
     robots?.setAttribute('content', 'noindex, nofollow')
   }, [])
 
-  // Pages for visitors set their own title through PageSEO; these do not.
-  useEffect(() => {
-    if (location.pathname === '/profile') {
-      document.title = 'Profile | AEM Ajou University'
-    }
-  }, [location.pathname])
-
   useEffect(() => {
     let isMounted = true
 
@@ -439,9 +432,8 @@ function App() {
 
   async function handleLogout() {
     await logoutUser()
-    setCurrentUser(null)
-    setMyGroup(null)
-    setIsGroupPostponed(false)
+    // A fresh page, so nothing of this person stays in memory.
+    window.location.assign('/')
   }
 
   async function handleCreateEvent(eventData) {

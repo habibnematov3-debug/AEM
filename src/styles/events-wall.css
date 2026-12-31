@@ -203,7 +203,12 @@
 
   .next-ticket { grid-template-columns: 72px minmax(0, 1fr); gap: 14px; padding-right: 16px; }
   .next-ticket .event-art { height: 64px; }
-  .next-ticket__side { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding: 0 4px 4px; }
+  .next-ticket__body strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.22; white-space: normal; }
+  .next-ticket__side { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-right: -6px; padding: 10px 4px 4px; border-top: 2px dashed var(--border); }
+  .next-ticket__open { white-space: nowrap; }
+  .next-ticket .countdown { gap: 10px; }
+  /* While days are left, minutes only take room. */
+  .next-ticket .countdown__part:nth-child(3):last-child { display: none; }
 
   .calendar__day { flex-flow: row wrap; align-content: flex-start; justify-content: center; gap: 3px; min-height: 56px; padding: 4px 2px; }
   .calendar__number { width: 100%; min-width: 0; align-self: auto; }

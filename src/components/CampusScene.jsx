@@ -6,9 +6,11 @@ import { useI18n } from '../i18n/LanguageContext'
 import { getPin } from '../utils/venue'
 import '../styles/campus-scene.css'
 
-// Pins closer than the gap (in percent of the picture) would cover each other.
-const WIDE = { count: 5, x: 17, y: 11 }
-const NARROW = { count: 3, x: 34, y: 21 }
+// Labels closer than the gap (in percent of the picture) would cover each other.
+const WIDE = { count: 5, x: 17, y: 15 }
+// On a phone the picture is wider than the screen: labels of the eastern
+// buildings grow to the left of their pin, or the screen would cut them.
+const NARROW = { count: 3, x: 34, y: 30, eastFrom: 70, eastShift: 12 }
 
 /** The campus with upcoming events pinned to the buildings where they happen. */
 function CampusScene({ events }) {
@@ -18,9 +20,11 @@ function CampusScene({ events }) {
     const limit = window.matchMedia('(max-width: 900px)').matches ? NARROW : WIDE
     const placed = []
     for (const event of events) {
-      const pin = { event, ...getPin(event) }
+      const { x, y } = getPin(event)
+      const isEast = x > limit.eastFrom
+      const pin = { event, x, y, isEast, labelX: isEast ? x - limit.eastShift : x }
       const isFree = placed.every(
-        (other) => Math.abs(other.x - pin.x) > limit.x || Math.abs(other.y - pin.y) > limit.y,
+        (other) => Math.abs(other.labelX - pin.labelX) > limit.x || Math.abs(other.y - pin.y) > limit.y,
       )
       if (isFree) placed.push(pin)
       if (placed.length === limit.count) break
@@ -48,14 +52,14 @@ function CampusScene({ events }) {
         alt=""
         fetchPriority="high"
       />
-      {pins.map(({ event, x, y }, index) => {
+      {pins.map(({ event, x, y, isEast }, index) => {
         const { day, month } = getDayAndMonth(event.eventDate, languageCode)
         return (
           <Link
             key={event.id}
             to={`/events/${event.id}`}
             state={{ event }}
-            className="campus-pin"
+            className={isEast ? 'campus-pin campus-pin--east' : 'campus-pin'}
             style={{ left: `${x}%`, top: `${y}%`, '--order': index }}
           >
             <span>

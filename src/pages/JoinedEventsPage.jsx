@@ -5,7 +5,7 @@ import { cancelParticipation, fetchMyParticipations } from '../api/aemApi'
 import { EventArt } from '../components/EventPoster'
 import Modal from '../components/Modal'
 import PageSEO from '../components/PageSEO'
-import { formatDisplayDate } from '../i18n/formatDate'
+import { formatDisplayDate, getDayAndMonth } from '../i18n/formatDate'
 import { useI18n } from '../i18n/LanguageContext'
 import '../styles/joined-events.css'
 
@@ -50,9 +50,9 @@ function eventStartKey(event) {
 
 function JoinedEventRow({ participation, status, languageCode, t, onCancel }) {
   const { event } = participation
-  const dateText =
-    formatDisplayDate(`${event.eventDate}T00:00:00`, languageCode, { weekday: 'short', day: 'numeric', month: 'short' }) ||
-    event.eventDate
+  const { day, month } = getDayAndMonth(event.eventDate, languageCode)
+  // The picture already carries the date.
+  const [weekday] = formatDisplayDate(`${event.eventDate}T00:00:00`, languageCode, { weekday: 'long' }).split(',')
   const startText = event.startTime ? event.startTime.slice(0, 5) : ''
   const endText = event.endTime ? event.endTime.slice(0, 5) : ''
   const timeText = startText && endText ? `${startText}–${endText}` : startText
@@ -66,7 +66,11 @@ function JoinedEventRow({ participation, status, languageCode, t, onCancel }) {
   return (
     <article className={`joined-row joined-row--${status}`}>
       <Link to={`/events/${event.id}`} className="joined-row__thumb" tabIndex={-1} aria-hidden="true">
-        <EventArt event={event} cols={4} rows={3} />
+        <EventArt event={event} />
+        <span className="poster__date">
+          <strong>{day}</strong>
+          <span>{month}</span>
+        </span>
       </Link>
 
       <div className="joined-row__body">
@@ -75,19 +79,19 @@ function JoinedEventRow({ participation, status, languageCode, t, onCancel }) {
           <Link to={`/events/${event.id}`}>{event.title}</Link>
         </h3>
         <p className="joined-row__meta">
-          {dateText}
-          {timeText ? `, ${timeText}` : ''}, {event.location}
+          <span>{[weekday, timeText].filter(Boolean).join(', ')}</span>
+          <span>{event.location}</span>
         </p>
       </div>
 
       <div className="joined-row__actions">
-        <Link to={`/events/${event.id}`} className="joined-row__button">
+        <Link to={`/events/${event.id}`} className={isActive ? 'button button--primary button--small' : 'button button--outline button--small'}>
           {status === 'going' || status === 'now' ? t('joinedEventsPage.showPass') : t('joinedEventsPage.open')}
         </Link>
         {isActive && status !== 'now' ? (
           <button
             type="button"
-            className="joined-row__button joined-row__button--quiet"
+            className="joined-row__cancel"
             onClick={() => onCancel(participation)}
           >
             {status === 'waitlist' ? t('joinedEventsPage.leaveWaitlist') : t('joinedEventsPage.cancelPlace')}
@@ -254,7 +258,7 @@ function JoinedEventsPage({ searchValue = '' }) {
           <h2>{hasAny ? t('joinedEventsPage.noMatchesTitle') : t('joinedEventsPage.emptyTitle')}</h2>
           <p>{hasAny ? t('joinedEventsPage.noMatchesDescription') : t('joinedEventsPage.emptyDescription')}</p>
           {!hasAny ? (
-            <Link to="/students" className="joined-row__button">
+            <Link to="/students" className="button button--primary">
               {t('joinedEventsPage.browseEvents')}
             </Link>
           ) : null}
@@ -275,7 +279,7 @@ function JoinedEventsPage({ searchValue = '' }) {
             <div className="joined-dialog__actions">
               <button
                 type="button"
-                className="joined-row__button"
+                className="button button--outline"
                 onClick={() => setPendingCancel(null)}
                 disabled={isCancelling}
               >
@@ -283,7 +287,7 @@ function JoinedEventsPage({ searchValue = '' }) {
               </button>
               <button
                 type="button"
-                className="joined-row__button joined-row__button--danger"
+                className="button joined-dialog__leave"
                 onClick={handleConfirmCancel}
                 disabled={isCancelling}
               >

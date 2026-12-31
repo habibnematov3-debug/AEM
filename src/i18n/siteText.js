@@ -3,6 +3,7 @@
 export const siteText = {
   en: {
     joinedEventsPage: { title: 'Tickets' },
+    profile: { changePhoto: 'Change photo', photoLimit: 'Choose a JPG, PNG or WEBP photo up to 5 MB.' },
     crash: { title: 'This page did not open', text: 'Check your connection and reload the page.', reload: 'Reload', details: 'Technical details' },
     common: { loadingPage: 'Loading…' },
     categories: {
@@ -170,6 +171,7 @@ export const siteText = {
   },
   ru: {
     joinedEventsPage: { title: 'Билеты' },
+    profile: { changePhoto: 'Сменить фото', photoLimit: 'Выберите фото JPG, PNG или WEBP до 5 МБ.' },
     crash: { title: 'Страница не открылась', text: 'Проверьте интернет и обновите страницу.', reload: 'Обновить', details: 'Технические данные' },
     common: { loadingPage: 'Загружаем…', retry: 'Повторить' },
     categories: {
@@ -341,6 +343,7 @@ export const siteText = {
   },
   uz: {
     joinedEventsPage: { title: 'Chiptalar' },
+    profile: { changePhoto: 'Rasmni almashtirish', photoLimit: '5 MB gacha JPG, PNG yoki WEBP rasm tanlang.' },
     crash: { title: 'Sahifa ochilmadi', text: 'Internetni tekshirib, sahifani yangilang.', reload: 'Yangilash', details: 'Texnik ma’lumot' },
     common: { loadingPage: 'Yuklanmoqda…', retry: 'Qayta urinish' },
     categories: {

@@ -275,6 +275,21 @@ function OrganizerPage({
     }
   }
 
+  const createButton = (
+    <button
+      type="button"
+      className="button button--primary organizer-events-page__create-button"
+      onClick={() => {
+        setFormFeedback({ type: '', message: '' })
+        setEditingEvent(null)
+        setEventPendingDelete(null)
+        setIsCreateFormOpen(true)
+      }}
+    >
+      {t('organizerPage.createEvent')}
+    </button>
+  )
+
   return (
     <section className="organizer-events-page">
       <PageSEO
@@ -287,18 +302,7 @@ function OrganizerPage({
           <h1>{t('organizerPage.title')}</h1>
         </div>
 
-        <button
-          type="button"
-          className="organizer-events-page__create-button"
-          onClick={() => {
-            setFormFeedback({ type: '', message: '' })
-            setEditingEvent(null)
-            setEventPendingDelete(null)
-            setIsCreateFormOpen(true)
-          }}
-        >
-          {t('organizerPage.createEvent')}
-        </button>
+        {hasAccountEvents ? createButton : null}
       </div>
 
       {formFeedback.message ? (
@@ -408,6 +412,7 @@ function OrganizerPage({
               {t('students.clearSearch')}
             </button>
           ) : null}
+          {hasAccountEvents ? null : createButton}
         </div>
       )}
 

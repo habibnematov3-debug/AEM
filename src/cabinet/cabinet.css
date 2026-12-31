@@ -85,7 +85,10 @@
 .cab-members__events { color: var(--text-2); font-size: 0.95rem; }
 .cab-members__actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
 
-.cab-people summary { width: fit-content; padding: 4px 0; font-weight: 600; cursor: pointer; }
+.cab-people summary { display: flex; align-items: center; width: fit-content; min-height: 40px; font-weight: 600; list-style: none; cursor: pointer; }
+.cab-people summary::-webkit-details-marker { display: none; }
+.cab-people summary::after { content: ''; width: 7px; height: 7px; margin: -4px 4px 0 10px; border: solid var(--text-3); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform var(--duration-fast); }
+.cab-people[open] summary::after { margin-top: 3px; transform: rotate(225deg); }
 .cab-people summary:hover { color: var(--accent); }
 .cab-people ul { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 6px 0 0; padding: 0; color: var(--text-2); list-style: none; }
 .cab-people__came { color: var(--green); font-weight: 600; }

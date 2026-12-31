@@ -1,365 +1,258 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 
-import {
-  isSupabaseUploadConfigured,
-  uploadProfileImageToSupabase,
-} from '../api/aemApi'
+import { isSupabaseUploadConfigured, uploadProfileImageToSupabase } from '../api/aemApi'
+import Notice from '../cabinet/Notice'
 import { TelegramLink } from '../components/MyTutor'
+import { useNotice } from '../hooks/useNotice'
 import { useI18n } from '../i18n/LanguageContext'
 import { hasCabinet } from '../utils/cabinet'
+import '../styles/events-wall.css'
 import '../styles/profile.css'
 
-function buildFormData(currentUser) {
+const LANGUAGES = [
+  { code: 'uz', label: 'profile.uzbek' },
+  { code: 'ru', label: 'profile.russian' },
+  { code: 'en', label: 'profile.english' },
+]
+
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024
+
+function getSaved(user) {
   return {
-    fullName: currentUser?.name ?? '',
-    theme: currentUser?.settings?.theme ?? 'light',
-    languageCode: currentUser?.settings?.languageCode ?? 'en',
-    notificationsEnabled: currentUser?.settings?.notificationsEnabled ?? true,
-    profileImageUrl: currentUser?.profileImageUrl ?? currentUser?.settings?.profileImageUrl ?? '',
+    fullName: user.name ?? '',
+    theme: user.settings?.theme ?? 'light',
+    languageCode: user.settings?.languageCode ?? 'en',
+    notificationsEnabled: user.settings?.notificationsEnabled ?? true,
+    profileImageUrl: user.profileImageUrl ?? user.settings?.profileImageUrl ?? '',
   }
+}
+
+const getInitials = (name) =>
+  name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join('') || '?'
+
+/** One fact about the person, with what can be done about it on the right. */
+function Row({ label, note, children, value }) {
+  return (
+    <li>
+      <span>
+        {label}
+        {value ? <strong>{value}</strong> : null}
+        {note ? <em>{note}</em> : null}
+      </span>
+      {children}
+    </li>
+  )
 }
 
 function ProfilePage({ currentUser, waitingSurveysCount, onUpdateProfile, onChangeGroup, onChangeTutorGroups, onWithdrawTeacher, onWithdrawTutor, onLogout }) {
   const { t } = useI18n()
-  const navigate = useNavigate()
-  const isTutor = Boolean(currentUser?.curatorGroups?.length || currentUser?.tutorRequest?.length)
-  const [formData, setFormData] = useState(() => buildFormData(currentUser))
-  const [originalFormData, setOriginalFormData] = useState(() => buildFormData(currentUser))
-  const [isSaving, setIsSaving] = useState(false)
-  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false)
-  const [isLoggingOut, setIsLoggingOut] = useState(false)
-  const [feedback, setFeedback] = useState({ type: '', message: '' })
-  const [feedbackVisible, setFeedbackVisible] = useState(false)
-  const fileInputRef = useRef(null)
+  const { notice, say } = useNotice()
+  const saved = getSaved(currentUser)
+  // Until it is saved, a new name stays here.
+  const [name, setName] = useState(null)
+  const [busy, setBusy] = useState('')
+  const fileInput = useRef(null)
+  const { curatorGroups, tutorRequest, tutor } = currentUser
+  const canUpload = isSupabaseUploadConfigured()
+  const hasNewName = name !== null && name.trim() !== '' && name.trim() !== saved.fullName
 
   useEffect(() => {
-    const newFormData = buildFormData(currentUser)
-    setFormData(newFormData)
-    setOriginalFormData(newFormData)
-  }, [currentUser])
+    document.title = `${t('header.profile')} | AEM - Ajou Event Manager`
+  }, [t])
 
-  useEffect(() => {
-    if (feedback.message && feedbackVisible) {
-      const timer = setTimeout(() => setFeedbackVisible(false), 4000)
-      return () => clearTimeout(timer)
+  async function save(what, values) {
+    setBusy(what)
+    try {
+      await onUpdateProfile({ ...saved, ...values })
+      // A new language shows by itself, and this text would still be in the old one.
+      if (what !== 'language') say(t('profile.profileUpdated'))
+      return true
+    } catch (error) {
+      say(error.message || t('profile.updateProfileError'), true)
+      return false
+    } finally {
+      setBusy('')
     }
-  }, [feedback, feedbackVisible])
-
-  const hasChanges = useMemo(
-    () => JSON.stringify(formData) !== JSON.stringify(originalFormData),
-    [formData, originalFormData],
-  )
-
-  const profileInitials = useMemo(() => {
-    const source = currentUser?.name?.trim() ?? ''
-    if (!source) {
-      return '?'
-    }
-
-    return source
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => part.charAt(0).toUpperCase())
-      .join('')
-  }, [currentUser])
-
-  const previewImageUrl = formData.profileImageUrl?.trim() || ''
-
-  function updateField(field, value) {
-    setFormData((current) => ({ ...current, [field]: value }))
   }
 
-  function openFilePicker() {
-    fileInputRef.current?.click()
-  }
-
-  async function handlePhotoUpload(event) {
-    const selectedFile = event.target.files?.[0]
-    if (!selectedFile) {
+  async function handlePhoto(event) {
+    const [file] = event.target.files
+    event.target.value = ''
+    if (!file) return
+    if (!file.type.startsWith('image/') || file.size > MAX_PHOTO_BYTES) {
+      say(t('profile.photoLimit'), true)
       return
     }
-
-    setIsUploadingPhoto(true)
-    setFeedback({ type: '', message: '' })
-
+    setBusy('photo')
     try {
-      const uploadedImageUrl = await uploadProfileImageToSupabase(selectedFile, currentUser?.id)
-      updateField('profileImageUrl', uploadedImageUrl)
-      setFeedback({
-        type: 'success',
-        message: t('profile.photoUploaded'),
-      })
-      setFeedbackVisible(true)
+      const profileImageUrl = await uploadProfileImageToSupabase(file, currentUser.id)
+      await save('photo', { profileImageUrl })
     } catch (error) {
-      setFeedback({
-        type: 'error',
-        message: error.message || t('profile.uploadPhotoError'),
-      })
-      setFeedbackVisible(true)
-    } finally {
-      setIsUploadingPhoto(false)
-      event.target.value = ''
-    }
-  }
-
-  async function handleSubmit(event) {
-    event.preventDefault()
-    if (isUploadingPhoto || !hasChanges) {
-      return
-    }
-
-    setIsSaving(true)
-    setFeedback({ type: '', message: '' })
-    setFeedbackVisible(false)
-
-    try {
-      const result = await onUpdateProfile(formData)
-      const newFormData = buildFormData(result.user)
-      setFormData(newFormData)
-      setOriginalFormData(newFormData)
-      setFeedback({ type: 'success', message: t('profile.profileUpdated') })
-      setFeedbackVisible(true)
-    } catch (error) {
-      setFeedback({
-        type: 'error',
-        message: error.message || t('profile.updateProfileError'),
-      })
-      setFeedbackVisible(true)
-    } finally {
-      setIsSaving(false)
+      setBusy('')
+      say(error.message || t('profile.uploadPhotoError'), true)
     }
   }
 
   async function handleLogout() {
-    setIsLoggingOut(true)
-
+    setBusy('logout')
     try {
       await onLogout()
-      navigate('/')
-    } finally {
-      setIsLoggingOut(false)
+    } catch (error) {
+      setBusy('')
+      say(error.message, true)
     }
   }
 
   return (
-    <section className="profile-page">
-      <div className="profile-page__hero">
-        <div className="profile-page__identity">
-          <div className="profile-page__avatar">
-            {previewImageUrl ? (
-              <img
-                src={previewImageUrl}
-                alt={`${currentUser?.name ?? 'User'} ${t('header.profile')}`}
-                loading="lazy"
-              />
-            ) : (
-              profileInitials
-            )}
-          </div>
-          <div className="profile-page__copy">
-            <h1>{currentUser?.name ?? t('header.profile')}</h1>
-            <p>{currentUser?.email ?? t('common.noEmail')}</p>
-          </div>
-        </div>
-        {/* The header menu has this link too, but phones do not show it. */}
-        <Link to="/organizer" className="button button--white profile-page__events">
-          {t('common.myEvents')}
-        </Link>
-      </div>
-
-      <div className="profile-page__grid">
-        <article className="profile-card">
-          <div className="profile-card__header">
-            <div>
-              <h2>{t('profile.profileSettings')}</h2>
-            </div>
-            <button
-              type="button"
-              className="profile-card__logout"
-              onClick={handleLogout}
-              disabled={isLoggingOut}
-            >
-              {isLoggingOut ? t('common.signingOut') : t('common.signOut')}
+    <section className="profile">
+      <header className="profile-head">
+        <div className="profile-photo">
+          {saved.profileImageUrl ? <img src={saved.profileImageUrl} alt="" /> : <span aria-hidden="true">{getInitials(saved.fullName)}</span>}
+          {canUpload ? (
+            <button type="button" aria-label={t('profile.changePhoto')} title={t('profile.changePhoto')} disabled={Boolean(busy)} onClick={() => fileInput.current.click()}>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 8.5h3.2l1.5-2.4h6.6l1.5 2.4H20v10H4zM12 16.4a3.1 3.1 0 1 0 0-6.2 3.1 3.1 0 0 0 0 6.2z" />
+              </svg>
             </button>
-          </div>
-
-          {feedbackVisible && feedback.message ? (
-            <div
-              className={
-                feedback.type === 'error'
-                  ? 'profile-card__feedback profile-card__feedback--error'
-                  : 'profile-card__feedback profile-card__feedback--success'
-              }
-            >
-              {feedback.message}
-            </div>
           ) : null}
+          <input ref={fileInput} type="file" accept="image/*" hidden onChange={handlePhoto} />
+        </div>
+        <div className="profile-head__who">
+          <h1>{saved.fullName || t('header.profile')}</h1>
+          <p>{currentUser.email ?? t('common.noEmail')}</p>
+          {busy === 'photo' ? (
+            <p role="status">{t('profile.uploading')}</p>
+          ) : saved.profileImageUrl ? (
+            <button type="button" disabled={Boolean(busy)} onClick={() => save('photo', { profileImageUrl: '' })}>
+              {t('common.removePhoto')}
+            </button>
+          ) : null}
+        </div>
+      </header>
 
-          <form className="profile-form" onSubmit={handleSubmit}>
-            <label>
-              {t('common.fullName')}
-              <input
-                type="text"
-                value={formData.fullName}
-                onChange={(event) => updateField('fullName', event.target.value)}
-                disabled={isSaving || isUploadingPhoto}
-              />
-            </label>
+      <div className="profile-columns">
+        <div className="profile-card">
+          <h2>{t('profile.profileSettings')}</h2>
 
-            <label>
-              {t('common.email')}
-              <input type="email" value={currentUser?.email ?? ''} disabled />
-            </label>
-
-            <div className="profile-form__group">
-              <span>
-                {t('groupStep.label')}
-                <strong>
-                  {currentUser?.studyGroup ? [currentUser.studyGroup, ...currentUser.studyParts].join(', ') : t('groupStep.notChosen')}
-                </strong>
-              </span>
-              <button type="button" className="profile-form__secondary" onClick={onChangeGroup}>
-                {t(currentUser?.studyGroup ? 'groupStep.change' : 'groupStep.choose')}
+          <form
+            className="profile-name"
+            onSubmit={async (event) => {
+              event.preventDefault()
+              if (hasNewName && (await save('name', { fullName: name.trim() }))) setName(null)
+            }}
+          >
+            <label htmlFor="profile-name">{t('common.fullName')}</label>
+            <input id="profile-name" type="text" autoComplete="name" value={name ?? saved.fullName} onChange={(event) => setName(event.target.value)} />
+            {hasNewName ? (
+              <button type="submit" className="button button--primary" disabled={Boolean(busy)}>
+                {busy === 'name' ? t('common.saving') : t('cabinet.save')}
               </button>
-            </div>
+            ) : null}
+          </form>
 
-            {currentUser?.tutor ? (
-              <div className="profile-form__group">
-                <span>
-                  {t('tutor.yours')}
-                  <strong>{currentUser.tutor.name}</strong>
-                </span>
-                {currentUser.tutor.telegram ? <TelegramLink name={currentUser.tutor.telegram} className="profile-form__secondary" /> : null}
-              </div>
+          <ul className="profile-rows">
+            <Row label={t('groupStep.label')} value={currentUser.studyGroup ? [currentUser.studyGroup, ...currentUser.studyParts].join(', ') : t('groupStep.notChosen')}>
+              <button type="button" className="button button--outline button--small" onClick={onChangeGroup}>
+                {t(currentUser.studyGroup ? 'groupStep.change' : 'groupStep.choose')}
+              </button>
+            </Row>
+
+            {tutor ? (
+              <Row label={t('tutor.yours')} value={tutor.name}>
+                {tutor.telegram ? <TelegramLink name={tutor.telegram} className="button button--outline button--small" /> : null}
+              </Row>
             ) : null}
 
-            {isTutor ? (
-              <div className="profile-form__group">
-                <span>
-                  {t('tutor.groups')}
-                  {currentUser.curatorGroups.length ? <strong>{currentUser.curatorGroups.join(', ')}</strong> : null}
-                  {currentUser.tutorRequest.length ? (
-                    <em>{t('tutor.waiting', { groups: currentUser.tutorRequest.join(', ') })}</em>
-                  ) : null}
-                </span>
-                <div className="profile-form__group-actions">
-                  {currentUser.tutorRequest.length ? (
-                    <button type="button" className="profile-form__ghost" onClick={() => onWithdrawTutor().catch(() => {})}>
+            {curatorGroups?.length || tutorRequest?.length ? (
+              <Row
+                label={t('tutor.groups')}
+                value={curatorGroups.join(', ')}
+                note={tutorRequest.length ? t('tutor.waiting', { groups: tutorRequest.join(', ') }) : ''}
+              >
+                <div className="profile-rows__actions">
+                  {tutorRequest.length ? (
+                    <button type="button" className="profile-quiet" onClick={() => onWithdrawTutor().catch(() => {})}>
                       {t('profile.teacherWithdraw')}
                     </button>
                   ) : null}
-                  <button type="button" className="profile-form__secondary" onClick={onChangeTutorGroups}>
+                  <button type="button" className="button button--outline button--small" onClick={onChangeTutorGroups}>
                     {t('groupStep.change')}
                   </button>
                 </div>
-              </div>
+              </Row>
             ) : null}
 
-            {currentUser?.teacherName ? (
-              <div className="profile-form__group">
-                <span>
-                  {t('profile.teacher')}
-                  <strong>
-                    {currentUser.isTeacher ? currentUser.teacherName : t('profile.teacherWaiting', { name: currentUser.teacherName })}
-                  </strong>
-                </span>
+            {currentUser.teacherName ? (
+              <Row
+                label={t('profile.teacher')}
+                value={currentUser.isTeacher ? currentUser.teacherName : t('profile.teacherWaiting', { name: currentUser.teacherName })}
+              >
                 {currentUser.isTeacher ? null : (
-                  <button type="button" className="profile-form__ghost" onClick={() => onWithdrawTeacher().catch(() => {})}>
+                  <button type="button" className="profile-quiet" onClick={() => onWithdrawTeacher().catch(() => {})}>
                     {t('profile.teacherWithdraw')}
                   </button>
                 )}
+              </Row>
+            ) : null}
+
+            <Row label={t('common.language')}>
+              <div className="segmented profile-language" role="group" aria-label={t('common.language')}>
+                {LANGUAGES.map(({ code, label }) => (
+                  <button
+                    key={code}
+                    type="button"
+                    aria-pressed={saved.languageCode === code}
+                    disabled={Boolean(busy)}
+                    onClick={() => saved.languageCode !== code && save('language', { languageCode: code })}
+                  >
+                    {t(label)}
+                  </button>
+                ))}
               </div>
-            ) : null}
+            </Row>
 
-            <div className="profile-form__photo-tools">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                className="profile-form__file-input"
-                onChange={handlePhotoUpload}
-                disabled={isSaving || isUploadingPhoto || !isSupabaseUploadConfigured()}
-              />
-              <button
-                type="button"
-                className="profile-form__secondary"
-                onClick={openFilePicker}
-                disabled={isSaving || isUploadingPhoto || !isSupabaseUploadConfigured()}
-              >
-                {isUploadingPhoto ? t('profile.uploading') : t('profile.uploadFromDevice')}
-              </button>
-              <button
-                type="button"
-                className="profile-form__ghost"
-                onClick={() => updateField('profileImageUrl', '')}
-                disabled={isSaving || isUploadingPhoto || !formData.profileImageUrl}
-              >
-                {t('common.removePhoto')}
-              </button>
-            </div>
-
-            <label>
-              {t('common.language')}
-              <select
-                value={formData.languageCode}
-                onChange={(event) => updateField('languageCode', event.target.value)}
-                disabled={isSaving || isUploadingPhoto}
-              >
-                <option value="en">{t('profile.english')}</option>
-                <option value="ru">{t('profile.russian')}</option>
-                <option value="uz">{t('profile.uzbek')}</option>
-              </select>
-            </label>
-
-            <label className="profile-form__toggle">
-              <input
-                type="checkbox"
-                checked={formData.notificationsEnabled}
-                onChange={(event) => updateField('notificationsEnabled', event.target.checked)}
-                disabled={isSaving || isUploadingPhoto}
-              />
-              <span>
+            <li>
+              <label className="profile-switch">
                 {t('profile.notificationsLabel')}
-              </span>
-            </label>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={saved.notificationsEnabled}
+                  disabled={Boolean(busy)}
+                  onChange={(event) => save('notifications', { notificationsEnabled: event.target.checked })}
+                />
+              </label>
+            </li>
+          </ul>
+        </div>
 
-            <div className="profile-form__actions">
-              <button
-                type="submit"
-                className="profile-form__primary"
-                disabled={isSaving || isUploadingPhoto || !hasChanges}
-                title={!hasChanges ? t('profile.noChanges') : ''}
-              >
-                {isSaving ? t('common.saving') : t('common.saveChanges')}
-              </button>
-            </div>
-          </form>
-        </article>
-
-        <aside className="profile-card profile-card--info">
-          <h2>{t('profile.shortcutsTitle')}</h2>
-          <nav className="profile-shortcuts" aria-label={t('profile.shortcutsTitle')}>
-            {hasCabinet(currentUser) ? (
-              <Link to="/cabinet">
-                <span>{t('header.cabinet')}</span>
-              </Link>
-            ) : null}
-            <Link to="/surveys">
-              <span>{t('surveys.title')}</span>
-              <strong>{waitingSurveysCount}</strong>
-            </Link>
-            <Link to="/joined-events">
-              <span>{t('profile.shortcutJoined')}</span>
-              <strong>{currentUser?.joinedEventsCount ?? 0}</strong>
-            </Link>
-            <Link to="/organizer">
-              <span>{t('profile.shortcutMine')}</span>
-              <strong>{currentUser?.createdEventsCount ?? 0}</strong>
-            </Link>
-          </nav>
-        </aside>
+        <nav className="profile-links" aria-label={t('profile.shortcutsTitle')}>
+          {hasCabinet(currentUser) ? <Link to="/cabinet">{t('header.cabinet')}</Link> : null}
+          <Link to="/surveys">
+            {t('surveys.title')}
+            <strong>{waitingSurveysCount}</strong>
+          </Link>
+          <Link to="/joined-events">
+            {t('joinedEventsPage.title')}
+            <strong>{currentUser.joinedEventsCount ?? 0}</strong>
+          </Link>
+          <Link to="/organizer">
+            {t('profile.shortcutMine')}
+            <strong>{currentUser.createdEventsCount ?? 0}</strong>
+          </Link>
+          <button type="button" onClick={handleLogout} disabled={Boolean(busy)}>
+            {busy === 'logout' ? t('common.signingOut') : t('common.signOut')}
+          </button>
+        </nav>
       </div>
+
+      <Notice notice={notice} />
     </section>
   )
 }

@@ -113,6 +113,9 @@
 
 .tt-room { display: inline-flex; align-items: center; gap: 4px; width: fit-content; max-width: 100%; color: var(--accent); font-weight: 650; white-space: nowrap; }
 .tt-room svg { flex: none; width: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* A finger needs more than the text itself. */
+a.tt-room { position: relative; }
+a.tt-room::after { content: ''; position: absolute; inset: -8px -10px; }
 a.tt-room:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 .tt-people { overflow: hidden; color: var(--text-2); font-size: 0.88rem; text-overflow: ellipsis; white-space: nowrap; }

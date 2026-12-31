@@ -10,7 +10,7 @@ import '../styles/group-posts.css'
 
 const LINK = /(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)])/
 
-function PostText({ text }) {
+export function PostText({ text }) {
   return (
     <p className="post__text">
       {text.split(LINK).map((part, index) =>
@@ -27,7 +27,7 @@ function PostText({ text }) {
   )
 }
 
-function FileButton({ file }) {
+function FileButton({ file, download }) {
   const { languageCode, t } = useI18n()
   const [problem, setProblem] = useState('')
   const [isBusy, setIsBusy] = useState(false)
@@ -36,7 +36,7 @@ function FileButton({ file }) {
     setIsBusy(true)
     setProblem('')
     try {
-      await downloadFile(file.id)
+      await download(file.id)
     } catch (error) {
       setProblem(getErrorText(t, error))
     } finally {
@@ -59,6 +59,17 @@ function FileButton({ file }) {
         </p>
       ) : null}
     </li>
+  )
+}
+
+export function FileList({ files, download = downloadFile }) {
+  if (!files.length) return null
+  return (
+    <ul className="post__files">
+      {files.map((file) => (
+        <FileButton key={file.id} file={file} download={download} />
+      ))}
+    </ul>
   )
 }
 
@@ -93,9 +104,9 @@ function getSource(post, isOwn, t, languageCode, hasSubject) {
 
 /**
  * One homework, file set, message or lesson change. `actions` are the author's
- * own buttons.
+ * own buttons, `children` what belongs to homework: the answers to it.
  */
-export function PostCard({ post, isOwn = false, hasSubject = true, actions }) {
+export function PostCard({ post, isOwn = false, hasSubject = true, actions, children }) {
   const { languageCode, t } = useI18n()
   const special = post.change
     ? describeChange(post, t, languageCode)
@@ -114,24 +125,30 @@ export function PostCard({ post, isOwn = false, hasSubject = true, actions }) {
           {getSource(post, isOwn, t, languageCode, hasSubject && !special)}
         </p>
         {post.body ? <PostText text={post.body} /> : null}
-        {post.files.length ? (
-          <ul className="post__files">
-            {post.files.map((file) => (
-              <FileButton key={file.id} file={file} />
-            ))}
-          </ul>
-        ) : null}
+        <FileList files={post.files} />
+        {children}
       </div>
       {actions ? <div className="post__actions">{actions}</div> : null}
     </li>
   )
 }
 
-/** Homework: what is still due, and older ones folded away. */
-export function TaskList({ tasks, isOwn, renderActions }) {
+/** The professor's homework: what is still due or to be checked, and older ones folded away. */
+export function TaskList({ tasks, renderActions, onOpen }) {
   const { t } = useI18n()
   const { open, past } = splitTasks(tasks)
-  const renderTask = (task) => <PostCard key={task.id} post={task} isOwn={isOwn} actions={renderActions?.(task)} />
+  const renderTask = (task) => (
+    <PostCard key={task.id} post={task} isOwn actions={renderActions(task)}>
+      {task.counts ? (
+        <div className="answer-start">
+          <button type="button" className={`button button--small ${task.counts.waiting ? 'button--primary' : 'button--outline'}`} onClick={() => onOpen(task)}>
+            {task.counts.waiting ? t('cabinet.answer.check', { count: task.counts.waiting }) : t('cabinet.answer.view')}
+          </button>
+          <span>{t('cabinet.answer.count', { total: task.counts.total, count: task.counts.handedIn })}</span>
+        </div>
+      ) : null}
+    </PostCard>
+  )
   if (!tasks.length) return <p className="tt-empty">{t('cabinet.tasks.empty')}</p>
   return (
     <>

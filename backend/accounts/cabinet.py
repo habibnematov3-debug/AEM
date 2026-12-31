@@ -16,7 +16,17 @@ from django.utils import timezone
 
 from . import cabinet_files
 from .cabinet_texts import format_day, format_when, get_text
-from .models import AEMUser, Event, GroupCurator, GroupPost, GroupPostAudience, GroupPostFile, Notification, UserSettings
+from .models import (
+    AEMUser,
+    Event,
+    GroupCurator,
+    GroupPost,
+    GroupPostAudience,
+    GroupPostFile,
+    Notification,
+    TaskAnswerFile,
+    UserSettings,
+)
 from .notifications import user_wants_notifications
 from .timetable import TimetableUnavailable, get_timetables
 
@@ -165,15 +175,18 @@ def _clean_audience(user, data, kind, subject):
     return [own[key] for key in sorted(keys)]
 
 
-def _clean_files(user, data, post=None):
-    """Files to keep (by id) and new ones (by the path they were uploaded to)."""
+def clean_files(user, data, model, owner=None, folder=cabinet_files.POSTS):
+    """Files to keep (by id) and new ones (by the path they were uploaded to).
+
+    `model` is the kind of file, `owner` what has files already.
+    """
     items = data.get('files') or []
     if not isinstance(items, list) or not all(isinstance(item, dict) for item in items):
         raise CabinetError('invalid', 'files must be a list.')
     if len(items) > cabinet_files.MAX_FILES_PER_POST:
         raise CabinetError('too_many_files', f'Add at most {cabinet_files.MAX_FILES_PER_POST} files.')
 
-    existing = {file.id: file for file in post.files.all()} if post else {}
+    existing = {file.id: file for file in owner.files.all()} if owner else {}
     kept, added = set(), []
     for item in items:
         if item.get('id') in existing:
@@ -181,11 +194,11 @@ def _clean_files(user, data, post=None):
             continue
         name = clean_text(item, 'name', 200, required=True)
         path = str(item.get('path') or '')
-        if not cabinet_files.is_own_path(user, path) or not cabinet_files.get_extension(name):
+        if not cabinet_files.is_own_path(user, path, folder) or not cabinet_files.get_extension(name):
             raise CabinetError('invalid', 'This file was not uploaded here.')
-        if GroupPostFile.objects.filter(path=path).exists():
+        if model.objects.filter(path=path).exists():
             raise CabinetError('invalid', 'This file is already used.')
-        added.append(GroupPostFile(name=name, path=path, size=max(_number(item.get('size')), 0)))
+        added.append(model(name=name, path=path, size=max(_number(item.get('size')), 0)))
     removed = [file for file_id, file in existing.items() if file_id not in kept]
     return added, removed, len(kept) + len(added)
 
@@ -317,7 +330,7 @@ def save_post(user, data, post=None):
         post.title = event.title if event else clean_text(data, 'title', 200, required=True)
         post.body = clean_text(data, 'body', MAX_BODY)
         audience = _clean_audience(user, data, kind, post.subject)
-        added, removed, file_count = _clean_files(user, data, None if is_new else post)
+        added, removed, file_count = clean_files(user, data, GroupPostFile, None if is_new else post)
         news = {Kinds.MESSAGE: 'invitation' if event else 'message'}.get(kind, kind) if is_new else ''
         if kind == Kinds.TASK:
             due_on = clean_date(data.get('due_on'), 'due_required')
@@ -326,6 +339,9 @@ def save_post(user, data, post=None):
                     raise CabinetError('due_passed', 'The due date has already passed.')
                 news = news or 'task_due'
             post.due_on = due_on
+            # What has been handed in stays in view.
+            has_answers = not is_new and post.answers.exists()
+            post.takes_answers = has_answers or data.get('takes_answers') is True
         if kind == Kinds.MATERIAL and not file_count and not post.body:
             raise CabinetError('files_required', 'Add a file or a link.')
 
@@ -361,6 +377,7 @@ def delete_post(post):
     if is_open_change:
         notify_students(post, 'as_planned')
     paths = [file.path for file in post.files.all()]
+    paths += TaskAnswerFile.objects.filter(answer__post=post).values_list('path', flat=True)
     post.delete()
     cabinet_files.delete_files(paths)
 
@@ -387,6 +404,19 @@ def is_reader(post, user):
     return any(item.includes(user) for item in post.audience.all())
 
 
+def get_readers(post):
+    """The students it was sent to."""
+    audience = list(post.audience.all())
+    students = AEMUser.objects.filter(
+        is_active=True, study_group__in=[item.group_name for item in audience],
+    ).exclude(id=post.author_id).select_related('settings')
+    return [user for user in students if any(item.includes(user) for item in audience)]
+
+
+def serialize_files(files):
+    return [{'id': file.id, 'name': file.name, 'size': file.size} for file in files]
+
+
 def serialize_post(post):
     event = post.event
     return {
@@ -396,6 +426,7 @@ def serialize_post(post):
         'title': post.title,
         'body': post.body,
         'due_on': post.due_on,
+        'takes_answers': post.takes_answers,
         'lesson_date': post.lesson_date,
         'change': post.change,
         'event': event
@@ -408,7 +439,7 @@ def serialize_post(post):
         },
         'author': get_author_name(post),
         'audience': [{'name': item.group_name, 'part': item.part} for item in post.audience.all()],
-        'files': [{'id': file.id, 'name': file.name, 'size': file.size} for file in post.files.all()],
+        'files': serialize_files(post.files.all()),
         'created_at': post.created_at,
         'updated_at': post.updated_at,
     }
@@ -498,11 +529,7 @@ def notify_person(user, kind, link_url='', **values):
 
 
 def notify_students(post, kind):
-    audience = list(post.audience.all())
-    students = AEMUser.objects.filter(
-        is_active=True, study_group__in=[item.group_name for item in audience],
-    ).exclude(id=post.author_id).select_related('settings')
-    students = [user for user in students if any(item.includes(user) for item in audience)]
+    students = get_readers(post)
     texts = {}
     for language in {get_language(user) for user in students}:
         texts[language] = get_text(kind, language, **_notice_values(post, language))

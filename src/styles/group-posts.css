@@ -40,6 +40,24 @@
 .post__file small { flex: none; color: var(--text-2); font-size: 0.86rem; font-weight: 500; }
 .post__problem { margin: 6px 0 0; color: var(--red); font-size: 0.92rem; font-weight: 550; }
 
+/* Handing homework in, and what was handed in */
+.answer-start { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 8px !important; color: var(--text-2); font-weight: 550; }
+.answer { display: grid; gap: 8px; margin-top: 8px !important; padding: 14px 16px; border-radius: 14px; background: var(--bg-subtle); }
+.answer > * { margin: 0; min-width: 0; }
+.answer .post__file { background: #fff; }
+.answer__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
+.answer__head p { margin: 0; }
+.answer__head > p:first-child { display: flex; flex: 1 1 170px; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.answer__head .answer__late { margin-left: 0; }
+.answer__head strong { font-weight: 620; }
+.answer__head .button { flex: none; }
+.answer__late { display: inline-block; margin-left: 8px; padding: 1px 9px; border-radius: 8px; background: var(--amber-light); color: #7a4700; font-size: 0.88rem; font-style: normal; font-weight: 600; white-space: nowrap; }
+.answer__head > .answer__grade { flex: none; color: var(--accent); font-size: 1.7rem; font-weight: 680; line-height: 1; letter-spacing: -0.03em; }
+.answer__grade small { color: var(--text-2); font-size: 0.95rem; font-weight: 550; letter-spacing: 0; }
+.answer__feedback { padding-top: 10px; border-top: 1px solid var(--border-subtle); }
+.answer__feedback strong { font-size: 0.95rem; font-weight: 620; }
+.answer__feedback .post__text { margin: 2px 0 0; }
+
 .post__actions { display: flex; align-items: start; gap: 4px; }
 .post__actions button { min-height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
 .post__actions button:hover { background: var(--blue-light); }
@@ -49,5 +67,7 @@
   .section-tabs .segmented button { flex: 1 0 auto; padding: 0 9px; }
   .section-tabs__count { margin-left: 6px; }
   .post { padding: 16px; }
+  /* As wide as the card: under the date too, and over the gap of the empty last column. */
+  .answer { margin-inline: -80px -18px; }
   .post__actions { grid-column: 1 / -1; margin: -4px 0 -8px -12px; }
 }

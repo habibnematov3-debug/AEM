@@ -5,9 +5,9 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import cabinet, cabinet_files
+from . import cabinet, cabinet_files, homework
 from .cabinet import CabinetError
-from .models import AdminAuditLog, AEMUser, GroupPost, GroupPostFile
+from .models import AdminAuditLog, AEMUser, GroupPost, GroupPostFile, TaskAnswerFile
 from .serializers import AdminUserSerializer, CurrentUserSerializer
 from .views import auth_required_response, full_admin_required, get_session_user, log_admin_action
 
@@ -54,7 +54,7 @@ class CabinetHomeAPIView(CabinetAPIView):
             raise CabinetError('no_cabinet', 'You do not have a cabinet.', 403)
         return Response(
             {
-                'posts': [cabinet.serialize_post(post) for post in cabinet.get_posts(author=self.user)],
+                'posts': homework.serialize_own_posts(cabinet.get_posts(author=self.user)),
                 'member_counts': cabinet.get_member_counts(groups),
                 'room_changes': cabinet.get_room_changes(),
             },
@@ -84,7 +84,7 @@ class CabinetTutorAPIView(CabinetAPIView):
 class CabinetPostListAPIView(CabinetAPIView):
     def post(self, request):
         post = cabinet.save_post(self.user, self.get_data())
-        return Response({'post': cabinet.serialize_post(post)}, status=status.HTTP_201_CREATED)
+        return Response({'post': homework.serialize_own_posts([post])[0]}, status=status.HTTP_201_CREATED)
 
 
 class CabinetPostAPIView(CabinetAPIView):
@@ -96,7 +96,7 @@ class CabinetPostAPIView(CabinetAPIView):
 
     def put(self, request, post_id):
         post = cabinet.save_post(self.user, self.get_data(), self.get_post(post_id))
-        return Response({'post': cabinet.serialize_post(post)})
+        return Response({'post': homework.serialize_own_posts([post])[0]})
 
     def delete(self, request, post_id):
         cabinet.delete_post(self.get_post(post_id))
@@ -106,9 +106,18 @@ class CabinetPostAPIView(CabinetAPIView):
 class CabinetFileListAPIView(CabinetAPIView):
     """A one-time address for the browser to send one file to."""
 
-    def post(self, request):
+    def get_folder(self):
+        # Students add files only to homework they can hand in.
+        task_id = self.get_data().get('task_id')
+        if isinstance(task_id, int):
+            homework.get_task(self.user, task_id)
+            return cabinet_files.ANSWERS
         if not self.user.is_teacher and not cabinet.get_curator_groups(self.user):
             raise CabinetError('no_cabinet', 'You do not have a cabinet.', 403)
+        return cabinet_files.POSTS
+
+    def post(self, request):
+        folder = self.get_folder()
         name, size = str(self.get_data().get('name') or ''), self.get_data().get('size')
         if not cabinet_files.get_extension(name):
             raise CabinetError('file_type', 'This type of file cannot be added.')
@@ -118,7 +127,7 @@ class CabinetFileListAPIView(CabinetAPIView):
             raise CabinetError('file_size', 'The file is too large.')
         if not cabinet_files.files_configured():
             raise CabinetError('files_unavailable', 'File uploads are not set up yet.', 503)
-        path = cabinet_files.make_path(self.user, name)
+        path = cabinet_files.make_path(self.user, name, folder)
         try:
             return Response({'path': path, 'upload_url': cabinet_files.get_upload_url(path)})
         except cabinet_files.FileStorageError as exc:
@@ -128,21 +137,54 @@ class CabinetFileListAPIView(CabinetAPIView):
 class CabinetFileAPIView(CabinetAPIView):
     """A link to one file for its author and for the students it was sent to."""
 
-    def get(self, request, file_id):
+    def get_file(self, file_id):
         file = GroupPostFile.objects.filter(id=file_id).select_related('post').first()
         if file is None or not (file.post.author_id == self.user.id or cabinet.is_reader(file.post, self.user)):
             raise Http404
+        return file
+
+    def get(self, request, file_id):
+        file = self.get_file(file_id)
         try:
             return Response({'url': cabinet_files.get_download_url(file.path, file.name)})
         except cabinet_files.FileStorageError as exc:
             raise CabinetError('files_unavailable', 'File storage is not reachable right now.', 503) from exc
 
 
+class AnswerFileAPIView(CabinetFileAPIView):
+    """A link to a file of somebody's homework for that student and for the professor."""
+
+    def get_file(self, file_id):
+        file = TaskAnswerFile.objects.filter(id=file_id).select_related('answer__post').first()
+        if file is None or self.user.id not in (file.answer.user_id, file.answer.post.author_id):
+            raise Http404
+        return file
+
+
+class TaskAnswerListAPIView(CabinetPostAPIView):
+    """Homework: students PUT their own answer, the professor reads everybody's."""
+
+    http_method_names = ['get', 'put', 'options']
+
+    def get(self, request, post_id):
+        return Response({'students': homework.get_roster(self.get_post(post_id))})
+
+    def put(self, request, post_id):
+        answer = homework.save_answer(self.user, homework.get_task(self.user, post_id), self.get_data())
+        return Response({'answer': homework.serialize_answer(answer)})
+
+
+class AnswerGradeAPIView(CabinetAPIView):
+    def put(self, request, answer_id):
+        answer = homework.grade_answer(self.user, answer_id, self.get_data())
+        return Response({'answer': homework.serialize_answer(answer)})
+
+
 class GroupFeedAPIView(CabinetAPIView):
     """What professors and the curator sent to the student's own group."""
 
     def get(self, request):
-        posts = [cabinet.serialize_post(post) for post in cabinet.get_feed(self.user)]
+        posts = homework.serialize_feed(self.user, cabinet.get_feed(self.user))
         return Response({'group': self.user.study_group or '', 'posts': posts})
 
 

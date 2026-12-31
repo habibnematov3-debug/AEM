@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
-import { MaterialList, MessageList, TaskList } from '../components/GroupPosts'
+import { MaterialList, MessageList } from '../components/GroupPosts'
+import MyTasks from '../components/MyTasks'
 import MyTutor from '../components/MyTutor'
 import PageSEO from '../components/PageSEO'
 import SectionTabs from '../components/SectionTabs'
@@ -9,7 +10,7 @@ import WeekView from '../components/WeekView'
 import { useGroupFeed } from '../hooks/useGroupFeed'
 import { useMyGroup, useTimetables } from '../hooks/useTimetable'
 import { useI18n } from '../i18n/LanguageContext'
-import { splitTasks } from '../utils/cabinet'
+import { sortMyTasks } from '../utils/cabinet'
 import { toDateKey } from '../utils/eventTime'
 import { getTimetableOn, setMyGroup } from '../utils/timetable'
 import { getMapPath, getRoomBlock } from '../utils/venue'
@@ -102,7 +103,7 @@ function GroupSection({ tab, feed }) {
     )
   }
   if (!feed.isLoaded) return <div className="tt-loading" role="status" aria-label={t('common.loadingPage')} />
-  if (tab === 'tasks') return <TaskList tasks={posts.filter((post) => post.kind === 'task')} />
+  if (tab === 'tasks') return <MyTasks tasks={posts.filter((post) => post.kind === 'task')} onAnswer={feed.setAnswer} />
   if (tab === 'files') return <MaterialList materials={posts.filter((post) => post.kind === 'material')} />
   return <MessageList messages={posts.filter((post) => post.kind === 'message' || post.kind === 'change')} />
 }
@@ -119,7 +120,7 @@ function Schedule({ timetables, selection, myGroup, isSignedIn, groupVersion, tu
   const feed = useGroupFeed(isMine && isSignedIn ? selection.name : '', groupVersion)
   const changes = feed.posts.filter((post) => post.kind === 'change')
   const linkedTab = isMine && isSignedIn && GROUP_TABS.includes(searchParams.get('tab')) ? searchParams.get('tab') : 'timetable'
-  const openTasks = splitTasks(feed.posts.filter((post) => post.kind === 'task')).open.length
+  const openTasks = sortMyTasks(feed.posts.filter((post) => post.kind === 'task')).todo.length
 
   function pickPart(choice, part) {
     const others = parts.filter((item) => !choice.includes(item))

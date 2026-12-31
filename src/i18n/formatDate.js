@@ -24,6 +24,13 @@ export function formatDisplayDate(value, languageCode, options) {
   return text
 }
 
+/** "31-dekabr, 22:40" */
+export function formatMoment(value, languageCode) {
+  const date = new Date(value)
+  const time = [date.getHours(), date.getMinutes()].map((part) => String(part).padStart(2, '0')).join(':')
+  return `${formatDisplayDate(date, languageCode, { day: 'numeric', month: 'long' })}, ${time}`
+}
+
 /** Day number and short month for the date block on posters and tickets. */
 export function getDayAndMonth(isoDate, languageCode) {
   const date = new Date(`${isoDate}T00:00:00`)

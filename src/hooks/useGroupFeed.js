@@ -26,6 +26,10 @@ export function useGroupFeed(groupName, version) {
   }, [attempt, groupName, version])
 
   const retry = useCallback(() => setAttempt((count) => count + 1), [])
+  /** Homework handed in just now. */
+  const setAnswer = useCallback((taskId, answer) => {
+    setState((current) => ({ ...current, posts: current.posts.map((post) => (post.id === taskId ? { ...post, answer } : post)) }))
+  }, [])
   const isLoaded = Boolean(groupName) && state.groupName === groupName
-  return { posts: isLoaded ? state.posts : NONE, hasFailed: isLoaded && state.hasFailed, isLoaded, retry }
+  return { posts: isLoaded ? state.posts : NONE, hasFailed: isLoaded && state.hasFailed, isLoaded, retry, setAnswer }
 }

@@ -18,6 +18,16 @@ _TEXTS = {
         'ru': ('Новый срок: {title}', '{subject}, {author}. Теперь сдать до {due}.'),
         'uz': ('Vazifa muddati o‘zgardi: {title}', '{subject}, {author}. Yangi muddat: {due}.'),
     },
+    'task_graded': {
+        'en': ('Your grade is {grade} of 100: {title}', '{subject}, {author}. {feedback}'),
+        'ru': ('Ваша оценка {grade} из 100: {title}', '{subject}, {author}. {feedback}'),
+        'uz': ('Bahoyingiz 100 dan {grade}: {title}', '{subject}, {author}. {feedback}'),
+    },
+    'task_feedback': {
+        'en': ('Comment on your homework: {title}', '{author}: {feedback}'),
+        'ru': ('Комментарий к вашему заданию: {title}', '{author}: {feedback}'),
+        'uz': ('Vazifangizga izoh: {title}', '{author}: {feedback}'),
+    },
     'material': {
         'en': ('New lesson files: {title}', '{subject}, {author}.'),
         'ru': ('Новые материалы: {title}', '{subject}, {author}.'),

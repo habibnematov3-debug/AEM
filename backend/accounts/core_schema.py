@@ -89,11 +89,42 @@ CABINET_SCHEMA_STATEMENTS = (
     )
     """,
     'CREATE INDEX IF NOT EXISTS idx_group_post_files_post ON group_post_files (post_id)',
+    # Homework handed in on the site. A row is one student's latest answer.
+    'ALTER TABLE group_posts ADD COLUMN IF NOT EXISTS takes_answers BOOLEAN NOT NULL DEFAULT FALSE',
+    """
+    CREATE TABLE IF NOT EXISTS task_answers (
+        id BIGSERIAL PRIMARY KEY,
+        post_id BIGINT NOT NULL REFERENCES group_posts (id) ON DELETE CASCADE,
+        user_id BIGINT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+        group_name VARCHAR(40) NOT NULL,
+        note TEXT NOT NULL DEFAULT '',
+        submitted_at TIMESTAMPTZ NOT NULL,
+        grade SMALLINT NULL,
+        feedback TEXT NOT NULL DEFAULT '',
+        checked_at TIMESTAMPTZ NULL,
+        CONSTRAINT uq_task_answers UNIQUE (post_id, user_id),
+        CONSTRAINT chk_task_answers_grade CHECK (grade BETWEEN 0 AND 100)
+    )
+    """,
+    'CREATE INDEX IF NOT EXISTS idx_task_answers_user ON task_answers (user_id)',
+    """
+    CREATE TABLE IF NOT EXISTS task_answer_files (
+        id BIGSERIAL PRIMARY KEY,
+        answer_id BIGINT NOT NULL REFERENCES task_answers (id) ON DELETE CASCADE,
+        name VARCHAR(200) NOT NULL,
+        size BIGINT NOT NULL,
+        path VARCHAR(300) NOT NULL UNIQUE,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+    """,
+    'CREATE INDEX IF NOT EXISTS idx_task_answer_files_answer ON task_answer_files (answer_id)',
     # Closed on Supabase's own API, as below.
     'ALTER TABLE group_curators ENABLE ROW LEVEL SECURITY',
     'ALTER TABLE group_posts ENABLE ROW LEVEL SECURITY',
     'ALTER TABLE group_post_audience ENABLE ROW LEVEL SECURITY',
     'ALTER TABLE group_post_files ENABLE ROW LEVEL SECURITY',
+    'ALTER TABLE task_answers ENABLE ROW LEVEL SECURITY',
+    'ALTER TABLE task_answer_files ENABLE ROW LEVEL SECURITY',
     NOTIFICATION_TYPES_STATEMENT,
 )
 

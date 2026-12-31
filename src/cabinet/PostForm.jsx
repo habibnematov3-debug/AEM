@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 import { useI18n } from '../i18n/LanguageContext'
 import { formatDisplayDate } from '../i18n/formatDate'
-import { countStudents, getAudienceName, getNextLessonDate } from '../utils/cabinet'
+import { countStudents, getAudienceName, getNextLessonDate, refuse } from '../utils/cabinet'
 import { toDateKey } from '../utils/eventTime'
 import { parseDateKey } from '../utils/timetable'
 import FileField from './FileField'
@@ -11,10 +11,6 @@ import { useFiles } from './useFiles'
 
 const SECTION = { task: 'tasks', material: 'files', message: 'messages' }
 const TITLE_HINT = { task: 'cabinet.form.taskTitle', material: 'cabinet.form.fileTitle', message: 'cabinet.form.messageTitle' }
-
-function refuse(code) {
-  throw Object.assign(new Error(code), { payload: { code } })
-}
 
 /** "lecture_3.pptx" is a good enough title until the professor writes a better one. */
 const titleFromFile = (name = '') => name.replace(/\.[^.]+$/, '').replaceAll('_', ' ').trim()
@@ -65,6 +61,7 @@ function PostForm({ kind, post, teaching, startGroups, timetables, teacherName, 
   const [title, setTitle] = useState(post?.title ?? '')
   const [body, setBody] = useState(post?.body ?? '')
   const [dueOn, setDueOn] = useState(post?.dueOn ?? '')
+  const [takesAnswers, setTakesAnswers] = useState(post?.takesAnswers ?? true)
   const [isDirty, setIsDirty] = useState(false)
   const upload = useFiles(post?.files ?? [])
 
@@ -90,7 +87,7 @@ function PostForm({ kind, post, teaching, startGroups, timetables, teacherName, 
     const finalTitle = title.trim() || suggestedTitle
     if (!finalTitle) refuse('title_required')
     if (kind === 'task' && !dueOn) refuse('due_required')
-    await onSave({ kind, subject, title: finalTitle, body, dueOn, audience, files: upload.toSend() }, post?.id)
+    await onSave({ kind, subject, title: finalTitle, body, dueOn, takesAnswers, audience, files: upload.toSend() }, post?.id)
   }
 
   return (
@@ -149,6 +146,16 @@ function PostForm({ kind, post, teaching, startGroups, timetables, teacherName, 
         <textarea value={body} maxLength={5000} rows={kind === 'material' ? 2 : 3} placeholder={t('cabinet.form.bodyHelp')} onChange={(event) => edit(setBody)(event.target.value)} />
       </label>
       <FileField upload={upload} />
+      {/* Once somebody has handed it in, there is nothing to choose. */}
+      {kind === 'task' && !post?.counts?.handedIn ? (
+        <label className="cab-check">
+          <input type="checkbox" checked={takesAnswers} onChange={(event) => edit(setTakesAnswers)(event.target.checked)} />
+          <span>
+            <strong>{t('cabinet.answer.takes')}</strong>
+            <small>{t('cabinet.answer.takesHelp')}</small>
+          </span>
+        </label>
+      ) : null}
     </FormWindow>
   )
 }

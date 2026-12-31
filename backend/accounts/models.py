@@ -466,6 +466,8 @@ class GroupPost(models.Model):
     title = models.CharField(max_length=200, blank=True, default='')
     body = models.TextField(blank=True, default='')
     due_on = models.DateField(blank=True, null=True)
+    # Homework only: students hand it in on the site.
+    takes_answers = models.BooleanField(default=False)
     # Lesson changes only: the date of the lesson, and what happens to it.
     lesson_date = models.DateField(blank=True, null=True)
     change = models.JSONField(blank=True, null=True)
@@ -519,14 +521,7 @@ class GroupPostAudience(GroupAudience):
         unique_together = (('post', 'group_name', 'part'),)
 
 
-class GroupPostFile(models.Model):
-    id = models.BigAutoField(primary_key=True)
-    post = models.ForeignKey(
-        GroupPost,
-        on_delete=models.CASCADE,
-        related_name='files',
-        db_column='post_id',
-    )
+class StoredFile(models.Model):
     name = models.CharField(max_length=200)
     size = models.BigIntegerField()
     # Where the file is in the private storage bucket.
@@ -534,7 +529,65 @@ class GroupPostFile(models.Model):
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
+        abstract = True
+
+
+class GroupPostFile(StoredFile):
+    id = models.BigAutoField(primary_key=True)
+    post = models.ForeignKey(
+        GroupPost,
+        on_delete=models.CASCADE,
+        related_name='files',
+        db_column='post_id',
+    )
+
+    class Meta:
         db_table = 'group_post_files'
+        managed = False
+
+
+class TaskAnswer(models.Model):
+    """One student's homework. Handing it in again replaces it until it has a grade."""
+
+    id = models.BigAutoField(primary_key=True)
+    post = models.ForeignKey(
+        GroupPost,
+        on_delete=models.CASCADE,
+        related_name='answers',
+        db_column='post_id',
+    )
+    user = models.ForeignKey(
+        AEMUser,
+        on_delete=models.CASCADE,
+        related_name='task_answers',
+        db_column='user_id',
+    )
+    # The student's group then; they may have another one now.
+    group_name = models.CharField(max_length=40)
+    note = models.TextField(blank=True, default='')
+    submitted_at = models.DateTimeField()
+    grade = models.SmallIntegerField(blank=True, null=True)
+    feedback = models.TextField(blank=True, default='')
+    # NULL: the professor has not looked at this version yet.
+    checked_at = models.DateTimeField(blank=True, null=True)
+
+    class Meta:
+        db_table = 'task_answers'
+        managed = False
+        unique_together = (('post', 'user'),)
+
+
+class TaskAnswerFile(StoredFile):
+    id = models.BigAutoField(primary_key=True)
+    answer = models.ForeignKey(
+        TaskAnswer,
+        on_delete=models.CASCADE,
+        related_name='files',
+        db_column='answer_id',
+    )
+
+    class Meta:
+        db_table = 'task_answer_files'
         managed = False
 
 

@@ -36,6 +36,32 @@
 .cab-people__came { color: var(--green); font-weight: 600; }
 .cab-people__came::before { content: '✓ '; }
 
+/* Homework being checked */
+.checks { display: grid; gap: 16px; }
+.checks__head .cab-link { margin-left: -6px; }
+.checks__head h2 { margin: 2px 0 0; font-size: 1.6rem; font-weight: 650; line-height: 1.2; letter-spacing: -0.025em; overflow-wrap: anywhere; }
+.checks__head p { margin: 4px 0 0; color: var(--text-2); }
+.check { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px 28px; padding: 18px 20px; border-radius: 18px; background: #fff; box-shadow: var(--shadow-sm); }
+.check__work { display: grid; align-content: start; gap: 6px; min-width: 0; }
+.check__work > * { margin: 0; min-width: 0; }
+.check__work h3 { font-size: 1.12rem; font-weight: 650; overflow-wrap: anywhere; }
+.check__when { color: var(--text-2); font-size: 0.95rem; }
+.check__form { display: grid; align-content: start; gap: 10px; }
+.check__form input,
+.check__form textarea { padding: 10px 12px; border: 1.5px solid var(--border-strong); border-radius: 12px; background: #fff; color: var(--text); font: inherit; }
+.check__form textarea { width: 100%; min-height: 72px; line-height: 1.4; resize: vertical; }
+.check__form textarea::placeholder { color: var(--text-3); }
+.check__form :is(input, textarea):focus { border-color: var(--accent); outline: none; box-shadow: var(--focus-ring); }
+.check__form .button { width: 100%; }
+.check__grade { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.check__grade input { width: 76px; min-height: 46px; font-size: 1.15rem; font-weight: 650; text-align: center; }
+.check__problem { margin: 0; color: #a92c12; font-weight: 550; }
+.check-missing { gap: 8px; }
+.check-missing h3 { margin: 0; font-size: 1.05rem; font-weight: 650; }
+.check-missing h3 small { margin-left: 4px; color: var(--text-2); font-weight: 550; }
+.check-missing ul { margin: 0; padding: 0; columns: 220px; column-gap: 28px; list-style: none; }
+.check-missing li { padding: 5px 0; break-inside: avoid; }
+
 /* Rooms */
 .cab-rooms { display: grid; gap: 14px; }
 .cab-rooms h3 { margin: 0 0 8px; color: var(--text-2); font-size: 0.98rem; font-weight: 600; }
@@ -76,6 +102,12 @@
 .cab-field input[type='date'],
 .cab-field__row select { width: auto; min-width: 150px; }
 
+.cab-check { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 14px; background: var(--bg-subtle); cursor: pointer; }
+.cab-check input { flex: none; width: 22px; height: 22px; accent-color: var(--accent); }
+.cab-check span { display: grid; gap: 2px; }
+.cab-check strong { font-weight: 620; }
+.cab-check small { color: var(--text-2); font-size: 0.92rem; }
+
 .cab-kinds { display: flex; }
 .cab-kinds button { flex: 1 1 0; min-height: 44px; padding: 0 8px; }
 .cab-warning { margin: 0; padding: 11px 16px; border-radius: 12px; background: var(--amber-light); color: #6b4000; font-weight: 550; }
@@ -115,6 +147,7 @@
   .cab-field__row > .cab-field--wide { flex-basis: 100%; }
   .cab-field__row > .cab-field :is(input[type='date'], select) { width: 100%; min-width: 0; padding-inline: 10px; }
   .cab-panel { padding: 18px 16px; }
+  .check { grid-template-columns: minmax(0, 1fr); padding: 16px; }
   .cab-members li { grid-template-columns: minmax(0, 1fr); padding: 14px 0 8px; }
   .cab-members__actions { justify-content: flex-start; margin-left: -6px; }
   .cab-window__head { padding: 18px 18px 12px; }

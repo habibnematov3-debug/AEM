@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import PageSEO from '../components/PageSEO'
+import { useNotice } from '../hooks/useNotice'
 import { useTimetables } from '../hooks/useTimetable'
 import { useI18n } from '../i18n/LanguageContext'
 import { hasCabinet } from '../utils/cabinet'
 import CuratorCabinet from './CuratorCabinet'
 import FormWindow from './FormWindow'
+import Notice from './Notice'
 import ProfessorCabinet from './ProfessorCabinet'
 import { useCabinet } from './useCabinet'
 import '../styles/events-wall.css'
@@ -49,7 +51,7 @@ function Cabinet({ teacherName, curatorGroups, events }) {
   const [searchParams, setSearchParams] = useSearchParams()
   const { timetables, hasFailed: hasNoTimetable, retry: retryTimetable } = useTimetables()
   const cabinet = useCabinet()
-  const [notice, setNotice] = useState(null)
+  const { notice, say } = useNotice()
   const [leaving, setLeaving] = useState(null)
 
   const isBoth = Boolean(teacherName) && curatorGroups.length > 0
@@ -57,16 +59,9 @@ function Cabinet({ teacherName, curatorGroups, events }) {
   const linkedGroup = searchParams.get('group')
   const groupName = curatorGroups.includes(linkedGroup) ? linkedGroup : curatorGroups[0]
 
-  const say = useCallback((text, isError = false) => setNotice({ text, isError, id: Date.now() }), [])
-  useEffect(() => {
-    if (!notice) return undefined
-    const timer = window.setTimeout(() => setNotice(null), 5000)
-    return () => window.clearTimeout(timer)
-  }, [notice])
-
   function go(values, { isStep = false } = {}) {
     const next = { ...(role === 'curator' && isBoth ? { as: 'curator' } : {}), ...(linkedGroup ? { group: linkedGroup } : {}), ...values }
-    // Opening a survey is a step the browser's Back button can undo.
+    // Opening a survey or homework is a step the browser's Back button can undo.
     setSearchParams(next, { replace: !isStep })
   }
 
@@ -91,6 +86,11 @@ function Cabinet({ teacherName, curatorGroups, events }) {
     renderOwnActions,
     tab: searchParams.get('tab'),
     onChangeTab: (tab) => go({ tab }),
+    taskId: searchParams.get('task') ?? '',
+    onOpenTask: (task) => {
+      go({ tab: 'tasks', ...(task ? { task } : {}) }, { isStep: true })
+      window.scrollTo(0, 0)
+    },
     surveyId: searchParams.get('survey') ?? '',
     onOpenSurvey: (survey) => go({ tab: 'surveys', ...(survey ? { survey } : {}) }, { isStep: true }),
   }
@@ -142,7 +142,7 @@ function Cabinet({ teacherName, curatorGroups, events }) {
           size="md"
           isDanger
           title={t('cabinet.deletePost', { title: leaving.title })}
-          subtitle={t('cabinet.deletePostHelp')}
+          subtitle={leaving.counts?.handedIn ? t('cabinet.answer.deleteHelp', { count: leaving.counts.handedIn }) : t('cabinet.deletePostHelp')}
           submitLabel={t('cabinet.remove')}
           onSubmit={async () => {
             await cabinet.remove(leaving)
@@ -151,13 +151,7 @@ function Cabinet({ teacherName, curatorGroups, events }) {
           onClose={() => setLeaving(null)}
         />
       ) : null}
-      <div className="cab-notice-area" role="status">
-        {notice ? (
-          <p key={notice.id} className={notice.isError ? 'cab-notice cab-notice--error' : 'cab-notice'}>
-            {notice.text}
-          </p>
-        ) : null}
-      </div>
+      <Notice notice={notice} />
     </>
   )
 }

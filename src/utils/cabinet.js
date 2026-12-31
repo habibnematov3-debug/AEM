@@ -3,6 +3,8 @@ import { formatDisplayDate } from '../i18n/formatDate'
 import { toDateKey } from './eventTime'
 import { addDays, getFreeRooms, getLessonsOn, getTimetableOn, getWhenText, parseDateKey } from './timetable'
 
+// How long homework that was not handed in stays among what is to do.
+const OVERDUE_DAYS = 14
 // How far ahead the next lesson is looked for.
 const NEXT_LESSON_DAYS = 21
 
@@ -13,6 +15,11 @@ export function getErrorText(t, error) {
   const keys = ['cabinet', 'surveys'].map((section) => `${section}.errors.${error?.payload?.code}`)
   const key = keys.find((item) => t(item) !== item)
   return t(key ?? 'cabinet.errors.failed')
+}
+
+/** A form's own refusal, in the shape the API uses. */
+export function refuse(code) {
+  throw Object.assign(new Error(code), { payload: { code } })
 }
 
 /** "2.4 MB", "2,4 MB": the decimal mark follows the language. */
@@ -35,10 +42,36 @@ export function getDue(dueOn, t, languageCode, now = new Date()) {
   return { state: 'later', text: t('cabinet.due.days', { count: days }) }
 }
 
-/** Homework still to be handed in, the nearest first, and homework past its date. */
+/** A professor's homework: before its date or with answers to check, and the rest. */
 export function splitTasks(tasks, today = toDateKey(new Date())) {
   const byDue = [...tasks].sort((a, b) => a.dueOn.localeCompare(b.dueOn))
-  return { open: byDue.filter((task) => task.dueOn >= today), past: byDue.filter((task) => task.dueOn < today).reverse() }
+  const isOpen = (task) => task.dueOn >= today || task.counts?.waiting > 0
+  return { open: byDue.filter(isOpen), past: byDue.filter((task) => !isOpen(task)).reverse() }
+}
+
+export const isPastDue = (task, today = toDateKey(new Date())) => task.dueOn < today
+
+/** The professor wrote a comment and gave no grade. */
+export const needsNewAnswer = (answer) => answer.isChecked && answer.grade === null
+
+/** A student's homework: still to do, handed in, and past its date. */
+export function sortMyTasks(tasks, now = new Date()) {
+  const today = toDateKey(now)
+  const lastDay = toDateKey(addDays(now, -OVERDUE_DAYS))
+  const isDone = ({ answer }) => answer && !needsNewAnswer(answer)
+  const isTodo = (task) => !isDone(task) && (Boolean(task.answer) || task.dueOn >= (task.takesAnswers ? lastDay : today))
+  const byDue = [...tasks].sort((a, b) => a.dueOn.localeCompare(b.dueOn))
+  return {
+    todo: byDue.filter(isTodo),
+    done: byDue.filter(isDone).reverse(),
+    past: byDue.filter((task) => !isDone(task) && !isTodo(task)).reverse(),
+  }
+}
+
+/** The numbers on a professor's homework card. */
+export function countAnswers(students) {
+  const answers = students.map((student) => student.answer).filter(Boolean)
+  return { total: students.length, handedIn: answers.length, waiting: answers.filter((answer) => !answer.isChecked).length }
 }
 
 /** [[subject, posts]] in the order of the alphabet. */

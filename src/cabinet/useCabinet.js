@@ -43,5 +43,10 @@ export function useCabinet() {
     [reload],
   )
 
-  return { data, hasFailed, reload, save, remove }
+  /** Numbers of a homework that changed while its answers were open. */
+  const setCounts = useCallback((id, counts) => {
+    setData((current) => ({ ...current, posts: current.posts.map((post) => (post.id === id ? { ...post, counts } : post)) }))
+  }, [])
+
+  return { data, hasFailed, reload, save, remove, setCounts }
 }

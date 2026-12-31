@@ -33,6 +33,8 @@ ALLOWED_EXTENSIONS = frozenset(
     ).split(),
 )
 LINK_SECONDS = 10 * 60
+# What a file belongs to: something sent to a group, or a student's homework.
+POSTS, ANSWERS = 'posts', 'answers'
 
 
 class FileStorageError(Exception):
@@ -48,17 +50,13 @@ def get_extension(name):
     return extension if extension in ALLOWED_EXTENSIONS else ''
 
 
-def make_path(user, name):
-    return f'{path_prefix(user)}{secrets.token_hex(12)}.{get_extension(name)}'
+def make_path(user, name, folder=POSTS):
+    return f'{folder}/{user.id}/{secrets.token_hex(12)}.{get_extension(name)}'
 
 
-def path_prefix(user):
-    return f'posts/{user.id}/'
-
-
-def is_own_path(user, path):
+def is_own_path(user, path, folder=POSTS):
     """Only an address `make_path` gave this person; `..` could reach someone else's file."""
-    return bool(re.fullmatch(rf'{path_prefix(user)}[0-9a-f]{{24}}\.[a-z0-9]+', path))
+    return bool(re.fullmatch(rf'{folder}/{user.id}/[0-9a-f]{{24}}\.[a-z0-9]+', path))
 
 
 def _storage_request(path, payload, method='POST'):
@@ -73,7 +71,7 @@ def _storage_request(path, payload, method='POST'):
         with urllib.request.urlopen(request, timeout=10) as response:
             return json.loads(response.read().decode('utf-8') or '{}')
     except (urllib.error.URLError, TimeoutError, ValueError) as exc:
-        logger.warning('File storage refused %s: %s', path.split('/posts/')[0], exc)
+        logger.warning('File storage refused %s: %s', path.split(f'/{settings.AEM_FILES_BUCKET}/')[0], exc)
         raise FileStorageError from exc
 
 

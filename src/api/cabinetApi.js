@@ -1,4 +1,5 @@
 // Requests of the professor's and curator's cabinets and of the students' group feed.
+import { shrinkPhoto } from '../utils/photo'
 import { apiRequest } from './aemApi'
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024
@@ -24,6 +25,22 @@ function getFileName(file) {
   return (/\.[a-z0-9]{1,8}$/i.test(file.name) || !extension ? file.name : `${file.name}.${extension}`).slice(-200)
 }
 
+/** Homework one student handed in. */
+function normalizeAnswer(raw) {
+  return (
+    raw && {
+      id: raw.id,
+      note: raw.note,
+      files: raw.files,
+      submittedAt: raw.submitted_at,
+      isLate: raw.is_late,
+      grade: raw.grade,
+      feedback: raw.feedback,
+      isChecked: raw.is_checked,
+    }
+  )
+}
+
 function normalizePost(raw) {
   return {
     id: raw.id,
@@ -32,6 +49,10 @@ function normalizePost(raw) {
     title: raw.title,
     body: raw.body,
     dueOn: raw.due_on,
+    takesAnswers: raw.takes_answers,
+    // The author gets numbers, a student their own answer.
+    counts: raw.answers && { total: raw.answers.total, handedIn: raw.answers.handed_in, waiting: raw.answers.waiting },
+    answer: normalizeAnswer(raw.answer),
     lessonDate: raw.lesson_date,
     change: raw.change,
     event: raw.event && {
@@ -71,6 +92,7 @@ export async function savePost(post, id) {
       title: post.title,
       body: post.body,
       due_on: post.dueOn,
+      takes_answers: post.takesAnswers,
       lesson_date: post.lessonDate,
       change: post.change,
       event_id: post.eventId,
@@ -89,13 +111,17 @@ function refusal(code) {
   return Object.assign(new Error(code), { payload: { code } })
 }
 
-/** Sends one file to storage. Resolves with what `savePost` needs to attach it. */
-export async function uploadFile(file, onProgress) {
+/**
+ * Sends one file to storage. Resolves with what `savePost` needs to attach it, or
+ * `sendAnswer` when it is a student's file for homework `taskId`.
+ */
+export async function uploadFile(source, onProgress, taskId) {
+  const file = taskId ? await shrinkPhoto(source) : source
   if (file.size > MAX_FILE_BYTES) throw refusal('file_size')
   if (!file.size) throw refusal('file_empty')
   // The server knows which types are allowed.
   const name = getFileName(file)
-  const signed = await apiRequest('/api/cabinet/files/', { method: 'POST', body: JSON.stringify({ name, size: file.size }) })
+  const signed = await apiRequest('/api/cabinet/files/', { method: 'POST', body: JSON.stringify({ name, size: file.size, task_id: taskId }) })
   // fetch() cannot report progress, and a presentation takes a while on a phone.
   await new Promise((resolve, reject) => {
     const request = new XMLHttpRequest()
@@ -113,6 +139,32 @@ export async function uploadFile(file, onProgress) {
 export async function downloadFile(id) {
   const { url } = await apiRequest(`/api/cabinet/files/${id}/`)
   window.location.assign(url)
+}
+
+export async function downloadAnswerFile(id) {
+  const { url } = await apiRequest(`/api/cabinet/answers/files/${id}/`)
+  window.location.assign(url)
+}
+
+/** A student hands homework in; sending it again replaces the first answer. */
+export async function sendAnswer(taskId, { note, files }) {
+  const payload = await apiRequest(`/api/cabinet/posts/${taskId}/answers/`, { method: 'PUT', body: JSON.stringify({ note, files }) })
+  return normalizeAnswer(payload.answer)
+}
+
+/** Every student of the homework: { id, name, group, answer or null }. */
+export async function fetchAnswers(taskId) {
+  const payload = await apiRequest(`/api/cabinet/posts/${taskId}/answers/`)
+  return payload.students.map((student) => ({ ...student, answer: normalizeAnswer(student.answer) }))
+}
+
+/** `submittedAt` tells the server which version the professor has read. */
+export async function gradeAnswer(id, { grade, feedback, submittedAt }) {
+  const payload = await apiRequest(`/api/cabinet/answers/${id}/`, {
+    method: 'PUT',
+    body: JSON.stringify({ grade, feedback, submitted_at: submittedAt }),
+  })
+  return normalizeAnswer(payload.answer)
 }
 
 const groupPath = (name) => `/api/cabinet/groups/${encodeURIComponent(name)}/`

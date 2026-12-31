@@ -9,12 +9,13 @@ import { getAudienceName, getTeaching } from '../utils/cabinet'
 import FreeRooms from './FreeRooms'
 import LessonForm from './LessonForm'
 import PostForm from './PostForm'
+import TaskAnswers from './TaskAnswers'
 
 const TABS = ['lessons', 'tasks', 'files', 'surveys', 'rooms']
 const KIND = { tasks: 'task', files: 'material' }
 
 /** Lessons, homework, files and free rooms of one professor. */
-function ProfessorCabinet({ teacherName, tab: linkedTab, onChangeTab, surveyId, onOpenSurvey, timetables, events, cabinet, renderOwnActions, say }) {
+function ProfessorCabinet({ teacherName, tab: linkedTab, onChangeTab, taskId, onOpenTask, surveyId, onOpenSurvey, timetables, events, cabinet, renderOwnActions, say }) {
   const { t } = useI18n()
   const { posts, memberCounts, roomChanges } = cabinet.data
   const [form, setForm] = useState(null)
@@ -30,6 +31,8 @@ function ProfessorCabinet({ teacherName, tab: linkedTab, onChangeTab, surveyId, 
   const selection = useMemo(() => ({ kind: 'teacher', name: teacherName }), [teacherName])
   const changes = posts.filter((post) => post.kind === 'change')
   const shown = posts.filter((post) => post.kind === kind)
+  const waiting = posts.reduce((sum, post) => sum + (post.counts?.waiting ?? 0), 0)
+  const openTask = tab === 'tasks' && posts.find((post) => post.counts && String(post.id) === taskId)
   const renderActions = (post) => renderOwnActions(post, () => setForm({ kind: post.kind, post }))
 
   async function save(post, id) {
@@ -44,9 +47,9 @@ function ProfessorCabinet({ teacherName, tab: linkedTab, onChangeTab, surveyId, 
           label={t('cabinet.sections')}
           value={tab}
           onChange={onChangeTab}
-          tabs={TABS.map((value) => ({ value, label: t(`cabinet.tabs.${value}`) }))}
+          tabs={TABS.map((value) => ({ value, label: t(`cabinet.tabs.${value}`), count: value === 'tasks' ? waiting : 0 }))}
         />
-        {kind && teaching.length ? (
+        {kind && teaching.length && !openTask ? (
           <button type="button" className="button button--primary" onClick={() => setForm({ kind })}>
             {t(`cabinet.${tab}.add`)}
           </button>
@@ -59,7 +62,11 @@ function ProfessorCabinet({ teacherName, tab: linkedTab, onChangeTab, surveyId, 
       </div>
 
       {tab === 'lessons' ? <WeekView timetables={timetables} selection={selection} changes={changes} onOpenLesson={setLesson} hasToday /> : null}
-      {tab === 'tasks' ? <TaskList tasks={shown} isOwn renderActions={renderActions} /> : null}
+      {openTask ? (
+        <TaskAnswers key={openTask.id} task={openTask} onCounts={cabinet.setCounts} onClose={() => onOpenTask('')} say={say} />
+      ) : tab === 'tasks' ? (
+        <TaskList tasks={shown} renderActions={renderActions} onOpen={(task) => onOpenTask(task.id)} />
+      ) : null}
       {tab === 'files' ? <MaterialList materials={shown} isOwn renderActions={renderActions} /> : null}
       {tab === 'surveys' ? (
         <SurveyDesk role="teacher" audience={audience} memberCounts={memberCounts} openId={surveyId} onOpen={onOpenSurvey} say={say} />

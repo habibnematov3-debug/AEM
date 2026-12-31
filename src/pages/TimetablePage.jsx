@@ -8,6 +8,7 @@ import PageSEO from '../components/PageSEO'
 import SectionTabs from '../components/SectionTabs'
 import WeekView from '../components/WeekView'
 import { useGroupFeed } from '../hooks/useGroupFeed'
+import { useOwnChanges } from '../hooks/useOwnChanges'
 import { useMyGroup, useTimetables } from '../hooks/useTimetable'
 import { useI18n } from '../i18n/LanguageContext'
 import { sortMyTasks } from '../utils/cabinet'
@@ -108,7 +109,7 @@ function GroupSection({ tab, feed }) {
   return <MessageList messages={posts.filter((post) => post.kind === 'message' || post.kind === 'change')} getOnSeen={feed.getOnSeen} />
 }
 
-function Schedule({ timetables, selection, myGroup, isSignedIn, groupVersion, tutor, events, onFind }) {
+function Schedule({ timetables, selection, teacherName, myGroup, isSignedIn, groupVersion, tutor, events, onFind }) {
   const { t } = useI18n()
   const [searchParams, setSearchParams] = useSearchParams()
   const [visitorParts, setVisitorParts] = useState([])
@@ -118,7 +119,10 @@ function Schedule({ timetables, selection, myGroup, isSignedIn, groupVersion, tu
   const seats = selection.kind === 'room' ? timetables.at(-1).rooms.find((room) => room.name === selection.name)?.seats : null
 
   const feed = useGroupFeed(isMine && isSignedIn ? selection.name : '', groupVersion)
-  const changes = feed.posts.filter((post) => post.kind === 'change')
+  const isOwnLessons = selection.kind === 'teacher' && selection.name === teacherName
+  const ownChanges = useOwnChanges(isOwnLessons)
+  const changes = ownChanges ?? feed.posts.filter((post) => post.kind === 'change')
+  const homeName = teacherName || myGroup?.name
   const linkedTab = isMine && isSignedIn && GROUP_TABS.includes(searchParams.get('tab')) ? searchParams.get('tab') : 'timetable'
   const openTasks = sortMyTasks(feed.posts.filter((post) => post.kind === 'task')).todo.length
 
@@ -145,14 +149,14 @@ function Schedule({ timetables, selection, myGroup, isSignedIn, groupVersion, tu
               {t('timetable.showIn3d')}
             </Link>
           ) : null}
-          {selection.kind === 'group' && !isMine ? (
+          {selection.kind === 'group' && !isMine && !teacherName ? (
             <button type="button" className="button button--primary button--small" onClick={makeMine}>
               {t('timetable.makeMine')}
             </button>
           ) : null}
-          {myGroup && !isMine ? (
+          {homeName && !isMine && !isOwnLessons ? (
             <Link to="/timetable" className="button button--outline button--small">
-              {t('timetable.toMine', { name: myGroup.name })}
+              {teacherName ? t('timetable.toMyLessons') : t('timetable.toMine', { name: homeName })}
             </Link>
           ) : null}
           <button type="button" className="button button--outline button--small" onClick={onFind}>
@@ -192,7 +196,8 @@ function Schedule({ timetables, selection, myGroup, isSignedIn, groupVersion, tu
   )
 }
 
-function TimetablePage({ events, isSignedIn, groupVersion, tutor }) {
+/** The timetable of any group, professor or room; it opens with the person's own. */
+function TimetablePage({ events, isSignedIn, groupVersion, tutor, teacherName }) {
   const { t } = useI18n()
   const [searchParams, setSearchParams] = useSearchParams()
   const { timetables, hasFailed, retry } = useTimetables()
@@ -201,8 +206,8 @@ function TimetablePage({ events, isSignedIn, groupVersion, tutor }) {
 
   const linkedKind = KINDS.find((kind) => searchParams.get(kind))
   const linkedName = linkedKind ? searchParams.get(linkedKind) : ''
-  const kind = linkedKind ?? 'group'
-  const name = linkedName || myGroup?.name || ''
+  const kind = linkedKind ?? (teacherName ? 'teacher' : 'group')
+  const name = linkedName || teacherName || myGroup?.name || ''
   const selection = useMemo(() => (name ? { kind, name } : null), [kind, name])
 
   function handlePick(pickedKind, pickedName) {
@@ -212,7 +217,7 @@ function TimetablePage({ events, isSignedIn, groupVersion, tutor }) {
     // already told us theirs, or that they have none.
     const isFirst = pickedKind === 'group' && !myGroup && !isSignedIn
     if (isFirst) setMyGroup({ name: pickedName, parts: [] })
-    const isOwn = isFirst || (pickedKind === 'group' && myGroup?.name === pickedName)
+    const isOwn = isFirst || (!teacherName && pickedKind === 'group' && myGroup?.name === pickedName)
     setSearchParams(isOwn ? {} : { [pickedKind]: pickedName })
   }
 
@@ -247,6 +252,7 @@ function TimetablePage({ events, isSignedIn, groupVersion, tutor }) {
           key={`${kind}-${name}`}
           timetables={timetables}
           selection={selection}
+          teacherName={teacherName}
           myGroup={myGroup}
           isSignedIn={isSignedIn}
           groupVersion={groupVersion}

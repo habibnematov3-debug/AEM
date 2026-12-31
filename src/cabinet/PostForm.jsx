@@ -49,15 +49,16 @@ function GroupField({ groups, chosen, onChange }) {
 
 /**
  * Homework, lesson files or a curator's message. `teaching` is
- * [{ subject, groups }]; a curator has one entry without a subject.
+ * [{ subject, groups }]; a curator has one entry without a subject. The form may
+ * start with a subject and groups already chosen.
  */
-function PostForm({ kind, post, teaching, startGroups, timetables, teacherName, memberCounts, onSave, onClose }) {
+function PostForm({ kind, post, teaching, startSubject, startGroups, timetables, teacherName, memberCounts, onSave, onClose }) {
   const { languageCode, t } = useI18n()
   const section = SECTION[kind]
-  const [subject, setSubject] = useState(post?.subject ?? teaching[0]?.subject ?? '')
+  const [subject, setSubject] = useState(post?.subject ?? startSubject ?? teaching[0]?.subject ?? '')
   const groups = teaching.find((item) => item.subject === subject)?.groups ?? []
   const getStartGroups = (list) => (list.length === 1 ? list.map(getAudienceName) : [])
-  const [chosen, setChosen] = useState(() => post?.audience.map(getAudienceName) ?? startGroups ?? getStartGroups(groups))
+  const [chosen, setChosen] = useState(() => (post?.audience ?? startGroups)?.map(getAudienceName) ?? getStartGroups(groups))
   const [title, setTitle] = useState(post?.title ?? '')
   const [body, setBody] = useState(post?.body ?? '')
   const [dueOn, setDueOn] = useState(post?.dueOn ?? '')

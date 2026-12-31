@@ -1,0 +1,53 @@
+/* The introduction to a cabinet: one part of the page in the light, a card next to it. */
+
+.intro { position: fixed; inset: 0; z-index: 1400; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; overflow: hidden; border: 0; background: none; color: var(--text); }
+.intro::backdrop { background: none; }
+
+.intro__light { position: fixed; border-radius: 22px; box-shadow: 0 0 0 200vmax rgba(9, 32, 68, 0.62), 0 0 0 4px rgba(255, 255, 255, 0.9); transition: left 360ms var(--ease-out), top 360ms var(--ease-out), width 360ms var(--ease-out), height 360ms var(--ease-out); pointer-events: none; }
+.intro__light--none { left: 50%; top: 50%; width: 0; height: 0; box-shadow: 0 0 0 200vmax rgba(9, 32, 68, 0.62); }
+
+.intro__card { --width: 400px; position: fixed; left: min(var(--card-left, 12px), calc(100vw - var(--width) - 12px)); width: var(--width); overflow: hidden; border-radius: 22px; background: #fff; box-shadow: var(--shadow-lg); animation: introIn 260ms var(--ease-out); }
+.intro__card--center { left: 50%; top: 50%; transform: translate(-50%, -50%); animation: fadeIn 260ms ease-out; }
+
+.intro__sky { display: block; width: 100%; height: 150px; background: linear-gradient(#8ec9ff, #d9efff); }
+.intro__sun { fill: #ffd257; }
+.intro__cloud { fill: #fff; animation: introDrift 7s ease-in-out infinite alternate; }
+.intro__cloud--far { opacity: 0.8; animation-duration: 10s; animation-direction: alternate-reverse; }
+.intro__hill { fill: var(--accent); }
+
+.intro__text { padding: 20px 22px 4px; animation: fadeIn 260ms ease-out; }
+.intro__text h2 { margin: 0; padding-right: 34px; font-size: 1.35rem; font-weight: 650; line-height: 1.2; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+.intro__sky + .intro__text h2 { padding: 0; }
+.intro__text p { margin: 8px 0 0; color: var(--text-2); font-size: 1.05rem; line-height: 1.45; }
+
+.intro__foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 14px 16px 16px 22px; }
+.intro__quiet:first-child { margin: 0 auto 0 -12px; }
+.intro__dots { display: flex; gap: 6px; margin-right: auto; }
+.intro__dots i { width: 8px; height: 8px; border-radius: 4px; background: var(--border-strong); transition: width 200ms var(--ease-out), background-color 200ms; }
+.intro__dots .is-on { width: 22px; background: var(--accent); }
+.intro__quiet { min-height: 44px; padding: 0 12px; white-space: nowrap; border: 0; border-radius: 12px; background: none; color: var(--text-2); font: inherit; font-weight: 600; cursor: pointer; }
+.intro__quiet:hover { background: var(--bg-subtle); color: var(--text); }
+.intro__close { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 12px; background: none; color: var(--text-2); cursor: pointer; }
+.intro__close:hover { background: var(--bg-subtle); color: var(--text); }
+.intro__close svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+
+/* Opens the introduction again */
+.intro-again { display: flex; justify-self: center; align-items: center; gap: 8px; min-height: 44px; margin: 0 auto; padding: 0 14px; border: 0; border-radius: 12px; background: none; color: var(--text-2); font: inherit; font-weight: 550; cursor: pointer; }
+.intro-again:hover { color: var(--accent); }
+.intro-again svg { flex: none; width: 21px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+
+@keyframes introIn { from { opacity: 0; transform: translateY(10px); } }
+@keyframes introDrift { to { transform: translateX(16px); } }
+
+@media (max-width: 700px) {
+  .intro__card { --width: calc(100vw - 24px); left: 12px; }
+  .intro__card--center { left: 50%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro__light,
+  .intro__dots i { transition: none; }
+  .intro__card,
+  .intro__text,
+  .intro__cloud { animation: none; }
+}

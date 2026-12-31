@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 
+import Intro from '../components/Intro'
 import { formatDisplayDate, getWeekdayNames } from '../i18n/formatDate'
 import { useI18n } from '../i18n/LanguageContext'
 import { compareByStart, shortTime, toDateKey } from '../utils/eventTime'
@@ -8,6 +9,15 @@ import { getChecks, getStatus } from './adminEvents'
 import { EventLine, Icon, PageHead } from './parts'
 
 const DAYS = 14
+const inMenu = (path) => `.adm-nav a[href="${path}"]`
+const INTRO_STEPS = [
+  { key: 'queue' },
+  { key: 'add' },
+  { key: 'events', target: inMenu('/events') },
+  // Only super administrators have these two.
+  { key: 'users', target: inMenu('/users') },
+  { key: 'announcements', target: inMenu('/announcements') },
+]
 
 function nextDays() {
   const today = new Date()
@@ -175,7 +185,7 @@ function TodayPage() {
   return (
     <>
       <PageHead title={today.charAt(0).toUpperCase() + today.slice(1)}>
-        <button type="button" className="adm-button adm-button--primary" onClick={() => addEvent()}>
+        <button type="button" className="adm-button adm-button--primary" data-tour="add" onClick={() => addEvent()}>
           <Icon name="plus" />
           {t('admin.addEvent')}
         </button>
@@ -187,7 +197,7 @@ function TodayPage() {
         <>
           <Numbers stats={dashboard.stats} />
 
-          <section className="adm-section">
+          <section className="adm-section" data-tour="queue">
             <h2>
               {t('admin.today.queue')}
               {queue.length ? <span className="adm-count">{queue.length}</span> : null}
@@ -263,6 +273,7 @@ function TodayPage() {
               </section>
             ) : null}
           </div>
+          <Intro name="admin" user={currentUser} steps={INTRO_STEPS} />
         </>
       )}
     </>

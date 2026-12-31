@@ -69,9 +69,13 @@ export const cabinetText = {
         over: 'Your lessons today are over.',
       },
       sections: 'Sections',
+      actions: 'Actions',
+      back: 'Back to the first page',
+      quick: { task: 'Give homework', file: 'Upload a file', survey: 'Survey', room: 'Free room' },
       tabs: {
         home: 'Today',
         lessons: 'Lessons',
+        week: 'Week',
         tasks: 'Homework',
         files: 'Files',
         rooms: 'Rooms',
@@ -209,6 +213,7 @@ export const cabinetText = {
       change: {
         open: 'Change',
         kinds: 'What changes',
+        hint: 'Click a lesson to change it.',
         cancel: 'Cancel it',
         room: 'Another room',
         move: 'Another time',
@@ -236,6 +241,7 @@ export const cabinetText = {
         was: 'Was: {when}',
       },
       rooms: {
+        block: 'Block',
         date: 'Day',
         from: 'From',
         to: 'To',
@@ -417,9 +423,13 @@ export const cabinetText = {
         over: 'Сегодняшние занятия закончились.',
       },
       sections: 'Разделы',
+      actions: 'Действия',
+      back: 'На первую страницу',
+      quick: { task: 'Дать задание', file: 'Загрузить файл', survey: 'Опрос', room: 'Свободная аудитория' },
       tabs: {
         home: 'Сегодня',
         lessons: 'Занятия',
+        week: 'Неделя',
         tasks: 'Задания',
         files: 'Файлы',
         rooms: 'Аудитории',
@@ -557,6 +567,7 @@ export const cabinetText = {
       change: {
         open: 'Изменить',
         kinds: 'Что меняется',
+        hint: 'Нажмите на занятие, чтобы изменить его.',
         cancel: 'Отменить',
         room: 'Другая аудитория',
         move: 'Другое время',
@@ -584,6 +595,7 @@ export const cabinetText = {
         was: 'Было: {when}',
       },
       rooms: {
+        block: 'Блок',
         date: 'День',
         from: 'С',
         to: 'До',
@@ -765,9 +777,13 @@ export const cabinetText = {
         over: 'Bugungi darslaringiz tugadi.',
       },
       sections: 'Bo‘limlar',
+      actions: 'Amallar',
+      back: 'Birinchi sahifaga qaytish',
+      quick: { task: 'Vazifa berish', file: 'Fayl yuklash', survey: 'So‘rovnoma', room: 'Bo‘sh xona' },
       tabs: {
         home: 'Bugun',
         lessons: 'Darslar',
+        week: 'Hafta',
         tasks: 'Vazifalar',
         files: 'Fayllar',
         rooms: 'Xonalar',
@@ -905,6 +921,7 @@ export const cabinetText = {
       change: {
         open: 'O‘zgartirish',
         kinds: 'Nima o‘zgaradi',
+        hint: 'Darsni o‘zgartirish uchun ustiga bosing.',
         cancel: 'Bekor qilish',
         room: 'Boshqa xona',
         move: 'Boshqa vaqt',
@@ -932,6 +949,7 @@ export const cabinetText = {
         was: 'Avval: {when}',
       },
       rooms: {
+        block: 'Blok',
         date: 'Kun',
         from: 'Boshlanishi',
         to: 'Tugashi',

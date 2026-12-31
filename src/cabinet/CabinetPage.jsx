@@ -6,6 +6,7 @@ import { useNotice } from '../hooks/useNotice'
 import { useTimetables } from '../hooks/useTimetable'
 import { useI18n } from '../i18n/LanguageContext'
 import { hasCabinet } from '../utils/cabinet'
+import CardMenu from './CardMenu'
 import CuratorCabinet from './CuratorCabinet'
 import FormWindow from './FormWindow'
 import Notice from './Notice'
@@ -34,7 +35,7 @@ function CabinetPage({ currentUser, events, onRefreshUser }) {
     <div className="tt-page cab-page">
       <PageSEO title={t('cabinet.title')} description={t('cabinet.noneHelp')} path="/cabinet" noindex />
       {isOpen ? (
-        <Cabinet teacherName={isTeacher ? teacherName : ''} curatorGroups={curatorGroups} events={events} />
+        <Cabinet user={currentUser} teacherName={isTeacher ? teacherName : ''} curatorGroups={curatorGroups} events={events} />
       ) : (
         <section className="wall-message">
           {/* Somebody who has asked waits for an administrator. */}
@@ -46,7 +47,7 @@ function CabinetPage({ currentUser, events, onRefreshUser }) {
   )
 }
 
-function Cabinet({ teacherName, curatorGroups, events }) {
+function Cabinet({ user, teacherName, curatorGroups, events }) {
   const { t } = useI18n()
   const [searchParams, setSearchParams] = useSearchParams()
   const { timetables, hasFailed: hasNoTimetable, retry: retryTimetable } = useTimetables()
@@ -66,19 +67,18 @@ function Cabinet({ teacherName, curatorGroups, events }) {
   }
 
   const renderOwnActions = (post, onEdit) => (
-    <>
-      {onEdit ? (
-        <button type="button" onClick={onEdit}>
-          {t('cabinet.edit')}
-        </button>
-      ) : null}
-      <button type="button" onClick={() => setLeaving(post)}>
-        {t('cabinet.remove')}
-      </button>
-    </>
+    <CardMenu
+      title={post.title}
+      items={[
+        ...(onEdit ? [{ label: t('cabinet.edit'), onClick: onEdit }] : []),
+        { label: t('cabinet.remove'), onClick: () => setLeaving(post), isDanger: true },
+      ]}
+    />
   )
 
   const shared = {
+    user,
+    isBoth,
     timetables,
     events,
     cabinet,
@@ -86,6 +86,10 @@ function Cabinet({ teacherName, curatorGroups, events }) {
     renderOwnActions,
     tab: searchParams.get('tab'),
     onChangeTab: (tab) => go({ tab }),
+    onOpenSection: (tab) => {
+      go({ tab }, { isStep: true })
+      window.scrollTo(0, 0)
+    },
     taskId: searchParams.get('task') ?? '',
     onOpenTask: (task) => {
       go({ tab: 'tasks', ...(task ? { task } : {}) }, { isStep: true })
@@ -101,11 +105,11 @@ function Cabinet({ teacherName, curatorGroups, events }) {
 
   return (
     <>
-      <header className="tt-head">
+      <header className="tt-head cab-head">
         {/* The first page and surveys are about all of the tutor's groups, the other sections show one. */}
         <h1>{role === 'professor' ? teacherName : isAboutAll ? curatorGroups.join(', ') : groupName}</h1>
         {isBoth ? (
-          <div className="segmented tt-head__actions" role="group" aria-label={t('cabinet.roles')}>
+          <div className="segmented tt-head__actions" data-tour="roles" role="group" aria-label={t('cabinet.roles')}>
             {['professor', 'curator'].map((item) => (
               <button key={item} type="button" aria-pressed={role === item} onClick={() => setSearchParams(item === 'curator' ? { as: 'curator' } : {}, { replace: true })}>
                 {t(`cabinet.${item}`)}

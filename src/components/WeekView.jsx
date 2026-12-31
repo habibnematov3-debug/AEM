@@ -1,6 +1,7 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useState, useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
 
+import { useNow } from '../hooks/useNow'
 import { formatDayRange, formatDisplayDate, getWeekdayNames } from '../i18n/formatDate'
 import { useI18n } from '../i18n/LanguageContext'
 import { getTimeText, toDateKey } from '../utils/eventTime'
@@ -26,8 +27,6 @@ import '../styles/timetable.css'
 
 const FEWEST_PERIODS = 4
 const TINTS = 10
-// How far ahead the next day with lessons is looked for.
-const NEXT_DAYS = 21
 const NONE = []
 const phone = window.matchMedia('(max-width: 900px)')
 
@@ -43,15 +42,6 @@ function useIsPhone() {
   )
 }
 
-function useNow() {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 20_000)
-    return () => window.clearInterval(id)
-  }, [])
-  return now
-}
-
 function PinIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -60,7 +50,7 @@ function PinIcon() {
   )
 }
 
-function RoomLink({ room }) {
+export function RoomLink({ room }) {
   const { t } = useI18n()
   if (!getRoomBlock(room)) return <span className="tt-room">{room}</span>
   return (
@@ -118,7 +108,9 @@ function Lesson({ lesson, tint, selection, isNow, onOpen }) {
       <LessonPeople lesson={lesson} kind={selection.kind} />
       {onOpen ? (
         <button type="button" className="tt-item__open" onClick={() => onOpen(lesson)} aria-label={`${t('cabinet.change.open')}: ${lesson.subject}, ${getLessonTime(lesson)}`}>
-          {t('cabinet.change.open')}
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z" />
+          </svg>
         </button>
       ) : null}
     </div>
@@ -300,60 +292,12 @@ function getWeek(timetables, monday, selection, events, changes) {
   return addTints([0, 1, 2, 3, 4, 5, 6].map((index) => getDayItems(timetables, addDays(monday, index), selection, events, changes)))
 }
 
-const isStillOn = (item) => item.lesson && !isLessonOff(item.lesson)
-
-/**
- * The person's lessons today, set apart from the week. When there are none, or
- * they are over, the nearest day with lessons.
- */
-function TodayLessons({ timetables, selection, changes, now, onOpenLesson }) {
-  const { languageCode, t } = useI18n()
-  const nowMinutes = now.getHours() * 60 + now.getMinutes()
-  // The colours are those of the week below.
-  const getDay = (date) => getWeek(timetables, getMonday(date), selection, NONE, changes)[getWeekday(date)]
-  const today = getDay(now)
-  const isToday = today.items.some((item) => isStillOn(item) && item.till > nowMinutes)
-  let day = isToday ? today : null
-  for (let ahead = 1; !day && ahead <= NEXT_DAYS; ahead += 1) {
-    const other = getDay(addDays(now, ahead))
-    if (other.items.some(isStillOn)) day = other
-  }
-  if (!day) return null
-
-  const next = isToday ? day.items.find((item) => isStillOn(item) && item.till > nowMinutes) : null
-  const date = formatDisplayDate(day.date, languageCode, { weekday: 'long', day: 'numeric', month: 'long' })
-  const getState = (item) => {
-    if (item !== next) return ''
-    return item.from <= nowMinutes ? `${t('timetable.now')}, ${t('timetable.minutesLeft', { count: item.till - nowMinutes })}` : t('timetable.next')
-  }
-  return (
-    <section className="tt-today">
-      <header>
-        <h2>{t(isToday ? 'cabinet.today.title' : 'cabinet.today.next', { date })}</h2>
-        {isToday ? null : <span className="tt-quiet">{t(today.items.some(isStillOn) ? 'cabinet.today.over' : 'cabinet.today.none')}</span>}
-      </header>
-      <ol>
-        {day.items.map((item) => (
-          <li key={item.id} className={item === next ? 'is-next' : isToday && item.till <= nowMinutes ? 'is-past' : undefined}>
-            <span className="tt-today__time">
-              <b>{item.start}</b> {item.end}
-              {getState(item) ? <em>{getState(item)}</em> : null}
-            </span>
-            {renderItem(item, selection, isToday ? nowMinutes : -1, onOpenLesson)}
-          </li>
-        ))}
-      </ol>
-    </section>
-  )
-}
-
 /**
  * Lessons of a group, professor or room, week by week: a table on wide screens
  * and one day at a time on phones. `changes` are posts about changed lessons;
- * `onOpenLesson` adds a button to every lesson that is not over yet; `hasToday`
- * puts today's lessons first.
+ * `onOpenLesson` makes every lesson that is not over yet open on a click.
  */
-function WeekView({ timetables, selection, events = NONE, changes = NONE, onPickPart, onOpenLesson, hasToday = false }) {
+function WeekView({ timetables, selection, events = NONE, changes = NONE, onPickPart, onOpenLesson }) {
   const { languageCode, t } = useI18n()
   const isPhone = useIsPhone()
   const now = useNow()
@@ -382,12 +326,8 @@ function WeekView({ timetables, selection, events = NONE, changes = NONE, onPick
   return (
     <>
       {isOver ? <p className="tt-notice">{t('timetable.notPublished')}</p> : null}
-      {/* On a phone the day below already is today, as long as it has lessons to come. */}
-      {hasToday && !(isPhone && today?.items.some((item) => isStillOn(item) && item.till > nowMinutes)) ? (
-        <TodayLessons timetables={timetables} selection={selection} changes={changes} now={now} onOpenLesson={onOpenLesson} />
-      ) : today ? (
-        <NowLine items={today.items} nowMinutes={nowMinutes} />
-      ) : null}
+      {/* A professor has the lesson that is on on the first page of the cabinet. */}
+      {today && !onOpenLesson ? <NowLine items={today.items} nowMinutes={nowMinutes} /> : null}
 
       <div className="tt-bar">
         <div className="tt-bar__week">
@@ -409,6 +349,7 @@ function WeekView({ timetables, selection, events = NONE, changes = NONE, onPick
           )}
           {isExamWeek ? <span className="tt-bar__exams">{t('timetable.exams')}</span> : null}
         </div>
+        {onOpenLesson && days.some((day) => day.key >= todayKey && day.items.length) ? <p className="tt-hint">{t('cabinet.change.hint')}</p> : null}
         {choices.length ? (
           <div className="tt-bar__parts" role="group" aria-label={t('timetable.myPart')}>
             <span aria-hidden="true">{t('timetable.myPart')}</span>

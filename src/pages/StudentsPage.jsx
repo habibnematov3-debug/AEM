@@ -7,15 +7,27 @@ import EventCalendar from '../components/EventCalendar'
 import { EventArt } from '../components/EventPoster'
 import EventWallCard, { OpenSlot } from '../components/EventWallCard'
 import HelloBand from '../components/HelloBand'
+import Intro from '../components/Intro'
 import PageSEO from '../components/PageSEO'
 import { EVENT_CATEGORIES, getCategoryKey, getCategoryName } from '../constants/eventCategories'
 import { formatDisplayDate } from '../i18n/formatDate'
 import { useI18n } from '../i18n/LanguageContext'
+import { hasCabinet } from '../utils/cabinet'
 import { compareByStart, getDateRange, getEventLifecycle, getEventStart, getTimeText, isInRange } from '../utils/eventTime'
 import '../styles/events-wall.css'
 
 // With only a few events there is nothing to narrow down.
 const MIN_EVENTS_FOR_FILTERS = 4
+
+// The menu is at the top on computers and at the bottom on phones.
+const inMenu = (path) => `.site-header a[href="${path}"], .tab-bar a[href="${path}"]`
+const INTRO_STEPS = [
+  { key: 'event', target: '.wall-grid > :first-child' },
+  { key: 'timetable', target: inMenu('/timetable') },
+  { key: 'campus', target: inMenu('/campus') },
+  { key: 'tickets', target: inMenu('/joined-events') },
+  { key: 'profile', target: inMenu('/profile') },
+]
 
 const WHEN_OPTIONS = [
   { value: '', label: 'wall.whenAny' },
@@ -242,6 +254,11 @@ function StudentsPage({
           </>
         )}
       </div>
+
+      {/* Professors, tutors and administrators have an introduction of their own. */}
+      {currentUser?.id && currentUser.role !== 'admin' && !hasCabinet(currentUser) && !eventsLoading ? (
+        <Intro name="student" user={currentUser} steps={INTRO_STEPS} />
+      ) : null}
     </div>
   )
 }

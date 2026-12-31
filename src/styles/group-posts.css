@@ -4,6 +4,7 @@
 .section-tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .section-tabs::-webkit-scrollbar { display: none; }
 .section-tabs button { white-space: nowrap; }
+.section-tabs--more { mask-image: linear-gradient(to left, transparent, #000 44px); }
 .section-tabs__count { display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-left: 8px; padding: 0 6px; border-radius: 11px; background: var(--accent); color: #fff; font-size: 0.82rem; font-weight: 650; }
 
 .posts { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
@@ -65,10 +66,16 @@
 
 @media (max-width: 700px) {
   .section-tabs .segmented { min-width: 100%; }
-  .section-tabs .segmented button { flex: 1 0 auto; padding: 0 9px; }
-  .section-tabs__count { margin-left: 6px; }
-  .post { padding: 16px; }
-  /* As wide as the card: under the date too, and over the gap of the empty last column. */
-  .answer { margin-inline: -80px -18px; }
-  .post__actions { grid-column: 1 / -1; margin: -4px 0 -8px -12px; }
+  .section-tabs .segmented button { flex: 1 0 auto; padding: 0 7px; }
+  .section-tabs__count { min-width: 20px; height: 20px; margin-left: 5px; padding: 0 5px; }
+  /* The date and the title share the first lines; everything below is as wide as the card. */
+  .post { gap: 4px 12px; padding: 16px; }
+  .post__main { display: contents; }
+  .post__main > * { grid-column: 1 / -1; }
+  .post__main > h3 { grid-column: 1; }
+  .post--dated .post__main > :is(h3, .post__due) { grid-column: 2; }
+  .post__date { grid-row: 1 / span 2; align-self: start; width: 52px; height: 56px; margin-bottom: 4px; font-size: 0.82rem; }
+  .post__date b { font-size: 1.35rem; }
+  .post__actions { grid-column: 1 / -1; margin: 4px 0 -8px -12px; }
+  .post__actions:has(.cab-menu) { grid-row: 1; grid-column: -2; margin: 0; }
 }

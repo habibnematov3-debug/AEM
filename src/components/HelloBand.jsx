@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { fetchCabinet } from '../api/cabinetApi'
 import { useGroupFeed } from '../hooks/useGroupFeed'
+import { useOwnChanges } from '../hooks/useOwnChanges'
 import { useMyGroup, useTimetables } from '../hooks/useTimetable'
 import { useI18n } from '../i18n/LanguageContext'
 import { shortTime, toDateKey } from '../utils/eventTime'
@@ -14,22 +14,6 @@ import '../styles/hello.css'
 function getGreeting(hour) {
   if (hour >= 5 && hour < 11) return 'hello.morning'
   return hour >= 11 && hour < 17 ? 'hello.day' : 'hello.evening'
-}
-
-/** The professor's own moved and cancelled lessons; null until they are known. */
-function useOwnChanges(isNeeded) {
-  const [changes, setChanges] = useState(null)
-  useEffect(() => {
-    if (!isNeeded) return undefined
-    let isCurrent = true
-    fetchCabinet()
-      .then(({ posts }) => isCurrent && setChanges(posts.filter((post) => post.kind === 'change')))
-      .catch(() => {})
-    return () => {
-      isCurrent = false
-    }
-  }, [isNeeded])
-  return changes
 }
 
 /** The lesson that is on, or the next one today. */

@@ -17,7 +17,7 @@ import TutorHome from './TutorHome'
 const TABS = ['home', 'group', 'messages', 'surveys', 'events']
 
 /** The first page for all groups of a tutor; the people, messages and events of one. */
-function CuratorCabinet({ groups, groupName, onChangeGroup, onOpenGroup, tab: linkedTab, onChangeTab, postId, onOpenMessage, surveyId, onOpenSurvey, timetables, events, cabinet, renderOwnActions, say }) {
+function CuratorCabinet({ user, isBoth, groups, groupName, onChangeGroup, onOpenGroup, tab: linkedTab, onChangeTab, postId, onOpenMessage, surveyId, onOpenSurvey, timetables, events, cabinet, renderOwnActions, say }) {
   const { t } = useI18n()
   const { posts, memberCounts } = cabinet.data
   const [loaded, setLoaded] = useState({ groupName: '', members: null })
@@ -75,7 +75,7 @@ function CuratorCabinet({ groups, groupName, onChangeGroup, onOpenGroup, tab: li
           tabs={TABS.map((value) => ({ value, label: t(`cabinet.tabs.${value}`) }))}
         />
         {tab === 'messages' || tab === 'home' ? (
-          <button type="button" className="button button--primary" onClick={() => setForm({})}>
+          <button type="button" className="button button--primary" data-tour="write" onClick={() => setForm({})}>
             {t('cabinet.messages.add')}
           </button>
         ) : tab === 'surveys' ? (
@@ -92,7 +92,7 @@ function CuratorCabinet({ groups, groupName, onChangeGroup, onOpenGroup, tab: li
       </div>
 
       {tab === 'home' ? (
-        <TutorHome groups={groups} posts={posts} timetables={timetables} onOpenGroup={onOpenGroup} onOpenMessage={onOpenMessage} onOpenSurvey={onOpenSurvey} />
+        <TutorHome user={user} isBoth={isBoth} groups={groups} posts={posts} timetables={timetables} onOpenGroup={onOpenGroup} onOpenMessage={onOpenMessage} onOpenSurvey={onOpenSurvey} />
       ) : tab === 'surveys' ? (
         <SurveyDesk role="curator" audience={audience} memberCounts={memberCounts} openId={surveyId} onOpen={onOpenSurvey} say={say} />
       ) : tab === 'messages' ? (
@@ -126,7 +126,7 @@ function CuratorCabinet({ groups, groupName, onChangeGroup, onOpenGroup, tab: li
           kind="message"
           post={form.post}
           teaching={[{ subject: '', groups: audience }]}
-          startGroups={tab === 'home' ? groups : [groupName]}
+          startGroups={tab === 'home' ? audience : audience.filter((group) => group.name === groupName)}
           timetables={timetables}
           memberCounts={memberCounts}
           onSave={save}

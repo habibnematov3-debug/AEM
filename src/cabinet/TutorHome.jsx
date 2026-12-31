@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { fetchTutorHome } from '../api/cabinetApi'
+import Intro from '../components/Intro'
 import { LessonChange } from '../components/WeekView'
 import { formatDisplayDate } from '../i18n/formatDate'
 import { useI18n } from '../i18n/LanguageContext'
@@ -9,35 +10,9 @@ import { getUnseenMessages } from '../utils/cabinet'
 import { toDateKey } from '../utils/eventTime'
 import { getClosingText } from '../utils/surveys'
 import { applyChanges, getLessonsOn, isLessonOff, parseDateKey, toMinutes } from '../utils/timetable'
+import Todo from './Todo'
 
 const SHORT_LIST = 8
-
-/** What waits for the tutor: one line and one button each. */
-function Todo({ items }) {
-  const { t } = useI18n()
-  return (
-    <section className="cab-panel home__todo">
-      <h2>{t('cabinet.home.todo')}</h2>
-      {items.length ? (
-        <ul className="home-list">
-          {items.map((item) => (
-            <li key={item.key}>
-              <div>
-                <strong>{item.title}</strong>
-                <span>{item.text}</span>
-              </div>
-              <button type="button" className="button button--outline button--small" onClick={item.onClick}>
-                {item.action}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="home-calm">{t('cabinet.home.calm')}</p>
-      )}
-    </section>
-  )
-}
 
 function Lessons({ timetables, groups, changes }) {
   const { languageCode, t } = useI18n()
@@ -52,7 +27,7 @@ function Lessons({ timetables, groups, changes }) {
     ),
   }))
   return (
-    <section className="cab-panel home__lessons">
+    <section className="cab-panel home__lessons" data-tour="lessons">
       <h2>{t('cabinet.today.title', { date: formatDisplayDate(now, languageCode, { day: 'numeric', month: 'long' }) })}</h2>
       {days.map(({ name, lessons }) => (
         <div key={name} className="home-day">
@@ -133,7 +108,7 @@ function Students({ students, groups }) {
   const shown = isAll ? inGroup : inGroup.slice(0, SHORT_LIST)
 
   return (
-    <section className="cab-panel home__students">
+    <section className="cab-panel home__students" data-tour="students">
       <div className="cab-panel__head">
         <h2>{t('cabinet.home.students')}</h2>
         {groups.length > 1 && students.length ? (
@@ -165,7 +140,7 @@ function Students({ students, groups }) {
 }
 
 /** The tutor's first page: what to do, today's lessons and who needs a word. */
-function TutorHome({ groups, posts, timetables, onOpenGroup, onOpenMessage, onOpenSurvey }) {
+function TutorHome({ user, isBoth, groups, posts, timetables, onOpenGroup, onOpenMessage, onOpenSurvey }) {
   const { languageCode, t } = useI18n()
   const [home, setHome] = useState(null)
   const [hasFailed, setHasFailed] = useState(false)
@@ -221,11 +196,18 @@ function TutorHome({ groups, posts, timetables, onOpenGroup, onOpenMessage, onOp
   ]
 
   return (
-    <div className="home">
-      <Todo items={items} />
-      <Lessons timetables={timetables} groups={groups} changes={home.changes} />
-      <Students students={home.students} groups={groups} />
-    </div>
+    <>
+      <div className="home">
+        <Todo items={items} />
+        <Lessons timetables={timetables} groups={groups} changes={home.changes} />
+        <Students students={home.students} groups={groups} />
+      </div>
+      <Intro
+        name="tutor"
+        user={user}
+        steps={[{ key: 'todo' }, { key: 'students' }, { key: 'write' }, { key: 'tabs' }, ...(isBoth ? [{ key: 'roles' }] : [])]}
+      />
+    </>
   )
 }
 

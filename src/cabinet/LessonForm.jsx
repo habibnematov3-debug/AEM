@@ -19,7 +19,7 @@ function getPlanned(lesson) {
 }
 
 /** Another room, another time or no lesson at all. */
-function LessonForm({ lesson, timetables, teacherName, events, roomChanges, memberCounts, onSave, onUndo, onClose }) {
+function LessonForm({ lesson, timetables, teacherName, events, roomChanges, memberCounts, onSave, onUndo, onSend, onClose }) {
   const { languageCode, t } = useI18n()
   const planned = getPlanned(lesson)
   const length = planned.last - planned.first
@@ -78,12 +78,22 @@ function LessonForm({ lesson, timetables, teacherName, events, roomChanges, memb
               </button>
             </div>
           ) : null}
-          <div className="segmented cab-kinds" role="group" aria-label={t('cabinet.change.kinds')}>
-            {KINDS.map((item) => (
-              <button key={item} type="button" aria-pressed={kind === item} onClick={() => setKind(item)}>
-                {t(`cabinet.change.${item}`)}
+          <div className="cab-send">
+            {['task', 'material'].map((item) => (
+              <button key={item} type="button" className="button button--outline" onClick={() => onSend({ kind: item, subject: planned.subject, groups: planned.groups })}>
+                {t(item === 'task' ? 'cabinet.tasks.add' : 'cabinet.files.add')}
               </button>
             ))}
+          </div>
+          <div className="cab-field">
+            <span className="cab-field__label">{t('cabinet.change.kinds')}</span>
+            <div className="segmented cab-kinds" role="group" aria-label={t('cabinet.change.kinds')}>
+              {KINDS.map((item) => (
+                <button key={item} type="button" aria-pressed={kind === item} onClick={() => setKind(item)}>
+                  {t(`cabinet.change.${item}`)}
+                </button>
+              ))}
+            </div>
           </div>
           {kind === 'move' ? (
             <div className="cab-field__row">
@@ -112,7 +122,7 @@ function LessonForm({ lesson, timetables, teacherName, events, roomChanges, memb
           {kind === 'cancel' ? null : (
             <div className="cab-field">
               <span className="cab-field__label">{t('cabinet.change.freeRooms')}</span>
-              <RoomChoice rooms={rooms} value={chosenRoom} onPick={setRoom} />
+              <RoomChoice rooms={rooms} value={chosenRoom} onPick={setRoom} near={planned.rooms?.[0]} />
             </div>
           )}
           <label className="cab-field">

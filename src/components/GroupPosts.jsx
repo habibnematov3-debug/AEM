@@ -164,8 +164,18 @@ export function PostCard({ post, isOwn = false, hasSubject = true, actions, onSe
   )
 }
 
+/** Nothing here yet, with the way to add the first one. */
+function EmptyList({ text, children }) {
+  return (
+    <div className="tt-empty">
+      <p>{text}</p>
+      {children}
+    </div>
+  )
+}
+
 /** The professor's homework: what is still due or to be checked, and older ones folded away. */
-export function TaskList({ tasks, renderActions, onOpen }) {
+export function TaskList({ tasks, renderActions, onOpen, emptyAction }) {
   const { t } = useI18n()
   const { open, past } = splitTasks(tasks)
   const renderTask = (task) => (
@@ -180,7 +190,7 @@ export function TaskList({ tasks, renderActions, onOpen }) {
       ) : null}
     </PostCard>
   )
-  if (!tasks.length) return <p className="tt-empty">{t('cabinet.tasks.empty')}</p>
+  if (!tasks.length) return <EmptyList text={t('cabinet.tasks.empty')}>{emptyAction}</EmptyList>
   return (
     <>
       {open.length ? <ul className="posts">{open.map(renderTask)}</ul> : <p className="tt-empty">{t('cabinet.tasks.emptyOpen')}</p>}
@@ -195,9 +205,9 @@ export function TaskList({ tasks, renderActions, onOpen }) {
 }
 
 /** Lesson files, subject by subject. */
-export function MaterialList({ materials, isOwn, renderActions }) {
+export function MaterialList({ materials, isOwn, renderActions, emptyAction }) {
   const { t } = useI18n()
-  if (!materials.length) return <p className="tt-empty">{t('cabinet.files.empty')}</p>
+  if (!materials.length) return <EmptyList text={t('cabinet.files.empty')}>{emptyAction}</EmptyList>
   return groupBySubject(materials).map(([subject, posts]) => (
     <section key={subject} className="posts-subject">
       <h2>{subject}</h2>

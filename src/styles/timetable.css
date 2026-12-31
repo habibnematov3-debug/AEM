@@ -60,20 +60,6 @@
 .tt-now--on strong,
 .tt-now--on .tt-room { color: #fff; }
 
-/* The professor's lessons today, before the week */
-.tt-today { display: grid; gap: 14px; padding: 20px 22px 22px; border-radius: 20px; background: #fff; box-shadow: var(--shadow); }
-.tt-today header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
-.tt-today h2 { margin: 0; font-size: 1.3rem; font-weight: 650; letter-spacing: -0.02em; }
-.tt-today h2::first-letter { text-transform: uppercase; }
-.tt-today ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
-.tt-today li { display: grid; grid-template-rows: auto 1fr; gap: 6px; min-width: 0; }
-.tt-today__time { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; color: var(--text-2); font-variant-numeric: tabular-nums; }
-.tt-today__time b { color: var(--text); font-size: 1.15rem; font-weight: 650; }
-.tt-today__time em { margin-left: auto; color: var(--accent); font-size: 0.92rem; font-style: normal; font-weight: 650; }
-.tt-today .is-next .tt-item { box-shadow: 0 0 0 2px var(--accent); }
-.tt-today .is-past { opacity: 0.55; }
-.tt-today .tt-people { overflow: visible; white-space: normal; }
-
 /* Who looks after the student's group */
 .tt-tutor { display: flex; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 12px 18px; border-radius: 16px; background: #fff; box-shadow: var(--shadow-sm); }
 .tt-tutor p { display: flex; min-width: 0; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin: 0; color: var(--text-2); }
@@ -198,8 +184,6 @@ a.tt-room:hover { text-decoration: underline; text-underline-offset: 3px; }
   .tt-head { justify-content: space-between; }
   .tt-head__actions { margin-left: 0; }
   .tt-now { padding: 14px 16px; }
-  .tt-today { padding: 16px; }
-  .tt-today ol { grid-template-columns: 1fr; }
   .tt-now strong { flex-basis: 100%; order: -1; font-size: 1.15rem; }
   .tt-bar__week { width: 100%; margin: 0; }
   .tt-bar__week strong { flex: 1; min-width: 0; font-size: 1.08rem; }
@@ -216,6 +200,13 @@ a.tt-room:hover { text-decoration: underline; text-underline-offset: 3px; }
 .tt-item--off strong { font-weight: 550; text-decoration: line-through; }
 .tt-item--off .tt-change { color: #a92c12; }
 .tt-item--off .tt-item__where { opacity: 0.6; }
-.tt-item__open { align-self: start; min-height: 34px; margin: 2px 0 0 -6px; padding: 0 10px; border: 0; border-radius: 9px; background: rgba(255, 255, 255, 0.7); color: var(--accent); font: inherit; font-size: 0.92rem; font-weight: 600; cursor: pointer; }
-.tt-item__open:hover { background: #fff; }
-.tt-day .tt-item__open { min-height: 44px; margin-left: 0; padding: 0 16px; border-radius: 12px; font-size: 1rem; }
+/* The whole lesson opens on a click; rooms and groups inside stay links. */
+.tt-item:has(.tt-item__open) { position: relative; }
+.tt-item:has(.tt-item__open) strong { padding-right: 20px; }
+.tt-item:has(.tt-item__open) a { position: relative; z-index: 1; width: fit-content; }
+.tt-item__open { position: absolute; inset: 0; display: flex; justify-content: flex-end; align-items: start; padding: 10px; border: 0; border-radius: inherit; background: none; color: inherit; cursor: pointer; }
+.tt-item__open svg { width: 19px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linejoin: round; opacity: 0.45; transition: opacity var(--duration-fast); }
+.tt-item__open:hover { box-shadow: inset 0 0 0 2px var(--accent); }
+.tt-item__open:hover svg { opacity: 1; }
+.tt-item__open:focus-visible { outline-offset: -3px; }
+.tt-hint { margin: 0; color: var(--text-2); }

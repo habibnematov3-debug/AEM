@@ -617,7 +617,7 @@ function App() {
                 }
               />
               <Route path="/campus" element={<CampusPage events={pageEvents} />} />
-              <Route path="/timetable" element={<TimetablePage events={pageEvents} isSignedIn={Boolean(currentUser)} groupVersion={groupVersion} tutor={currentUser?.tutor} />} />
+              <Route path="/timetable" element={<TimetablePage events={pageEvents} isSignedIn={Boolean(currentUser)} groupVersion={groupVersion} tutor={currentUser?.tutor} teacherName={currentUser?.isTeacher ? currentUser.teacherName : ''} />} />
               <Route
                 path="/cabinet"
                 element={

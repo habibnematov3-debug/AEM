@@ -54,7 +54,7 @@
 
 .wall-card { position: relative; display: flex; flex-direction: column; min-width: 0; }
 .wall-card__poster { display: block; border-radius: 18px; }
-.wall-card__poster:hover .event-art img { transform: scale(1.05); }
+.wall-card__poster:hover .event-art > * { transform: scale(1.05); }
 .wall-card__poster:hover .poster__title { color: var(--accent); }
 .wall-card__poster:focus-visible { outline: 3px solid var(--accent); outline-offset: 5px; }
 
@@ -92,6 +92,8 @@
 .wall-card__status { margin: 0; color: var(--text-2); font-size: 0.94rem; line-height: 1.3; }
 .wall-card__status--soon { color: var(--accent); font-weight: 600; }
 .wall-card__status--urgent { color: var(--red); font-weight: 600; }
+.wall-card__mates, .join-panel__mates { display: flex; align-items: center; gap: 7px; margin: 10px 0 0; color: var(--accent-dark); font-size: 0.96rem; font-weight: 600; line-height: 1.3; }
+.wall-card__mates svg, .join-panel__mates svg { flex: none; width: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; }
 .wall-card__error { margin: 8px 0 0; color: var(--red); }
 .wall-card__row .button { min-width: 104px; }
 

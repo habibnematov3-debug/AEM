@@ -1,0 +1,35 @@
+/* The greeting in front of the campus. */
+
+.hello {
+  --campus: url('/venues/campus-small.webp');
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: 4px;
+  min-height: 128px;
+  padding: 18px 28px;
+  overflow: hidden;
+  border-radius: 22px;
+  background:
+    linear-gradient(90deg, #d9e9f4 38%, rgba(217, 233, 244, 0.3) 66%, #0000 84%),
+    var(--campus) right -30px top 46% / 620px auto no-repeat,
+    #cfe5f3;
+}
+.hello--winter { --campus: url('/venues/campus-winter-small.webp'); }
+.hello p { position: relative; z-index: 2; margin: 0; font-size: clamp(1.45rem, 2.6vw, 1.95rem); font-weight: 700; line-height: 1.15; letter-spacing: -0.03em; overflow-wrap: anywhere; }
+.hello a { position: relative; z-index: 2; display: inline-block; max-width: 34em; padding: 6px 0; }
+.hello a b { color: var(--accent); font-weight: 650; }
+.hello a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+@media (max-width: 800px) {
+  .hello {
+    min-height: 96px;
+    padding: 14px 18px;
+    border-radius: 20px;
+    background:
+      linear-gradient(90deg, #d9e9f4 45%, rgba(217, 233, 244, 0.45) 74%, #0000),
+      var(--campus) right -40px top 48% / 380px auto no-repeat,
+      #cfe5f3;
+  }
+}

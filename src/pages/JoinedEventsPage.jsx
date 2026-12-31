@@ -5,6 +5,7 @@ import { cancelParticipation, fetchMyParticipations } from '../api/aemApi'
 import { EventArt } from '../components/EventPoster'
 import Modal from '../components/Modal'
 import PageSEO from '../components/PageSEO'
+import Stamp from '../components/Stamp'
 import { formatDisplayDate, getDayAndMonth } from '../i18n/formatDate'
 import { useI18n } from '../i18n/LanguageContext'
 import '../styles/joined-events.css'
@@ -34,9 +35,12 @@ function getEventLifecycle(event) {
 
 // One plain status per sign-up, from the student's point of view.
 function getJoinedStatus(participation) {
+  if (participation.checkedInAt) {
+    return 'attended'
+  }
   const lifecycle = getEventLifecycle(participation.event)
   if (lifecycle === 'finished') {
-    return participation.checkedInAt ? 'attended' : 'ended'
+    return 'ended'
   }
   if (participation.status === 'waitlisted') {
     return 'waitlist'
@@ -74,7 +78,7 @@ function JoinedEventRow({ participation, status, languageCode, t, onCancel }) {
       </Link>
 
       <div className="joined-row__body">
-        <span className={`joined-row__status joined-row__status--${status}`}>{statusText}</span>
+        <span className={status === 'attended' ? 'sr-only' : `joined-row__status joined-row__status--${status}`}>{statusText}</span>
         <h3 className="joined-row__title">
           <Link to={`/events/${event.id}`}>{event.title}</Link>
         </h3>
@@ -84,20 +88,26 @@ function JoinedEventRow({ participation, status, languageCode, t, onCancel }) {
         </p>
       </div>
 
-      <div className="joined-row__actions">
-        <Link to={`/events/${event.id}`} className={isActive ? 'button button--primary button--small' : 'button button--outline button--small'}>
-          {status === 'going' || status === 'now' ? t('joinedEventsPage.showPass') : t('joinedEventsPage.open')}
-        </Link>
-        {isActive && status !== 'now' ? (
-          <button
-            type="button"
-            className="joined-row__cancel"
-            onClick={() => onCancel(participation)}
-          >
-            {status === 'waitlist' ? t('joinedEventsPage.leaveWaitlist') : t('joinedEventsPage.cancelPlace')}
-          </button>
-        ) : null}
-      </div>
+      {status === 'attended' ? (
+        <div className="joined-row__actions">
+          <Stamp event={event} />
+        </div>
+      ) : (
+        <div className="joined-row__actions">
+          <Link to={`/events/${event.id}`} className={isActive ? 'button button--primary button--small' : 'button button--outline button--small'}>
+            {status === 'going' || status === 'now' ? t('joinedEventsPage.showPass') : t('joinedEventsPage.open')}
+          </Link>
+          {isActive && status !== 'now' ? (
+            <button
+              type="button"
+              className="joined-row__cancel"
+              onClick={() => onCancel(participation)}
+            >
+              {status === 'waitlist' ? t('joinedEventsPage.leaveWaitlist') : t('joinedEventsPage.cancelPlace')}
+            </button>
+          ) : null}
+        </div>
+      )}
     </article>
   )
 }

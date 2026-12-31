@@ -3,6 +3,8 @@
 .profile { display: grid; gap: 18px; max-width: 1040px; margin: 0 auto; padding: 28px 24px 64px; }
 
 .profile-head {
+  --campus: url('/venues/campus-small.webp');
+  position: relative;
   display: flex;
   align-items: center;
   gap: 22px;
@@ -11,15 +13,16 @@
   border-radius: 24px;
   background:
     linear-gradient(90deg, #e3eff7 34%, rgba(227, 239, 247, 0.35) 62%, #0000 82%),
-    url('/venues/campus-small.webp') right -40px center / auto 190% no-repeat,
+    var(--campus) right -40px center / auto 190% no-repeat,
     #cfe5f3;
 }
-.profile-photo { position: relative; flex: none; width: 104px; height: 104px; }
+.profile-head--winter { --campus: url('/venues/campus-winter-small.webp'); }
+.profile-photo { position: relative; z-index: 2; flex: none; width: 104px; height: 104px; }
 .profile-photo > img, .profile-photo > span { display: grid; place-items: center; width: 100%; height: 100%; border: 4px solid #fff; border-radius: 50%; background: var(--accent); color: #fff; font-size: 2.1rem; font-weight: 700; object-fit: cover; box-shadow: var(--shadow-md); }
 .profile-photo > button { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 42px; height: 42px; border: 0; border-radius: 50%; background: #fff; color: var(--text); box-shadow: var(--shadow-md); cursor: pointer; transition: color var(--duration-fast); }
 .profile-photo > button:hover { color: var(--accent); }
 .profile-photo svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
-.profile-head__who { min-width: 0; }
+.profile-head__who { position: relative; z-index: 2; min-width: 0; }
 .profile-head__who h1 { margin: 0; font-size: clamp(1.6rem, 3.4vw, 2.3rem); font-weight: 700; line-height: 1.12; letter-spacing: -0.03em; overflow-wrap: anywhere; }
 .profile-head__who p { margin: 4px 0 0; color: var(--text-2); overflow-wrap: anywhere; }
 .profile-head__who button, .profile-quiet { min-height: 40px; padding: 0; border: 0; background: none; color: var(--text-2); font: inherit; font-weight: 600; cursor: pointer; }
@@ -59,7 +62,7 @@
 
 @media (max-width: 800px) {
   .profile { gap: 14px; padding: 16px 16px 40px; }
-  .profile-head { gap: 18px; min-height: 0; padding: 20px 18px; background: linear-gradient(#e3eff7dd 30%, #e3eff799), url('/venues/campus-small.webp') center / cover no-repeat; }
+  .profile-head { gap: 18px; min-height: 0; padding: 20px 18px; background: linear-gradient(#e3eff7dd 30%, #e3eff799), var(--campus) center / cover no-repeat; }
   .profile-photo { width: 84px; height: 84px; }
   .profile-photo > img, .profile-photo > span { font-size: 1.7rem; }
   .profile-photo > button { right: -12px; bottom: -10px; width: 40px; height: 40px; }

@@ -3,23 +3,21 @@ import { useState } from 'react'
 import { getDayAndMonth } from '../i18n/formatDate'
 import { useI18n } from '../i18n/LanguageContext'
 import { getTimeText } from '../utils/eventTime'
-import { getVenueImage } from '../utils/venue'
+import TopicArt from './TopicArt'
 import '../styles/poster.css'
 
-/** The event's picture, or a 3D view of the building where it happens. */
+/** The event's own picture, or a drawing for its topic. */
 export function EventArt({ event, eager = false }) {
   const [failedUrl, setFailedUrl] = useState('')
   const ownImage = event.customImageUrl && event.customImageUrl !== failedUrl ? event.customImageUrl : ''
 
   return (
     <div className="event-art">
-      <img
-        src={ownImage || getVenueImage(event)}
-        alt=""
-        loading={eager ? 'eager' : 'lazy'}
-        decoding="async"
-        onError={ownImage ? () => setFailedUrl(ownImage) : undefined}
-      />
+      {ownImage ? (
+        <img src={ownImage} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" onError={() => setFailedUrl(ownImage)} />
+      ) : (
+        <TopicArt event={event} />
+      )}
     </div>
   )
 }

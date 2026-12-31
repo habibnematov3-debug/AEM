@@ -1,6 +1,7 @@
-/* Ticket: a wallet pass with a scannable half. */
+/* Ticket: a wallet pass with a scannable half; in a narrow column the halves
+   stand one under the other. */
 
-.ticket-slot { overflow: hidden; border-radius: 22px; }
+.ticket-slot { container-type: inline-size; overflow: hidden; border-radius: 22px; }
 .ticket-slot--printing .ticket { animation: ticketIn 620ms cubic-bezier(0.2, 1.15, 0.35, 1); }
 
 @keyframes ticketIn {
@@ -26,7 +27,50 @@
 .ticket__code { display: grid; place-items: center; padding: 20px; border-left: 2px dashed rgba(255, 255, 255, 0.55); }
 .ticket__code svg { display: block; }
 
-@media (max-width: 560px) {
+@container (max-width: 528px) {
   .ticket { grid-template-columns: minmax(0, 1fr); mask: none; }
   .ticket__code { padding: 24px; border-top: 2px dashed rgba(255, 255, 255, 0.55); border-left: 0; }
+}
+
+/* A used ticket: the stub is torn off and carries the stamp. The torn edges are
+   two rows of teeth that fit into each other. */
+.ticket-slot:has(> .ticket--torn) { overflow: visible; padding: 0 12px 14px 0; }
+.ticket--torn { background: none; mask: none; }
+.ticket--torn .ticket__main {
+  border-radius: 22px 0 0 22px;
+  background: var(--accent);
+  mask:
+    linear-gradient(#000 0 0) left / calc(100% - 8px) 100% no-repeat,
+    conic-gradient(from 225deg at 100% 50%, #000 90deg, #0000 0) right top / 8px 16px repeat-y;
+}
+.ticket--torn .ticket__code {
+  border: 0;
+  border-radius: 0 22px 22px 0;
+  background: var(--accent);
+  mask:
+    linear-gradient(#000 0 0) right / calc(100% - 7.5px) 100% no-repeat,
+    conic-gradient(from 45deg at 0 50%, #000 90deg, #0000 0) left 0 top 8px / 8px 16px repeat-y;
+  transform: translate(10px, 5px) rotate(2.6deg);
+  transform-origin: 0 0;
+  animation: ticketTear 620ms cubic-bezier(0.3, 1.3, 0.5, 1) backwards;
+}
+
+@keyframes ticketTear {
+  from { transform: translate(-8px, 0); }
+}
+
+@container (max-width: 528px) {
+  .ticket--torn .ticket__main {
+    border-radius: 22px 22px 0 0;
+    mask:
+      linear-gradient(#000 0 0) top / 100% calc(100% - 7.5px) no-repeat,
+      conic-gradient(from 315deg at 50% 100%, #000 90deg, #0000 0) left bottom / 16px 8px repeat-x;
+  }
+  .ticket--torn .ticket__code {
+    border-radius: 0 0 22px 22px;
+    mask:
+      linear-gradient(#000 0 0) bottom / 100% calc(100% - 7.5px) no-repeat,
+      conic-gradient(from 135deg at 50% 0, #000 90deg, #0000 0) left 8px top / 16px 8px repeat-x;
+    transform: translate(4px, 7px) rotate(1.4deg);
+  }
 }

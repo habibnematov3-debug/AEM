@@ -7,31 +7,23 @@ import {
   fetchMyCheckInPass,
 } from '../api/aemApi'
 import { useI18n } from '../i18n/LanguageContext'
-import { getLanguageLocale } from '../i18n/translations'
+import { getEventStart } from '../utils/eventTime'
+import Stamp from './Stamp'
 import TicketShape from './TicketShape'
 
-function formatTimestamp(value, languageCode) {
-  if (!value) {
-    return ''
-  }
+// Around the event the ticket looks for the check-in, to tear at the door.
+const CHECK_EVERY = 10_000
+const DOORS_OPEN_BEFORE = 2 * 60 * 60 * 1000
 
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) {
-    return value
-  }
-
-  return parsed.toLocaleString(getLanguageLocale(languageCode), {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  })
+/** "09:05"; the stamp above already has the date. */
+function getClock(value) {
+  const date = new Date(value)
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
 }
 
 function EventCheckInPass({ event, holder, printing = false }) {
   const eventId = event.id
-  const { languageCode, t } = useI18n()
+  const { t } = useI18n()
   const [passStatus, setPassStatus] = useState('loading')
   const [passError, setPassError] = useState('')
   const [passData, setPassData] = useState(null)
@@ -71,6 +63,24 @@ function EventCheckInPass({ event, holder, printing = false }) {
       isMounted = false
     }
   }, [eventId, t])
+
+  const isWaiting = passStatus === 'ready' && !passData?.participation?.checkedInAt
+  const opensAt = (getEventStart(event) ?? Infinity) - DOORS_OPEN_BEFORE
+
+  useEffect(() => {
+    if (!isWaiting) return undefined
+    let isCurrent = true
+    const id = window.setInterval(() => {
+      if (document.hidden || Date.now() < opensAt) return
+      fetchMyCheckInPass(eventId)
+        .then((payload) => isCurrent && payload.participation?.checkedInAt && setPassData(payload))
+        .catch(() => {})
+    }, CHECK_EVERY)
+    return () => {
+      isCurrent = false
+      window.clearInterval(id)
+    }
+  }, [eventId, isWaiting, opensAt])
 
   useEffect(() => {
     let isMounted = true
@@ -148,12 +158,14 @@ function EventCheckInPass({ event, holder, printing = false }) {
           <TicketShape
             event={event}
             holder={holder}
-            printing={printing}
+            printing={printing && !checkedInAt}
+            torn={Boolean(checkedInAt)}
             code={
               checkedInAt ? (
                 <p className="event-pass__checked">
-                  <strong>{t('eventDetails.checkedIn')}</strong>
-                  {formatTimestamp(checkedInAt, languageCode)}
+                  <Stamp event={event} isNew isPlain />
+                  <span className="sr-only">{t('eventDetails.checkedIn')}</span>
+                  {getClock(checkedInAt)}
                 </p>
               ) : (
                 <div

@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom'
 
 import { getDayAndMonth } from '../i18n/formatDate'
 import { useI18n } from '../i18n/LanguageContext'
+import { getSeason } from '../utils/season'
 import { getPin } from '../utils/venue'
+import SeasonFall from './SeasonFall'
 import '../styles/campus-scene.css'
 
 // Labels closer than the gap (in percent of the picture) would cover each other.
@@ -16,6 +18,8 @@ const NARROW = { count: 3, x: 34, y: 30, eastFrom: 70, eastShift: 12 }
 function CampusScene({ events }) {
   const { languageCode } = useI18n()
   const sceneRef = useRef(null)
+  const season = getSeason()
+  const picture = season === 'winter' ? 'campus-winter' : 'campus'
   const pins = useMemo(() => {
     const limit = window.matchMedia('(max-width: 900px)').matches ? NARROW : WIDE
     const placed = []
@@ -44,14 +48,15 @@ function CampusScene({ events }) {
     <div className="campus-scene" ref={sceneRef} onPointerMove={handlePointerMove}>
       <img
         className="campus-scene__image"
-        src="/venues/campus.webp"
-        srcSet="/venues/campus-small.webp 900w, /venues/campus.webp 1760w"
+        src={`/venues/${picture}.webp`}
+        srcSet={`/venues/${picture}-small.webp 900w, /venues/${picture}.webp 1760w`}
         sizes="(max-width: 900px) 135vw, 1280px"
         width="1760"
         height="894"
         alt=""
         fetchPriority="high"
       />
+      <SeasonFall season={season} />
       {pins.map(({ event, x, y, isEast }, index) => {
         const { day, month } = getDayAndMonth(event.eventDate, languageCode)
         return (

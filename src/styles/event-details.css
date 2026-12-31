@@ -57,7 +57,7 @@
 .event-pass > p { margin: 0; color: var(--text-2); }
 .event-pass__qr { padding: 8px; border-radius: 14px; background: #fff; }
 .event-pass__qr svg { width: 122px; height: 122px; }
-.event-pass__checked { display: grid; gap: 4px; margin: 0; text-align: center; line-height: 1.3; }
+.event-pass__checked { display: grid; justify-items: center; gap: 6px; margin: 0; font-weight: 650; line-height: 1.3; }
 .event-pass__copy { padding: 6px 0; border: 0; background: none; color: var(--accent); font-weight: 600; cursor: pointer; }
 
 .share-panel { display: grid; gap: 16px; }
@@ -67,10 +67,7 @@
 
 .event-page__also { margin-top: 64px; }
 
-/* The ticket needs the width of the page, not of the side column. */
 @media (min-width: 901px) {
-  .event-page__side .ticket { grid-template-columns: minmax(0, 1fr); mask: none; }
-  .event-page__side .ticket__code { padding: 22px; border-top: 2px dashed rgba(255, 255, 255, 0.55); border-left: 0; }
   .event-page__side .event-pass__qr svg { width: 168px; height: 168px; }
 }
 

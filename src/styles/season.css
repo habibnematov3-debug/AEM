@@ -1,0 +1,18 @@
+/* Snow or petals falling over a picture of the campus. */
+
+.season { position: absolute; inset: 0; z-index: 1; overflow: hidden; container-type: size; pointer-events: none; }
+.season i { position: absolute; top: -14px; left: var(--x); width: var(--size); height: var(--size); animation: seasonFall var(--time) linear var(--wait) infinite; }
+.season--winter i { border-radius: 50%; background: #fff; box-shadow: 0 0 3px rgba(52, 92, 134, 0.35); }
+.season--spring i { height: calc(var(--size) * 1.35); border-radius: 80% 10% 80% 30%; background: #f29bb8; }
+
+@keyframes seasonFall {
+  to { transform: translate(var(--drift), calc(100cqh + 28px)) rotate(240deg); }
+}
+
+@media (max-width: 800px) {
+  .season i:nth-child(n + 19) { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .season { display: none; }
+}

@@ -6,6 +6,7 @@ import Countdown from '../components/Countdown'
 import EventCalendar from '../components/EventCalendar'
 import { EventArt } from '../components/EventPoster'
 import EventWallCard, { OpenSlot } from '../components/EventWallCard'
+import HelloBand from '../components/HelloBand'
 import PageSEO from '../components/PageSEO'
 import { EVENT_CATEGORIES, getCategoryKey, getCategoryName } from '../constants/eventCategories'
 import { formatDisplayDate } from '../i18n/formatDate'
@@ -135,6 +136,8 @@ function StudentsPage({
   return (
     <div className="wall-page">
       <PageSEO title={t('wall.title')} description={t('wall.seoDescription')} path="/students" />
+
+      {currentUser?.id ? <HelloBand currentUser={currentUser} /> : null}
 
       <div className="wall-page__head">
         <h1>{t('wall.title')}</h1>

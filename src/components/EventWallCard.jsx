@@ -6,6 +6,7 @@ import { getEventLifecycle, toDateKey } from '../utils/eventTime'
 import { rememberJoinIntent, signInPath } from '../utils/joinIntent'
 import { isPlainClick, useOpenEvent } from '../utils/viewNavigate'
 import EventPoster from './EventPoster'
+import Groupmates from './Groupmates'
 import LessonClash from './LessonClash'
 
 const FEW_SEATS = 10
@@ -124,6 +125,7 @@ function EventWallCard({ event, currentUser, onJoin, onToggleLike, eager = false
         <span className="wall-card__like wall-card__like--static">{heart}</span>
       ) : null}
 
+      {lifecycle === 'finished' ? null : <Groupmates event={event} className="wall-card__mates" />}
       {lifecycle === 'finished' ? null : event.isJoined || event.isWaitlisted ? (
         <Link
           to={path}

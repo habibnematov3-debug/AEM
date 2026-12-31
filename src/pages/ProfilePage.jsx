@@ -4,9 +4,12 @@ import { Link } from 'react-router-dom'
 import { isSupabaseUploadConfigured, uploadProfileImageToSupabase } from '../api/aemApi'
 import Notice from '../cabinet/Notice'
 import { TelegramLink } from '../components/MyTutor'
+import SeasonFall from '../components/SeasonFall'
+import StampBook from '../components/StampBook'
 import { useNotice } from '../hooks/useNotice'
 import { useI18n } from '../i18n/LanguageContext'
 import { hasCabinet } from '../utils/cabinet'
+import { getSeason } from '../utils/season'
 import '../styles/events-wall.css'
 import '../styles/profile.css'
 
@@ -53,6 +56,7 @@ function Row({ label, note, children, value }) {
 function ProfilePage({ currentUser, waitingSurveysCount, onUpdateProfile, onChangeGroup, onChangeTutorGroups, onWithdrawTeacher, onWithdrawTutor, onLogout }) {
   const { t } = useI18n()
   const { notice, say } = useNotice()
+  const season = getSeason()
   const saved = getSaved(currentUser)
   // Until it is saved, a new name stays here.
   const [name, setName] = useState(null)
@@ -111,7 +115,8 @@ function ProfilePage({ currentUser, waitingSurveysCount, onUpdateProfile, onChan
 
   return (
     <section className="profile">
-      <header className="profile-head">
+      <header className={season === 'winter' ? 'profile-head profile-head--winter' : 'profile-head'}>
+        <SeasonFall season={season} />
         <div className="profile-photo">
           {saved.profileImageUrl ? <img src={saved.profileImageUrl} alt="" /> : <span aria-hidden="true">{getInitials(saved.fullName)}</span>}
           {canUpload ? (
@@ -135,6 +140,8 @@ function ProfilePage({ currentUser, waitingSurveysCount, onUpdateProfile, onChan
           ) : null}
         </div>
       </header>
+
+      <StampBook showsEmpty={!currentUser.isTeacher} />
 
       <div className="profile-columns">
         <div className="profile-card">

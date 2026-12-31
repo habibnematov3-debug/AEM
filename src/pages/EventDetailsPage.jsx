@@ -14,6 +14,7 @@ import {
 import Countdown from '../components/Countdown'
 import EventCheckInPass from '../components/EventCheckInPass'
 import EventPoster from '../components/EventPoster'
+import Groupmates from '../components/Groupmates'
 import LessonClash from '../components/LessonClash'
 import ShareEventPanel from '../components/ShareEventPanel'
 import PageSEO, { EventStructuredData } from '../components/PageSEO'
@@ -428,6 +429,7 @@ function EventDetailsPage({
                   <i style={{ '--taken': Math.min(1, event.joinedCount / event.capacity) }} />
                 </div>
               ) : null}
+              {isFinished ? null : <Groupmates event={event} className="join-panel__mates" />}
             </div>
 
             {!isPubliclyAvailable ? (

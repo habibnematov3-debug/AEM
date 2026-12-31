@@ -1,0 +1,31 @@
+/* A rubber stamp for an attended event, and the page that collects them. */
+
+.stamp { display: block; width: 100%; max-width: 132px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transform: rotate(var(--turn, 0deg)); }
+.stamp__edge { stroke-width: 3.4; }
+.stamp text { fill: currentColor; stroke: none; font-size: 10.4px; font-weight: 700; text-anchor: middle; }
+.stamp .stamp__came { font-size: 13.5px; }
+.stamp--new { animation: stampDown 520ms cubic-bezier(0.3, 1.5, 0.5, 1) 350ms backwards; }
+
+@keyframes stampDown {
+  0% { transform: rotate(var(--turn)) scale(2.4); opacity: 0; }
+  55% { transform: rotate(var(--turn)) scale(0.93); opacity: 1; }
+}
+
+.stamps { overflow: clip; display: grid; gap: 14px; padding: 24px 26px; border-radius: 20px; background: #fff; box-shadow: var(--shadow-sm); }
+.stamps h2 { margin: 0; font-size: 1.25rem; font-weight: 650; letter-spacing: -0.015em; }
+.stamps h2 span { margin-left: 6px; color: var(--accent); font-variant-numeric: tabular-nums; }
+.stamps p { margin: 0; color: var(--text-2); }
+.stamps ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 16px 14px; margin: 0; padding: 0; list-style: none; }
+.stamps li { min-width: 0; }
+.stamps a { display: grid; justify-items: center; gap: 8px; border-radius: 16px; font-weight: 600; line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
+.stamps a .stamp { transition: scale 200ms var(--ease-out); }
+.stamps a:hover { color: var(--accent); }
+.stamps a:hover .stamp { scale: 1.06; }
+/* The next places wait to be stamped. */
+.stamps__slot { width: 100%; max-width: 124px; aspect-ratio: 1; margin: 0 auto; border: 2px dashed var(--border-strong); border-radius: 50%; }
+
+@media (max-width: 800px) {
+  .stamps { padding: 18px 16px; }
+  .stamps ul { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 14px 10px; }
+  .stamps a { font-size: 0.94rem; }
+}

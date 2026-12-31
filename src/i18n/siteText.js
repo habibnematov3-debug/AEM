@@ -3,6 +3,9 @@
 export const siteText = {
   en: {
     joinedEventsPage: { title: 'Tickets' },
+    stamps: { title: 'Stamps', came: 'Attended', empty: 'Go to an event and check in: your first stamp will appear here.' },
+    hello: { morning: 'Good morning', day: 'Good afternoon', evening: 'Good evening', lessonNow: 'Now:', lessonAt: 'Lesson at {time}:' },
+    mates: { going: '{count} from your group going' },
     profile: { changePhoto: 'Change photo', photoLimit: 'Choose a JPG, PNG or WEBP photo up to 5 MB.' },
     crash: { title: 'This page did not open', text: 'Check your connection and reload the page.', reload: 'Reload', details: 'Technical details' },
     common: { loadingPage: 'Loading…' },
@@ -171,6 +174,9 @@ export const siteText = {
   },
   ru: {
     joinedEventsPage: { title: 'Билеты' },
+    stamps: { title: 'Печати', came: 'Участие', empty: 'Придите на событие и отметьтесь: здесь появится первая печать.' },
+    hello: { morning: 'Доброе утро', day: 'Добрый день', evening: 'Добрый вечер', lessonNow: 'Сейчас:', lessonAt: 'Пара в {time}:' },
+    mates: { going: 'Из вашей группы идут: {count}' },
     profile: { changePhoto: 'Сменить фото', photoLimit: 'Выберите фото JPG, PNG или WEBP до 5 МБ.' },
     crash: { title: 'Страница не открылась', text: 'Проверьте интернет и обновите страницу.', reload: 'Обновить', details: 'Технические данные' },
     common: { loadingPage: 'Загружаем…', retry: 'Повторить' },
@@ -343,6 +349,9 @@ export const siteText = {
   },
   uz: {
     joinedEventsPage: { title: 'Chiptalar' },
+    stamps: { title: 'Muhrlar', came: 'Keldi', empty: 'Tadbirga boring va kelganingizni belgilating: birinchi muhr shu yerga tushadi.' },
+    hello: { morning: 'Xayrli tong', day: 'Xayrli kun', evening: 'Xayrli kech', lessonNow: 'Hozir:', lessonAt: '{time} da dars:' },
+    mates: { going: 'Guruhingizdan {count} kishi boryapti' },
     profile: { changePhoto: 'Rasmni almashtirish', photoLimit: '5 MB gacha JPG, PNG yoki WEBP rasm tanlang.' },
     crash: { title: 'Sahifa ochilmadi', text: 'Internetni tekshirib, sahifani yangilang.', reload: 'Yangilash', details: 'Texnik ma’lumot' },
     common: { loadingPage: 'Yuklanmoqda…', retry: 'Qayta urinish' },

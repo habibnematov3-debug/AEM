@@ -5,6 +5,7 @@ from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.db import DatabaseError
 from django.db import transaction
+from django.db.models import Count
 from django.utils import timezone
 from django.utils.html import strip_tags
 from rest_framework import serializers
@@ -364,6 +365,7 @@ class EventSerializer(serializers.ModelSerializer):
     is_liked = serializers.SerializerMethodField()
     likes_count = serializers.SerializerMethodField()
     rejection_reason = serializers.SerializerMethodField()
+    groupmates_count = serializers.SerializerMethodField()
 
     def _safe_query_count(self, query_factory, *, fallback=0, label='query'):
         try:
@@ -483,6 +485,34 @@ class EventSerializer(serializers.ModelSerializer):
         ).count()
         return ahead + same_time + 1
 
+    def get_groupmates_count(self, obj):
+        # How many others of the reader's study group are going; never who.
+        if not hasattr(self, '_groupmates'):
+            self._groupmates = self._load_groupmates()
+        return self._groupmates.get(obj.id, 0)
+
+    def _load_groupmates(self):
+        # One query for a whole list of events.
+        reader = self.context.get('current_user')
+        if reader is None or not reader.study_group:
+            return {}
+        rows = (
+            Participation.objects.filter(
+                user__study_group=reader.study_group,
+                user__is_active=True,
+                status=Participation.Statuses.JOINED,
+            )
+            .exclude(user_id=reader.id)
+            .values('event_id')
+            .annotate(count=Count('id'))
+            .order_by()
+        )
+        try:
+            return {row['event_id']: row['count'] for row in rows}
+        except DatabaseError as exc:
+            logger.warning('Event serializer groupmates count failed: %s', exc)
+            return {}
+
     def get_is_liked(self, obj):
         current_user = self.context.get('current_user')
         if current_user is None:
@@ -525,6 +555,7 @@ class EventSerializer(serializers.ModelSerializer):
             'waitlist_position',
             'is_liked',
             'likes_count',
+            'groupmates_count',
             'rejection_reason',
             'created_at',
             'updated_at',

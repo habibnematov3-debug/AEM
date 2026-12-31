@@ -1,19 +1,19 @@
 // Places on the campus map. `place` is the building's number in the 3D campus,
 // x and y are its spot on /venues/campus.webp in percent.
 const VENUES = {
-  a: { place: 0, image: 'block-a', x: 32.6, y: 51.9 },
-  b: { place: 1, image: 'block-b', x: 44.5, y: 55.3 },
-  c: { place: 2, image: 'block-c', x: 36.4, y: 64.8 },
-  d: { place: 3, image: 'block-d', x: 68.8, y: 27.6 },
-  e: { place: 4, image: 'block-e', x: 79.7, y: 30.1 },
-  f: { place: 5, image: 'block-f', x: 73.4, y: 39.2 },
-  stadium: { place: 9, image: 'stadium', x: 57.6, y: 15.6 },
-  tennis: { place: 14, image: 'tennis', x: 46.1, y: 32.4 },
-  football: { place: 16, image: 'mini-football', x: 53.6, y: 44 },
-  courts: { place: 17, image: 'courts', x: 58, y: 52 },
-  fountain: { place: 19, image: 'fountain', x: 59.5, y: 38.1 },
-  cafe: { place: 20, image: 'cafe', x: 54, y: 68 },
-  gate: { place: 6, image: 'gate', x: 72.4, y: 56.6 },
+  a: { place: 0, x: 32.6, y: 51.9 },
+  b: { place: 1, x: 44.5, y: 55.3 },
+  c: { place: 2, x: 36.4, y: 64.8 },
+  d: { place: 3, x: 68.8, y: 27.6 },
+  e: { place: 4, x: 79.7, y: 30.1 },
+  f: { place: 5, x: 73.4, y: 39.2 },
+  stadium: { place: 9, x: 57.6, y: 15.6 },
+  tennis: { place: 14, x: 46.1, y: 32.4 },
+  football: { place: 16, x: 53.6, y: 44 },
+  courts: { place: 17, x: 58, y: 52 },
+  fountain: { place: 19, x: 59.5, y: 38.1 },
+  cafe: { place: 20, x: 54, y: 68 },
+  gate: { place: 6, x: 72.4, y: 56.6 },
 }
 
 // Organizers type the place by hand in three languages. The first match wins, so
@@ -34,8 +34,6 @@ const PATTERNS = [
 // Rooms carry their block: "A208", "b-104", "208-A", "DS 101-1 (E)".
 const ROOM = /(?:^|[^\p{L}\d])([a-f])[\s-]?\d{3}(?!\d)|(?:^|\D)\d{3}[\s-]?([a-f])(?![\p{L}\d])|\(([a-f])\)$/u
 const BLOCK = /(?:^|[^\p{L}])([a-f])[\s-]*(?:blok|block|bino|building|korpus|блок|корпус|здани)|(?:blok|block|bino|building|korpus|блок|корпус)[\s-]*([a-f])(?![\p{L}])/u
-// Used when the place is not on the map: a view that suits the topic.
-const BY_CATEGORY = { sports: 'garden', music: 'garden', culture: 'fountain', opening: 'gate', networking: 'cafe' }
 
 // Offered while typing the place of a new event; each one is found on the map.
 const PLACE_NAMES = {
@@ -69,16 +67,6 @@ export const getMapPath = (room) => `/campus?${new URLSearchParams({ room })}`
 
 export function findBlock(letter) {
   return /^[a-f]$/i.test(letter ?? '') ? VENUES[letter.toLowerCase()] : null
-}
-
-/** Picture for events without their own: the building, or a campus view. */
-export function getVenueImage(event) {
-  const image = findVenue(event)?.image ?? BY_CATEGORY[event?.category]
-  if (image) return `/venues/${VENUES[image]?.image ?? image}.webp`
-  // The same event always gets the same view.
-  const views = ['block-c', 'gate', 'block-f', 'garden', 'block-b']
-  const seed = [...String(event?.title ?? '')].reduce((sum, char) => sum + char.codePointAt(0), 0)
-  return `/venues/${views[seed % views.length]}.webp`
 }
 
 /** Where to pin an event on the campus picture; unknown places go to the entrance. */

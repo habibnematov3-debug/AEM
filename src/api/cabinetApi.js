@@ -140,10 +140,10 @@ export function removeGroupMember(name, id) {
   return apiRequest(`${groupPath(name)}members/${id}/`, { method: 'DELETE' })
 }
 
-/** Super admins: `cabinet` has `teacherName` and/or `curatorGroups`. */
-export function saveUserCabinet(userId, { teacherName, curatorGroups }) {
+/** Super admins: any of `teacherName`, `curatorGroups` and `tutorGroups`, the answer to a tutor's request. */
+export function saveUserCabinet(userId, { teacherName, curatorGroups, tutorGroups }) {
   return apiRequest(`/api/admin/users/${userId}/cabinet/`, {
     method: 'PUT',
-    body: JSON.stringify({ teacher_name: teacherName, curator_groups: curatorGroups }),
+    body: JSON.stringify({ teacher_name: teacherName, curator_groups: curatorGroups, tutor_groups: tutorGroups }),
   })
 }

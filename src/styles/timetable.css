@@ -60,6 +60,26 @@
 .tt-now--on strong,
 .tt-now--on .tt-room { color: #fff; }
 
+/* The professor's lessons today, before the week */
+.tt-today { display: grid; gap: 14px; padding: 20px 22px 22px; border-radius: 20px; background: #fff; box-shadow: var(--shadow); }
+.tt-today header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.tt-today h2 { margin: 0; font-size: 1.3rem; font-weight: 650; letter-spacing: -0.02em; }
+.tt-today h2::first-letter { text-transform: uppercase; }
+.tt-today ol { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.tt-today li { display: grid; grid-template-rows: auto 1fr; gap: 6px; min-width: 0; }
+.tt-today__time { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 6px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.tt-today__time b { color: var(--text); font-size: 1.15rem; font-weight: 650; }
+.tt-today__time em { margin-left: auto; color: var(--accent); font-size: 0.92rem; font-style: normal; font-weight: 650; }
+.tt-today .is-next .tt-item { box-shadow: 0 0 0 2px var(--accent); }
+.tt-today .is-past { opacity: 0.55; }
+.tt-today .tt-people { overflow: visible; white-space: normal; }
+
+/* Who looks after the student's group */
+.tt-tutor { display: flex; align-items: center; justify-content: space-between; gap: 10px 20px; padding: 12px 18px; border-radius: 16px; background: #fff; box-shadow: var(--shadow-sm); }
+.tt-tutor p { display: flex; min-width: 0; flex-wrap: wrap; align-items: baseline; gap: 0 10px; margin: 0; color: var(--text-2); }
+.tt-tutor .button { flex: none; }
+.tt-tutor strong { color: var(--text); font-size: 1.1rem; font-weight: 650; }
+
 .tt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .tt-bar__week { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-right: auto; }
 .tt-bar__week strong { min-width: 9.5em; font-size: 1.15rem; font-weight: 650; text-align: center; }
@@ -175,6 +195,8 @@ a.tt-room:hover { text-decoration: underline; text-underline-offset: 3px; }
   .tt-head { justify-content: space-between; }
   .tt-head__actions { margin-left: 0; }
   .tt-now { padding: 14px 16px; }
+  .tt-today { padding: 16px; }
+  .tt-today ol { grid-template-columns: 1fr; }
   .tt-now strong { flex-basis: 100%; order: -1; font-size: 1.15rem; }
   .tt-bar__week { width: 100%; margin: 0; }
   .tt-bar__week strong { flex: 1; min-width: 0; font-size: 1.08rem; }

@@ -10,6 +10,8 @@ import { useAdmin } from './AdminContext'
 import { matchesText } from './adminEvents'
 import CabinetWindow from './CabinetWindow'
 import { Icon, PageHead, SearchField, Tabs } from './parts'
+import TutorlessGroups from './TutorlessGroups'
+import TutorRequest from './TutorRequest'
 
 const FILTERS = {
   all: () => true,
@@ -83,9 +85,11 @@ function UsersPage() {
     return undefined
   }
 
-  const requests = (users ?? []).filter((user) => user.teacherName && !user.isTeacher && user.isActive)
+  const active = (users ?? []).filter((user) => user.isActive)
+  const requests = active.filter((user) => user.teacherName && !user.isTeacher)
+  const tutorRequests = active.filter((user) => user.tutorRequest.length)
 
-  /** Groups may leave another curator, so the list is read again. */
+  /** Groups may leave another tutor, so the list is read again. */
   async function saveCabinet(user, cabinet) {
     await saveUserCabinet(user.id, cabinet)
     load()
@@ -93,8 +97,8 @@ function UsersPage() {
     say(t('admin.users.saved', { name: user.name }))
   }
 
-  const answerRequest = (user, teacherName) =>
-    saveCabinet(user, { teacherName }).catch((error) => {
+  const answerRequest = (user, answer) =>
+    saveCabinet(user, answer).catch((error) => {
       say(getErrorText(t, error), true)
       load()
     })
@@ -122,7 +126,7 @@ function UsersPage() {
         </button>
       </PageHead>
 
-      {requests.length ? (
+      {requests.length || tutorRequests.length ? (
         <section className="adm-requests">
           <h2>{t('admin.users.requests')}</h2>
           <ul>
@@ -133,18 +137,22 @@ function UsersPage() {
                   <p>{t('admin.users.requestText', { email: user.email, teacher: user.teacherName })}</p>
                 </div>
                 <div className="adm-requests__actions">
-                  <button type="button" className="adm-button" onClick={() => answerRequest(user, '')}>
+                  <button type="button" className="adm-button" onClick={() => answerRequest(user, { teacherName: '' })}>
                     {t('admin.users.decline')}
                   </button>
-                  <button type="button" className="adm-button adm-button--primary" onClick={() => answerRequest(user, user.teacherName)}>
+                  <button type="button" className="adm-button adm-button--primary" onClick={() => answerRequest(user, { teacherName: user.teacherName })}>
                     {t('admin.users.confirm')}
                   </button>
                 </div>
               </li>
             ))}
+            {tutorRequests.map((user) => (
+              <TutorRequest key={`${user.id} ${user.tutorRequest.join()}`} user={user} users={users} onAnswer={answerRequest} />
+            ))}
           </ul>
         </section>
       ) : null}
+      {users && timetables ? <TutorlessGroups users={users} timetables={timetables} /> : null}
 
       <div className="adm-tools">
         <Tabs

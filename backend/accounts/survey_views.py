@@ -94,7 +94,7 @@ class StaffSurveyRemindAPIView(StaffAPIView):
         group = self.get_data().get('group')
         if group:
             if groups is not None and group not in groups:
-                raise CabinetError('curator_only', 'You are not the curator of this group.', 403)
+                raise CabinetError('curator_only', 'You are not the tutor of this group.', 403)
             groups = [str(group)]
         count = surveys.remind(survey, groups)
         if not count:
@@ -107,7 +107,7 @@ class StaffSurveyPeopleAPIView(StaffAPIView):
         survey, groups, _is_own = surveys.get_for_staff(self.user, survey_id)
         group = request.query_params.get('group') or ''
         if groups is not None and group not in groups:
-            raise CabinetError('curator_only', 'You are not the curator of this group.', 403)
+            raise CabinetError('curator_only', 'You are not the tutor of this group.', 403)
         return Response({'people': surveys.get_people(survey, group)})
 
 

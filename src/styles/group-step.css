@@ -41,7 +41,54 @@
 .group-step__chosen strong { font-size: 1.5rem; font-weight: 650; letter-spacing: -0.02em; }
 .group-step__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 
+/* A tutor's faculties and groups */
+.tutor-pick { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; gap: 20px; }
+.tutor-faculties { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.tutor-faculties li { display: flex; align-items: stretch; border-radius: 14px; background: #fff; box-shadow: var(--shadow-sm); }
+.tutor-faculties .is-open { box-shadow: 0 0 0 2px var(--accent); }
+.tutor-faculty { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; min-width: 0; min-height: 52px; padding: 13px 4px 13px 16px; border: 0; border-radius: 14px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.tutor-faculty strong { font-weight: 620; }
+.tutor-faculty:hover strong { color: var(--accent); }
+.tutor-faculty span { color: var(--text-2); font-size: 0.95rem; white-space: nowrap; }
+.tutor-faculty .is-picked { color: var(--accent); font-weight: 650; }
+.tutor-all { display: grid; flex: none; place-items: center; width: 52px; cursor: pointer; }
+.tutor-all input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.tutor-groups { display: grid; gap: 16px; }
+.tutor-groups header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.tutor-groups h2 { margin: 0; font-size: 1.35rem; font-weight: 650; letter-spacing: -0.02em; }
+.tutor-groups p { margin: 0; }
+.tutor-groups small { display: block; margin-top: -2px; color: #8a5200; font-size: 0.8rem; font-weight: 600; line-height: 1.1; }
+.tutor-groups button:hover small,
+.tutor-groups button[aria-pressed='true'] small { color: inherit; }
+.tutor-groups__back { display: none; }
+.tutor-picked { display: grid; flex: 1 1 300px; gap: 2px; min-width: 0; }
+.tutor-picked strong { font-weight: 650; }
+.tutor-picked span { display: -webkit-box; overflow: hidden; color: var(--text-2); font-size: 0.95rem; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.tutor-check { display: grid; gap: 14px; margin: 0; padding: 20px 22px; border-radius: 18px; background: #fff; list-style: none; box-shadow: var(--shadow-sm); }
+.tutor-check li { display: grid; gap: 2px; }
+.tutor-check span { color: var(--text-2); }
+.tutor-telegram { display: grid; gap: 6px; max-width: 460px; font-weight: 600; }
+.tutor-telegram input { min-height: 50px; padding: 0 16px; border: 2px solid var(--border); border-radius: 14px; background: #fff; color: var(--text); font: inherit; font-weight: 500; }
+.tutor-telegram input:focus { border-color: var(--accent); outline: none; }
+.tutor-telegram span { color: var(--text-2); font-weight: 400; }
+.group-step__leave { align-self: start; }
+
 @media (max-width: 700px) {
+  .group-step__who { display: flex; width: 100%; }
+  .group-step__who button { flex: 1 1 auto; min-width: 0; padding: 6px 4px; line-height: 1.2; white-space: normal; }
+  /* One list at a time. */
+  .tutor-pick { grid-template-columns: minmax(0, 1fr); }
+  .tutor-faculties .is-open { box-shadow: var(--shadow-sm); }
+  .tutor-form .tutor-groups,
+  .tutor-form--open .tutor-faculties,
+  .tutor-form--open .group-step__intro,
+  .tutor-form--open .tutor-leave { display: none; }
+  .tutor-form--open .tutor-groups { display: grid; }
+  .tutor-groups__back { display: inline-flex; align-items: center; justify-self: start; gap: 4px; min-height: 44px; margin-left: -6px; padding: 0 12px 0 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+  .tutor-groups__back svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  .group-step .tutor-groups ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+  .group-step .tutor-groups .tt-names button { width: 100%; padding: 0 6px; }
+  .tutor-picked { flex-basis: 100%; }
   .group-step { padding: 14px 16px 0; }
   .group-step__bar { margin-inline: -16px; }
   .group-step__chosen { width: 100%; }

@@ -5,6 +5,7 @@ import {
   isSupabaseUploadConfigured,
   uploadProfileImageToSupabase,
 } from '../api/aemApi'
+import { TelegramLink } from '../components/MyTutor'
 import { useI18n } from '../i18n/LanguageContext'
 import { hasCabinet } from '../utils/cabinet'
 import '../styles/profile.css'
@@ -19,9 +20,10 @@ function buildFormData(currentUser) {
   }
 }
 
-function ProfilePage({ currentUser, waitingSurveysCount, onUpdateProfile, onChangeGroup, onWithdrawTeacher, onLogout }) {
+function ProfilePage({ currentUser, waitingSurveysCount, onUpdateProfile, onChangeGroup, onChangeTutorGroups, onWithdrawTeacher, onWithdrawTutor, onLogout }) {
   const { t } = useI18n()
   const navigate = useNavigate()
+  const isTutor = Boolean(currentUser?.curatorGroups?.length || currentUser?.tutorRequest?.length)
   const [formData, setFormData] = useState(() => buildFormData(currentUser))
   const [originalFormData, setOriginalFormData] = useState(() => buildFormData(currentUser))
   const [isSaving, setIsSaving] = useState(false)
@@ -221,6 +223,38 @@ function ProfilePage({ currentUser, waitingSurveysCount, onUpdateProfile, onChan
                 {t(currentUser?.studyGroup ? 'groupStep.change' : 'groupStep.choose')}
               </button>
             </div>
+
+            {currentUser?.tutor ? (
+              <div className="profile-form__group">
+                <span>
+                  {t('tutor.yours')}
+                  <strong>{currentUser.tutor.name}</strong>
+                </span>
+                {currentUser.tutor.telegram ? <TelegramLink name={currentUser.tutor.telegram} className="profile-form__secondary" /> : null}
+              </div>
+            ) : null}
+
+            {isTutor ? (
+              <div className="profile-form__group">
+                <span>
+                  {t('tutor.groups')}
+                  {currentUser.curatorGroups.length ? <strong>{currentUser.curatorGroups.join(', ')}</strong> : null}
+                  {currentUser.tutorRequest.length ? (
+                    <em>{t('tutor.waiting', { groups: currentUser.tutorRequest.join(', ') })}</em>
+                  ) : null}
+                </span>
+                <div className="profile-form__group-actions">
+                  {currentUser.tutorRequest.length ? (
+                    <button type="button" className="profile-form__ghost" onClick={() => onWithdrawTutor().catch(() => {})}>
+                      {t('profile.teacherWithdraw')}
+                    </button>
+                  ) : null}
+                  <button type="button" className="profile-form__secondary" onClick={onChangeTutorGroups}>
+                    {t('groupStep.change')}
+                  </button>
+                </div>
+              </div>
+            ) : null}
 
             {currentUser?.teacherName ? (
               <div className="profile-form__group">

@@ -10,7 +10,7 @@ from django.utils.html import strip_tags
 from rest_framework import serializers
 
 from .email_policy import is_allowed_signup_email, signup_email_error_message
-from .models import AEMUser, BroadcastMessage, Event, EventLike, Notification, Participation, UserSettings
+from .models import AEMUser, BroadcastMessage, Event, EventLike, GroupCurator, Notification, Participation, UserSettings
 from .participation_ops import calculate_no_show_count, count_joined_for_event
 
 
@@ -75,6 +75,15 @@ class CurrentUserSerializer(serializers.ModelSerializer):
     waitlisted_events_count = serializers.SerializerMethodField()
     is_owner = serializers.SerializerMethodField()
     is_super_admin = serializers.BooleanField(source='has_full_admin_access', read_only=True)
+    tutor = serializers.SerializerMethodField()
+
+    def get_tutor(self, obj):
+        """Who looks after the person's own study group."""
+        if not obj.study_group:
+            return None
+        found = GroupCurator.objects.filter(group_name=obj.study_group, user__is_active=True).exclude(user=obj)
+        item = found.select_related('user').first()
+        return {'name': item.user.full_name, 'telegram': item.user.telegram} if item else None
 
     def get_created_events_count(self, obj):
         return obj.created_events.count()
@@ -103,6 +112,9 @@ class CurrentUserSerializer(serializers.ModelSerializer):
             'teacher_name',
             'is_teacher',
             'curator_groups',
+            'tutor_request',
+            'telegram',
+            'tutor',
             'created_at',
             'settings',
             'created_events_count',
@@ -163,6 +175,7 @@ class AdminUserSerializer(serializers.ModelSerializer):
             'teacher_name',
             'is_teacher',
             'curator_groups',
+            'tutor_request',
             'is_online',
             'last_seen_at',
             'created_at',

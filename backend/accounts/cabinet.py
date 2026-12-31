@@ -5,6 +5,7 @@ only to the groups a super admin gave them. Students see the posts of their own
 group and of nobody else's.
 """
 import logging
+import re
 from collections import namedtuple
 from datetime import date, timedelta
 
@@ -89,6 +90,10 @@ def get_timetable_on(timetables, day):
     return max(fitting, key=lambda item: item['from'], default=None)
 
 
+def get_group_names(timetables):
+    return {group['name'] for timetable in timetables for group in timetable['groups']}
+
+
 def get_teacher_names(timetables):
     return sorted({name for timetable in timetables for name in timetable['teachers']})
 
@@ -140,7 +145,7 @@ def require_teacher(user):
 
 def require_curator(user, group_name):
     if group_name not in get_curator_groups(user):
-        raise CabinetError('curator_only', 'You are not the curator of this group.', 403)
+        raise CabinetError('curator_only', 'You are not the tutor of this group.', 403)
 
 
 # --- Posts -------------------------------------------------------------------
@@ -527,7 +532,7 @@ def email_students(students, texts):
                 logger.exception('Could not email %s students.', len(batch))
 
 
-# --- Professors and curators -------------------------------------------------
+# --- Professors and tutors ---------------------------------------------------
 
 def _check_teacher_name(user, name):
     if name not in get_teacher_names(load_timetables()):
@@ -566,19 +571,75 @@ def set_teacher(user, name):
     return result
 
 
-def set_curator_groups(user, names):
-    """Super admin: the groups this person looks after. A group moves over from its old curator."""
-    names = {str(name) for name in names}
-    current = set(get_curator_groups(user))
-    added, removed = sorted(names - current), sorted(current - names)
-    known = {group['name'] for timetable in load_timetables() for group in timetable['groups']} if added else set()
-    if not set(added) <= known:
+def _check_groups(names):
+    if names and not set(names) <= get_group_names(load_timetables()):
         raise CabinetError('group_not_found', 'This group is not in the timetable.')
+
+
+def _clean_telegram(text):
+    """"@name" and "https://t.me/name" are both "name"."""
+    name = re.sub(r'^(https?://)?((t|telegram)\.me/)?@?', '', str(text or '').strip(), flags=re.IGNORECASE).rstrip('/')
+    if name and not re.fullmatch(r'[A-Za-z][A-Za-z0-9_]{3,31}', name):
+        raise CabinetError('telegram_invalid', 'Enter a Telegram name such as @username.')
+    return name
+
+
+def get_taken_groups(user):
+    """Groups that have another tutor. Who it is stays between them and the super admins."""
+    others = GroupCurator.objects.filter(user__is_active=True).exclude(user=user)
+    return sorted(others.values_list('group_name', flat=True))
+
+
+def _set_tutor_request(user, names):
+    user.tutor_request = sorted(names)
+    user.updated_at = timezone.now()
+    user.save(update_fields=['tutor_request', 'updated_at'])
+
+
+def request_tutor(user, names, telegram=None):
+    """The person says which groups they are the tutor of; a super admin decides.
+
+    `names` is the whole list, so a tutor may also ask for fewer groups. No names
+    take the request back. The Telegram name needs nobody's confirmation.
+    """
+    names, current = {str(name) for name in names}, set(get_curator_groups(user))
+    _check_groups(names - current)
+    if telegram is not None:
+        user.telegram = _clean_telegram(telegram)
+        user.save(update_fields=['telegram'])
+    _set_tutor_request(user, set() if names == current else names)
+
+
+def answer_tutor(user, names):
+    """Super admin: gives the person `names` out of the groups they asked for; no names decline."""
+    names = {str(name) for name in names}
+    with transaction.atomic():
+        # The person may have changed or withdrawn the request in the meantime.
+        asked = AEMUser.objects.select_for_update().values_list('tutor_request', flat=True).get(id=user.id)
+        if not asked or not names <= set(asked):
+            raise CabinetError('request_changed', 'The request has changed. Look at it again.', 409)
+        added, removed = set_curator_groups(user, names) if names else ([], [])
+        _set_tutor_request(user, [])
+    if not added and not removed:
+        notify_person(user, 'curator_rejected', '/profile')
+    return added, removed
+
+
+def set_curator_groups(user, names):
+    """Super admin: the groups this person looks after. A group moves over from its old tutor."""
+    names, current = {str(name) for name in names}, set(get_curator_groups(user))
+    added, removed = sorted(names - current), sorted(current - names)
+    _check_groups(added)
+    if not added and not removed:
+        return added, removed
     with transaction.atomic():
         GroupCurator.objects.filter(group_name__in=[*added, *removed]).delete()
         GroupCurator.objects.bulk_create(GroupCurator(group_name=name, user=user) for name in added)
-    if added:
-        notify_person(user, 'curator_assigned', '/cabinet', groups=', '.join(sorted(names)))
+        # Whatever the person asked for, the decision is made now.
+        _set_tutor_request(user, [])
+    if names:
+        kind = 'curator_changed' if current else 'curator_assigned'
+        notify_person(user, kind, '/cabinet', groups=', '.join(sorted(names)))
     return added, removed
 
 

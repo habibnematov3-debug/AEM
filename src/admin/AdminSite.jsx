@@ -248,7 +248,7 @@ function Workspace({ currentUser, onChangeLanguage, onLogout }) {
             <img src="/logo.png" alt="" width="36" height="36" />
             <span>{t('admin.brand')}</span>
           </NavLink>
-          <Navigation pages={pages} counts={{ today: pendingCount, users: dashboard?.teacherRequests }} />
+          <Navigation pages={pages} counts={{ today: pendingCount, users: dashboard?.cabinetRequests }} />
           <div className="adm-side__foot">
             <a className="adm-nav__link" href={publicSiteUrl} aria-label={t('admin.openSite')} title={t('admin.openSite')}>
               <Icon name="site" />

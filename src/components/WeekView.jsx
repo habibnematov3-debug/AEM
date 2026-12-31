@@ -26,6 +26,8 @@ import '../styles/timetable.css'
 
 const FEWEST_PERIODS = 4
 const TINTS = 10
+// How far ahead the next day with lessons is looked for.
+const NEXT_DAYS = 21
 const NONE = []
 const phone = window.matchMedia('(max-width: 900px)')
 
@@ -293,12 +295,65 @@ function addTints(days) {
   }))
 }
 
+/** Monday to Sunday of the week that starts on `monday`. */
+function getWeek(timetables, monday, selection, events, changes) {
+  return addTints([0, 1, 2, 3, 4, 5, 6].map((index) => getDayItems(timetables, addDays(monday, index), selection, events, changes)))
+}
+
+const isStillOn = (item) => item.lesson && !isLessonOff(item.lesson)
+
+/**
+ * The person's lessons today, set apart from the week. When there are none, or
+ * they are over, the nearest day with lessons.
+ */
+function TodayLessons({ timetables, selection, changes, now, onOpenLesson }) {
+  const { languageCode, t } = useI18n()
+  const nowMinutes = now.getHours() * 60 + now.getMinutes()
+  // The colours are those of the week below.
+  const getDay = (date) => getWeek(timetables, getMonday(date), selection, NONE, changes)[getWeekday(date)]
+  const today = getDay(now)
+  const isToday = today.items.some((item) => isStillOn(item) && item.till > nowMinutes)
+  let day = isToday ? today : null
+  for (let ahead = 1; !day && ahead <= NEXT_DAYS; ahead += 1) {
+    const other = getDay(addDays(now, ahead))
+    if (other.items.some(isStillOn)) day = other
+  }
+  if (!day) return null
+
+  const next = isToday ? day.items.find((item) => isStillOn(item) && item.till > nowMinutes) : null
+  const date = formatDisplayDate(day.date, languageCode, { weekday: 'long', day: 'numeric', month: 'long' })
+  const getState = (item) => {
+    if (item !== next) return ''
+    return item.from <= nowMinutes ? `${t('timetable.now')}, ${t('timetable.minutesLeft', { count: item.till - nowMinutes })}` : t('timetable.next')
+  }
+  return (
+    <section className="tt-today">
+      <header>
+        <h2>{t(isToday ? 'cabinet.today.title' : 'cabinet.today.next', { date })}</h2>
+        {isToday ? null : <span className="tt-quiet">{t(today.items.some(isStillOn) ? 'cabinet.today.over' : 'cabinet.today.none')}</span>}
+      </header>
+      <ol>
+        {day.items.map((item) => (
+          <li key={item.id} className={item === next ? 'is-next' : isToday && item.till <= nowMinutes ? 'is-past' : undefined}>
+            <span className="tt-today__time">
+              <b>{item.start}</b> {item.end}
+              {getState(item) ? <em>{getState(item)}</em> : null}
+            </span>
+            {renderItem(item, selection, isToday ? nowMinutes : -1, onOpenLesson)}
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
 /**
  * Lessons of a group, professor or room, week by week: a table on wide screens
  * and one day at a time on phones. `changes` are posts about changed lessons;
- * `onOpenLesson` adds a button to every lesson that is not over yet.
+ * `onOpenLesson` adds a button to every lesson that is not over yet; `hasToday`
+ * puts today's lessons first.
  */
-function WeekView({ timetables, selection, events = NONE, changes = NONE, onPickPart, onOpenLesson }) {
+function WeekView({ timetables, selection, events = NONE, changes = NONE, onPickPart, onOpenLesson, hasToday = false }) {
   const { languageCode, t } = useI18n()
   const isPhone = useIsPhone()
   const now = useNow()
@@ -311,12 +366,8 @@ function WeekView({ timetables, selection, events = NONE, changes = NONE, onPick
 
   const monday = getMonday(openDay)
   const mondayKey = toDateKey(monday)
-  const days = addTints(
-    [0, 1, 2, 3, 4, 5, 6]
-      .map((index) => getDayItems(timetables, addDays(monday, index), selection, events, changes))
-      // Saturday and Sunday appear only when there is something on them.
-      .filter((day, index) => index < WORK_DAYS || day.items.length),
-  )
+  // Saturday and Sunday appear only when there is something on them.
+  const days = getWeek(timetables, monday, selection, events, changes).filter((day, index) => index < WORK_DAYS || day.items.length)
 
   const timetable = days.map((day) => getTimetableOn(timetables, day.key)).find(Boolean) ?? timetables.at(-1)
   const isExamWeek = days.some((day) => day.items.some((item) => item.lesson?.isExam))
@@ -331,7 +382,12 @@ function WeekView({ timetables, selection, events = NONE, changes = NONE, onPick
   return (
     <>
       {isOver ? <p className="tt-notice">{t('timetable.notPublished')}</p> : null}
-      {today ? <NowLine items={today.items} nowMinutes={nowMinutes} /> : null}
+      {/* On a phone the day below already is today, as long as it has lessons to come. */}
+      {hasToday && !(isPhone && today?.items.some((item) => isStillOn(item) && item.till > nowMinutes)) ? (
+        <TodayLessons timetables={timetables} selection={selection} changes={changes} now={now} onOpenLesson={onOpenLesson} />
+      ) : today ? (
+        <NowLine items={today.items} nowMinutes={nowMinutes} />
+      ) : null}
 
       <div className="tt-bar">
         <div className="tt-bar__week">

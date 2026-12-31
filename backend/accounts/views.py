@@ -518,6 +518,13 @@ def _execute_with_repair(func, *args, **kwargs):
         raise exc
 
 
+def _count_cabinet_requests():
+    """People who wait to be confirmed as a professor or as a tutor."""
+    people = AEMUser.objects.filter(is_active=True)
+    professors = people.filter(teacher_confirmed_at__isnull=True).exclude(teacher_name='')
+    return professors.count() + people.exclude(tutor_request=[]).count()
+
+
 def _build_admin_dashboard_payload(current_user):
     recent_events = Event.objects.select_related('creator').order_by('-created_at', '-id')[:5]
     recent_users = AEMUser.objects.select_related('settings').order_by('-created_at', '-id')[:5]
@@ -536,11 +543,7 @@ def _build_admin_dashboard_payload(current_user):
         ).data,
         # Plain admins do not see the list of people.
         'recent_users': AdminUserSerializer(recent_users, many=True).data if current_user.has_full_admin_access else [],
-        'teacher_requests': (
-            AEMUser.objects.filter(is_active=True, teacher_confirmed_at__isnull=True).exclude(teacher_name='').count()
-            if current_user.has_full_admin_access
-            else 0
-        ),
+        'cabinet_requests': _count_cabinet_requests() if current_user.has_full_admin_access else 0,
         'recent_participations': ParticipationActivitySerializer(
             recent_participations,
             many=True,

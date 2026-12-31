@@ -15,12 +15,13 @@ import '../styles/group-posts.css'
 import './cabinet.css'
 
 /**
- * One address for professors and curators. Each sees only their own part; a
+ * One address for professors and tutors (called curators in the code). Each sees only their own part; a
  * person who is both switches between the two at the top.
  */
 function CabinetPage({ currentUser, events, onRefreshUser }) {
   const { t } = useI18n()
-  const { isTeacher, teacherName, curatorGroups } = currentUser
+  const { isTeacher, teacherName, curatorGroups, tutorRequest } = currentUser
+  const isWaiting = Boolean(teacherName || tutorRequest?.length)
   const isOpen = hasCabinet(currentUser)
 
   useEffect(() => {
@@ -35,8 +36,8 @@ function CabinetPage({ currentUser, events, onRefreshUser }) {
       ) : (
         <section className="wall-message">
           {/* Somebody who has asked waits for an administrator. */}
-          <h1>{t(teacherName ? 'groupStep.teacherSent' : 'cabinet.none')}</h1>
-          <p>{t(teacherName ? 'groupStep.teacherSentHelp' : 'cabinet.noneHelp')}</p>
+          <h1>{t(isWaiting ? 'groupStep.teacherSent' : 'cabinet.none')}</h1>
+          <p>{t(isWaiting ? 'groupStep.teacherSentHelp' : 'cabinet.noneHelp')}</p>
         </section>
       )}
     </div>
@@ -97,7 +98,7 @@ function Cabinet({ teacherName, curatorGroups, events }) {
   return (
     <>
       <header className="tt-head">
-        {/* Surveys go to any of the curator's groups, the other sections show one. */}
+        {/* Surveys go to any of the tutor's groups, the other sections show one. */}
         <h1>{role === 'professor' ? teacherName : shared.tab === 'surveys' ? curatorGroups.join(', ') : groupName}</h1>
         {isBoth ? (
           <div className="segmented tt-head__actions" role="group" aria-label={t('cabinet.roles')}>

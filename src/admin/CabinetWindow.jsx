@@ -5,8 +5,9 @@ import { useI18n } from '../i18n/LanguageContext'
 import { getErrorText } from '../utils/cabinet'
 import { getGroups, getTeachers } from '../utils/timetable'
 import { SearchField } from './parts'
+import { describeTaken } from './tutors'
 
-/** Makes a person a professor (their name in the timetable), a curator of groups, or both. */
+/** Makes a person a professor (their name in the timetable), a tutor of groups, or both. */
 function CabinetWindow({ user, users, timetables, onSave, onClose }) {
   const { t } = useI18n()
   const titleId = useId()
@@ -24,10 +25,7 @@ function CabinetWindow({ user, users, timetables, onSave, onClose }) {
   )
   const text = query.toLowerCase().replace(/[\s-]/g, '')
   const shown = groupNames.filter((name) => groups.includes(name) || name.toLowerCase().replaceAll('-', '').includes(text))
-  const taken = groups
-    .map((name) => ({ name, curator: users.find((other) => other.id !== user.id && other.curatorGroups.includes(name)) }))
-    .filter((item) => item.curator)
-    .map((item) => `${item.name} (${item.curator.name})`)
+  const taken = describeTaken(users, user, groups)
 
   async function handleSubmit(event) {
     event.preventDefault()

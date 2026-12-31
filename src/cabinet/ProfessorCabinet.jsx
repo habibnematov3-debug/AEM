@@ -58,7 +58,7 @@ function ProfessorCabinet({ teacherName, tab: linkedTab, onChangeTab, surveyId, 
         ) : null}
       </div>
 
-      {tab === 'lessons' ? <WeekView timetables={timetables} selection={selection} changes={changes} onOpenLesson={setLesson} /> : null}
+      {tab === 'lessons' ? <WeekView timetables={timetables} selection={selection} changes={changes} onOpenLesson={setLesson} hasToday /> : null}
       {tab === 'tasks' ? <TaskList tasks={shown} isOwn renderActions={renderActions} /> : null}
       {tab === 'files' ? <MaterialList materials={shown} isOwn renderActions={renderActions} /> : null}
       {tab === 'surveys' ? (

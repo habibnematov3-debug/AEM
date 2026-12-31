@@ -40,7 +40,7 @@ export const surveyTemplates = {
       questions: [
         ['rating', 'How comfortable do you feel in the group?'],
         ['many', 'What makes studying harder?', ['Subjects', 'Language', 'The way here', 'Work', 'Money', 'Nothing']],
-        ['text', 'What would you like to tell your curator?'],
+        ['text', 'What would you like to tell your tutor?'],
       ],
     },
   ],
@@ -83,7 +83,7 @@ export const surveyTemplates = {
       questions: [
         ['rating', 'Насколько вам комфортно в группе?'],
         ['many', 'Что мешает учиться?', ['Предметы', 'Язык', 'Дорога', 'Работа', 'Деньги', 'Ничего']],
-        ['text', 'Что вы хотели бы сказать куратору?'],
+        ['text', 'Что вы хотели бы сказать тьютору?'],
       ],
     },
   ],
@@ -126,7 +126,7 @@ export const surveyTemplates = {
       questions: [
         ['rating', 'Guruhda o‘zingizni qanchalik qulay his qilasiz?'],
         ['many', 'O‘qishga nima xalaqit beryapti?', ['Fanlar', 'Til', 'Yo‘l', 'Ish', 'Pul', 'Hech narsa']],
-        ['text', 'Kuratoringizga nima demoqchisiz?'],
+        ['text', 'Tutoringizga nima demoqchisiz?'],
       ],
     },
   ],

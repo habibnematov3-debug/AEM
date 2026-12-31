@@ -21,6 +21,7 @@ const KNOWN = [
   'teacher_removed',
   'curator_assigned',
   'curator_removed',
+  'curator_rejected',
   'survey_sent',
   'survey_deleted',
 ]

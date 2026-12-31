@@ -7,26 +7,44 @@ import { useTimetables } from '../hooks/useTimetable'
 import { useI18n } from '../i18n/LanguageContext'
 import { getErrorText } from '../utils/cabinet'
 import { getGroups, getTeachers } from '../utils/timetable'
+import GroupStepLoad from './GroupStepLoad'
+import TutorChoice from './TutorChoice'
 import '../styles/events-wall.css'
 import '../styles/timetable.css'
 import '../styles/group-step.css'
 
+const CHOICES = { student: 'groupStep.iStudy', teacher: 'groupStep.iTeach', tutor: 'groupStep.iTutor' }
+
 /**
  * Asks for the study group: once after signing up, and again from the profile.
- * A professor picks their own name instead and waits for an administrator.
+ * A professor picks their own name instead and a tutor picks groups; both wait
+ * for an administrator. `start` "tutor" is for tutors who change their groups.
  */
-function GroupStep({ teacherName, onChangeLanguage, onTeacher, ...props }) {
+function GroupStep({ user, start, onChangeLanguage, onAsked, ...props }) {
   const { t } = useI18n()
+  const { teacherName, isTeacher, curatorGroups = [], tutorRequest = [], telegram = '' } = user
+  const waiting = [isTeacher ? '' : teacherName, tutorRequest.join(', ')].filter(Boolean)
   // Somebody who asked and closed the page without continuing sees the answer again.
-  const [mode, setMode] = useState(teacherName && !props.onBack ? 'sent' : 'student')
+  const [mode, setMode] = useState(waiting.length && !props.onBack ? 'sent' : start)
+  const choices = Object.keys(CHOICES).filter(
+    (value) => value === 'student' || (value === 'teacher' ? !teacherName : !curatorGroups.length && !tutorRequest.length),
+  )
 
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [mode])
 
+  function handleSent(person) {
+    // A new Telegram name alone needs nobody's answer.
+    const isWaiting = mode === 'teacher' || person.tutorRequest.length > 0
+    if (isWaiting) setMode('sent')
+    onAsked(person)
+    if (!isWaiting) props.onBack?.()
+  }
+
   return (
     <div className="group-step">
-      <PageSEO title={t('groupStep.title')} description={t('timetable.description')} path="/timetable" noindex />
+      <PageSEO title={t(mode === 'tutor' ? 'groupStep.tutorTitle' : 'groupStep.title')} description={t('timetable.description')} path="/timetable" noindex />
       <header className="group-step__head">
         <img src="/logo.png" alt="AEM" width="44" height="44" />
         <LanguageSelect onChange={onChangeLanguage} />
@@ -35,55 +53,40 @@ function GroupStep({ teacherName, onChangeLanguage, onTeacher, ...props }) {
       {mode === 'sent' ? (
         <section className="group-step__sent">
           <h1>{t('groupStep.teacherSent')}</h1>
-          <p>{t('groupStep.teacherSentHelp')}</p>
-          <strong>{teacherName}</strong>
+          <p>{t(curatorGroups.length ? 'groupStep.tutorChangeSentHelp' : 'groupStep.teacherSentHelp')}</p>
+          {waiting.map((text) => (
+            <strong key={text}>{text}</strong>
+          ))}
           <button type="button" className="button button--primary" onClick={() => (props.onBack ? props.onBack() : props.onSave(null))}>
             {t('groupStep.submit')}
           </button>
         </section>
       ) : (
         <>
-          {teacherName ? null : (
+          {start === 'student' && choices.length > 1 ? (
             <div className="segmented group-step__who">
-              {['student', 'teacher'].map((value) => (
+              {choices.map((value) => (
                 <button key={value} type="button" aria-pressed={mode === value} onClick={() => setMode(value)}>
-                  {t(value === 'student' ? 'groupStep.iStudy' : 'groupStep.iTeach')}
+                  {t(CHOICES[value])}
                 </button>
               ))}
             </div>
-          )}
+          ) : null}
           {mode === 'teacher' ? (
-            <TeacherChoice
+            <TeacherChoice onBack={props.onBack} onSent={handleSent} />
+          ) : mode === 'tutor' ? (
+            <TutorChoice
+              curatorGroups={curatorGroups}
+              tutorRequest={tutorRequest}
+              telegram={telegram}
               onBack={props.onBack}
-              onSent={(user) => {
-                setMode('sent')
-                onTeacher(user)
-              }}
+              onSent={handleSent}
             />
           ) : (
             <GroupChoice {...props} />
           )}
         </>
       )}
-    </div>
-  )
-}
-
-function LoadState({ hasFailed, retry }) {
-  const { t } = useI18n()
-  if (!hasFailed) {
-    return (
-      <div className="tt-loading" role="status">
-        {t('common.loadingPage')}
-      </div>
-    )
-  }
-  return (
-    <div className="group-step__failed" role="alert">
-      <p>{t('groupStep.failed')}</p>
-      <button type="button" className="button button--outline button--small" onClick={retry}>
-        {t('common.retry')}
-      </button>
     </div>
   )
 }
@@ -150,7 +153,7 @@ function TeacherChoice({ onSent, onBack }) {
           </div>
         </>
       ) : (
-        <LoadState hasFailed={hasFailed} retry={retry} />
+        <GroupStepLoad hasFailed={hasFailed} retry={retry} />
       )}
       <div className="group-step__bar">
         {problem ? (
@@ -217,7 +220,7 @@ function GroupChoice({ group, onSave, onLater, onBack }) {
       </div>
 
       {!timetables ? (
-        <LoadState hasFailed={hasFailed} retry={retry} />
+        <GroupStepLoad hasFailed={hasFailed} retry={retry} />
       ) : (
         <>
           <div className="tt-finder__tools">

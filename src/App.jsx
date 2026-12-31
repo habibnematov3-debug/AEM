@@ -18,6 +18,7 @@ import {
   markNotificationRead,
   participateInEvent,
   requestTeacher,
+  requestTutor,
   saveStudyGroup,
   signInUser,
   signInWithGoogleCredential,
@@ -170,7 +171,8 @@ function App() {
   const [eventsReloadKey, setEventsReloadKey] = useState(0)
   const [guestLanguage, setGuestLanguage] = useState(getStoredLanguageCode)
   const [isGroupPostponed, setIsGroupPostponed] = useState(false)
-  const [isChangingGroup, setIsChangingGroup] = useState(false)
+  // Opened from the profile: '', 'student' or 'tutor'.
+  const [changingGroup, setChangingGroup] = useState('')
   // Goes up when the server has saved a new group.
   const [groupVersion, setGroupVersion] = useState(0)
   const eventsLoading = Boolean(eventsScope) && loadedScope !== eventsScope
@@ -423,11 +425,15 @@ function App() {
   /** `group` null means the person has no study group. */
   function handleSaveGroup(group) {
     const study = { studyGroup: group?.name ?? '', studyParts: group?.parts ?? [] }
-    setIsChangingGroup(false)
-    setCurrentUser((user) => (user ? { ...user, ...study } : user))
+    setChangingGroup('')
+    setCurrentUser((user) => (user ? { ...user, ...study, tutor: user.studyGroup === study.studyGroup ? user.tutor : null } : user))
     // If this fails, the next visit asks again.
     saveStudyGroup(study)
-      .then(() => setGroupVersion((version) => version + 1))
+      .then(({ studyGroup: savedGroup, tutor }) => {
+        setGroupVersion((version) => version + 1)
+        // Another group has another tutor.
+        setCurrentUser((user) => (user?.studyGroup === savedGroup ? { ...user, tutor } : user))
+      })
       .catch(() => {})
   }
 
@@ -542,20 +548,22 @@ function App() {
   const isGroupMissing =
     currentUser?.studyGroup === null &&
     currentUser.role !== 'admin' &&
+    !hasCabinet(currentUser) &&
     !isGroupPostponed &&
     !location.pathname.includes('/check-in')
-  if (currentUser && (isGroupMissing || isChangingGroup)) {
+  if (currentUser && (isGroupMissing || changingGroup)) {
     return (
       <LanguageProvider languageCode={activeLanguageCode}>
         <main id="main-content" tabIndex={-1}>
           <Suspense fallback={<LoadingCard />}>
             <GroupStep
               group={getMyGroup()}
-              teacherName={currentUser.teacherName}
-              onTeacher={setCurrentUser}
+              user={currentUser}
+              start={changingGroup || 'student'}
+              onAsked={setCurrentUser}
               onSave={handleSaveGroup}
               onLater={isGroupMissing ? () => setIsGroupPostponed(true) : undefined}
-              onBack={isGroupMissing ? undefined : () => setIsChangingGroup(false)}
+              onBack={isGroupMissing ? undefined : () => setChangingGroup('')}
               onChangeLanguage={handleChangeLanguage}
             />
           </Suspense>
@@ -617,7 +625,7 @@ function App() {
                 }
               />
               <Route path="/campus" element={<CampusPage events={pageEvents} />} />
-              <Route path="/timetable" element={<TimetablePage events={pageEvents} isSignedIn={Boolean(currentUser)} groupVersion={groupVersion} />} />
+              <Route path="/timetable" element={<TimetablePage events={pageEvents} isSignedIn={Boolean(currentUser)} groupVersion={groupVersion} tutor={currentUser?.tutor} />} />
               <Route
                 path="/cabinet"
                 element={
@@ -688,8 +696,10 @@ function App() {
                       currentUser={currentUser}
                       waitingSurveysCount={mySurveys.waiting.length}
                       onUpdateProfile={handleProfileUpdate}
-                      onChangeGroup={() => setIsChangingGroup(true)}
+                      onChangeGroup={() => setChangingGroup('student')}
+                      onChangeTutorGroups={() => setChangingGroup('tutor')}
                       onWithdrawTeacher={() => requestTeacher('').then(setCurrentUser)}
+                      onWithdrawTutor={() => requestTutor({ groups: [] }).then(setCurrentUser)}
                       onLogout={handleLogout}
                     />
                   </RequireAuth>
@@ -712,7 +722,7 @@ function App() {
                       version={groupVersion}
                       waiting={mySurveys.waiting}
                       onAnswered={mySurveys.reload}
-                      onChooseGroup={() => setIsChangingGroup(true)}
+                      onChooseGroup={() => setChangingGroup('student')}
                     />
                   </RequireAuth>
                 }

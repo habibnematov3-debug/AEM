@@ -31,6 +31,11 @@ class AEMUser(models.Model):
     # confirms it, this is only what the person says about themself.
     teacher_name = models.CharField(max_length=120, blank=True, default='')
     teacher_confirmed_at = models.DateTimeField(blank=True, null=True)
+    # The groups the person says they are the tutor of. Empty: nothing waits for
+    # a super admin. The groups they really have are in GroupCurator.
+    tutor_request = models.JSONField(default=list, blank=True)
+    # A tutor's Telegram name without the @, shown only to the tutor's own groups.
+    telegram = models.CharField(max_length=32, blank=True, default='')
     # When someone proved they can read this mailbox (Google, or an emailed code).
     # Empty only for password accounts made before codes existed.
     email_verified_at = models.DateTimeField(blank=True, null=True)
@@ -400,6 +405,7 @@ class AdminAuditLog(models.Model):
         TEACHER_REMOVED = 'teacher_removed', 'Teacher Removed'
         CURATOR_ASSIGNED = 'curator_assigned', 'Curator Assigned'
         CURATOR_REMOVED = 'curator_removed', 'Curator Removed'
+        CURATOR_REJECTED = 'curator_rejected', 'Curator Rejected'
         SURVEY_SENT = 'survey_sent', 'Survey Sent'
         SURVEY_DELETED = 'survey_deleted', 'Survey Deleted'
 
@@ -423,7 +429,7 @@ class AdminAuditLog(models.Model):
 
 
 class GroupCurator(models.Model):
-    """Who looks after a study group. A group has one curator; a curator may have several groups."""
+    """Who looks after a study group: its "tutor" on the site. A group has one, a tutor may have several groups."""
 
     group_name = models.CharField(max_length=40, primary_key=True)
     user = models.ForeignKey(

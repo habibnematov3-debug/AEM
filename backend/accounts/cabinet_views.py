@@ -35,6 +35,12 @@ class CabinetAPIView(APIView):
     def get_data(self):
         return self.request.data if isinstance(self.request.data, dict) else {}
 
+    @staticmethod
+    def get_names(data, key):
+        if not isinstance(data.get(key), list):
+            raise CabinetError('invalid', f'{key} must be a list.')
+        return data[key]
+
 
 class CabinetHomeAPIView(CabinetAPIView):
     """What a professor or a curator sent, and how many students each group has."""
@@ -60,6 +66,18 @@ class CabinetTeacherAPIView(CabinetAPIView):
 
     def put(self, request):
         cabinet.request_teacher(self.user, str(self.get_data().get('name') or '').strip())
+        return Response({'user': CurrentUserSerializer(self.user).data})
+
+
+class CabinetTutorAPIView(CabinetAPIView):
+    """"I am the tutor of these groups": waits for a super admin. No groups take it back."""
+
+    def get(self, request):
+        return Response({'taken': cabinet.get_taken_groups(self.user)})
+
+    def put(self, request):
+        data = self.get_data()
+        cabinet.request_tutor(self.user, self.get_names(data, 'groups'), data.get('telegram'))
         return Response({'user': CurrentUserSerializer(self.user).data})
 
 
@@ -171,12 +189,20 @@ class AdminUserCabinetAPIView(CabinetAPIView):
             result = cabinet.set_teacher(person, name)
             if result:
                 log(AdminAuditLog.Actions(result), teacher=name or old_name)
-        if 'curator_groups' in data:
-            if not isinstance(data['curator_groups'], list):
-                raise CabinetError('invalid', 'curator_groups must be a list.')
-            added, removed = cabinet.set_curator_groups(person, data['curator_groups'])
+
+        def log_groups(added, removed):
             if added:
                 log(AdminAuditLog.Actions.CURATOR_ASSIGNED, groups=', '.join(added))
             if removed:
                 log(AdminAuditLog.Actions.CURATOR_REMOVED, groups=', '.join(removed))
+
+        if 'curator_groups' in data:
+            log_groups(*cabinet.set_curator_groups(person, self.get_names(data, 'curator_groups')))
+        # The answer to what the person asked for: some of those groups, or none.
+        if 'tutor_groups' in data:
+            asked = ', '.join(person.tutor_request)
+            added, removed = cabinet.answer_tutor(person, self.get_names(data, 'tutor_groups'))
+            log_groups(added, removed)
+            if not added and not removed:
+                log(AdminAuditLog.Actions.CURATOR_REJECTED, groups=asked)
         return Response({'user': AdminUserSerializer(person).data})

@@ -44,19 +44,19 @@ _TEXTS = {
         'uz': ('Dars jadval bo‘yicha o‘tadi: {subject}', '{when}. {author}.'),
     },
     'message': {
-        'en': ('From your curator: {title}', '{body}'),
-        'ru': ('От куратора: {title}', '{body}'),
-        'uz': ('Kuratordan: {title}', '{body}'),
+        'en': ('From your tutor: {title}', '{body}'),
+        'ru': ('От тьютора: {title}', '{body}'),
+        'uz': ('Tutordan: {title}', '{body}'),
     },
     'invitation': {
-        'en': ('Your curator invites you: {title}', '{when}, {place}. {body}'),
-        'ru': ('Куратор приглашает: {title}', '{when}, {place}. {body}'),
-        'uz': ('Kurator taklif qildi: {title}', '{when}, {place}. {body}'),
+        'en': ('Your tutor invites you: {title}', '{when}, {place}. {body}'),
+        'ru': ('Тьютор приглашает: {title}', '{when}, {place}. {body}'),
+        'uz': ('Tutor taklif qildi: {title}', '{when}, {place}. {body}'),
     },
     'left_group': {
-        'en': ('Choose your group again', 'The curator of {group} removed you from the group list.'),
-        'ru': ('Выберите группу заново', 'Куратор группы {group} убрал вас из списка.'),
-        'uz': ('Guruhingizni qayta tanlang', '{group} kuratori sizni guruh ro‘yxatidan chiqardi.'),
+        'en': ('Choose your group again', 'The tutor of {group} removed you from the group list.'),
+        'ru': ('Выберите группу заново', 'Тьютор группы {group} убрал вас из списка.'),
+        'uz': ('Guruhingizni qayta tanlang', '{group} tutori sizni guruh ro‘yxatidan chiqardi.'),
     },
     'teacher_confirmed': {
         'en': ('Your professor cabinet is open', 'You can now give homework, upload files and change lessons.'),
@@ -74,9 +74,19 @@ _TEXTS = {
         'uz': ('Professor kabinetingiz yopildi', 'Xato bo‘lsa, administratsiyaga murojaat qiling.'),
     },
     'curator_assigned': {
-        'en': ('You are now a curator', 'Your groups: {groups}.'),
-        'ru': ('Вы теперь куратор', 'Ваши группы: {groups}.'),
-        'uz': ('Siz kurator bo‘ldingiz', 'Guruhlaringiz: {groups}.'),
+        'en': ('Your tutor workspace is open', 'Your groups: {groups}.'),
+        'ru': ('Кабинет тьютора открыт', 'Ваши группы: {groups}.'),
+        'uz': ('Tutor kabinetingiz ochildi', 'Guruhlaringiz: {groups}.'),
+    },
+    'curator_changed': {
+        'en': ('Your groups have changed', 'Your groups now: {groups}.'),
+        'ru': ('Список ваших групп изменён', 'Ваши группы теперь: {groups}.'),
+        'uz': ('Guruhlaringiz o‘zgardi', 'Endi guruhlaringiz: {groups}.'),
+    },
+    'curator_rejected': {
+        'en': ('Your tutor request was declined', 'If this is a mistake, contact the administration.'),
+        'ru': ('Запрос тьютора отклонён', 'Если это ошибка, обратитесь в администрацию.'),
+        'uz': ('Tutorlik so‘rovingiz tasdiqlanmadi', 'Xato bo‘lsa, administratsiyaga murojaat qiling.'),
     },
     'survey_new': {
         'en': ('New survey: {title}', '{author}. {questions}, open until {due}.'),

@@ -32,6 +32,8 @@ CABINET_SCHEMA_STATEMENTS = (
     'ALTER TABLE users ADD COLUMN IF NOT EXISTS group_confirmed_at TIMESTAMPTZ NULL',
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS teacher_name VARCHAR(120) NOT NULL DEFAULT ''",
     'ALTER TABLE users ADD COLUMN IF NOT EXISTS teacher_confirmed_at TIMESTAMPTZ NULL',
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS tutor_request JSONB NOT NULL DEFAULT '[]'",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS telegram VARCHAR(32) NOT NULL DEFAULT ''",
     # Two people cannot both be the same professor.
     (
         'CREATE UNIQUE INDEX IF NOT EXISTS uq_users_confirmed_teacher '

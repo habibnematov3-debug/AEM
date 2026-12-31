@@ -124,7 +124,12 @@ function normalizeUser(rawUser) {
     // The professor's name in the timetable; `isTeacher` after it is confirmed.
     teacherName: rawUser.teacher_name ?? '',
     isTeacher: rawUser.is_teacher ?? false,
+    // The groups they are the tutor of, and those they have asked for.
     curatorGroups: rawUser.curator_groups ?? [],
+    tutorRequest: rawUser.tutor_request ?? [],
+    telegram: rawUser.telegram ?? '',
+    // Who looks after their own study group: { name, telegram }.
+    tutor: rawUser.tutor ?? null,
     isActive: rawUser.is_active ?? true,
     createdAt: rawUser.created_at ?? null,
     settings: {
@@ -219,6 +224,7 @@ function normalizeAdminUser(rawUser) {
     teacherName: rawUser.teacher_name ?? '',
     isTeacher: rawUser.is_teacher ?? false,
     curatorGroups: rawUser.curator_groups ?? [],
+    tutorRequest: rawUser.tutor_request ?? [],
     isActive: rawUser.is_active ?? true,
     isOnline: rawUser.is_online ?? false,
     lastSeenAt: rawUser.last_seen_at ?? null,
@@ -614,12 +620,28 @@ export async function saveStudyGroup({ studyGroup, studyParts }) {
     method: 'PATCH',
     body: JSON.stringify({ study_group: studyGroup, study_parts: studyParts }),
   })
-  storeCurrentUser(normalizeUser(payload.user))
+  const user = normalizeUser(payload.user)
+  storeCurrentUser(user)
+  return user
 }
 
 /** "I am this professor"; an empty name takes the request back. */
 export async function requestTeacher(name) {
   const payload = await apiRequest('/api/cabinet/teacher/', { method: 'PUT', body: JSON.stringify({ name }) })
+  const user = normalizeUser(payload.user)
+  storeCurrentUser(user)
+  return user
+}
+
+/** Groups that already have a tutor other than this person. */
+export async function fetchTakenGroups() {
+  const payload = await apiRequest('/api/cabinet/tutor/')
+  return payload.taken ?? []
+}
+
+/** "I am the tutor of these groups"; no groups take the request back. */
+export async function requestTutor({ groups, telegram }) {
+  const payload = await apiRequest('/api/cabinet/tutor/', { method: 'PUT', body: JSON.stringify({ groups, telegram }) })
   const user = normalizeUser(payload.user)
   storeCurrentUser(user)
   return user
@@ -901,7 +923,7 @@ export async function fetchAdminDashboard() {
     activityTimeline: (payload.activity_timeline ?? []).map(normalizeDashboardActivityPoint),
     recentEvents: (payload.recent_events ?? []).map(normalizeEvent),
     recentUsers: (payload.recent_users ?? []).map(normalizeAdminUser),
-    teacherRequests: payload.teacher_requests ?? 0,
+    cabinetRequests: payload.cabinet_requests ?? 0,
     recentParticipations: (payload.recent_participations ?? []).map(normalizeParticipationActivity),
   }
 }

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import { MaterialList, MessageList, TaskList } from '../components/GroupPosts'
+import MyTutor from '../components/MyTutor'
 import PageSEO from '../components/PageSEO'
 import SectionTabs from '../components/SectionTabs'
 import WeekView from '../components/WeekView'
@@ -106,7 +107,7 @@ function GroupSection({ tab, feed }) {
   return <MessageList messages={posts.filter((post) => post.kind === 'message' || post.kind === 'change')} />
 }
 
-function Schedule({ timetables, selection, myGroup, isSignedIn, groupVersion, events, onFind }) {
+function Schedule({ timetables, selection, myGroup, isSignedIn, groupVersion, tutor, events, onFind }) {
   const { t } = useI18n()
   const [searchParams, setSearchParams] = useSearchParams()
   const [visitorParts, setVisitorParts] = useState([])
@@ -158,6 +159,7 @@ function Schedule({ timetables, selection, myGroup, isSignedIn, groupVersion, ev
           </button>
         </div>
       </header>
+      {isMine && tutor ? <MyTutor tutor={tutor} /> : null}
 
       {/* The other sections appear once somebody has sent something to the group. */}
       {feed.posts.length || linkedTab !== 'timetable' ? (
@@ -189,7 +191,7 @@ function Schedule({ timetables, selection, myGroup, isSignedIn, groupVersion, ev
   )
 }
 
-function TimetablePage({ events, isSignedIn, groupVersion }) {
+function TimetablePage({ events, isSignedIn, groupVersion, tutor }) {
   const { t } = useI18n()
   const [searchParams, setSearchParams] = useSearchParams()
   const { timetables, hasFailed, retry } = useTimetables()
@@ -247,6 +249,7 @@ function TimetablePage({ events, isSignedIn, groupVersion }) {
           myGroup={myGroup}
           isSignedIn={isSignedIn}
           groupVersion={groupVersion}
+          tutor={tutor}
           events={events}
           onFind={() => {
             window.scrollTo(0, 0)

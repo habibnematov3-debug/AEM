@@ -403,7 +403,7 @@ class CuratorTests(CabinetTestCase):
     def test_message_to_own_group_only(self):
         post = self.call('POST', 'cabinet/posts/', self.curator, self.message(), 201)['post']
         self.assertEqual(post['author'], 'Curator')
-        self.assertEqual(self.notices(self.student), ['Kuratordan: Meeting'])
+        self.assertEqual(self.notices(self.student), ['Tutordan: Meeting'])
         data = self.message(audience=[{'name': 'M10B'}])
         self.refuse('not_your_group', 'POST', 'cabinet/posts/', self.curator, data, 403)
         self.refuse('not_your_group', 'POST', 'cabinet/posts/', self.teacher, self.message(), 403)
@@ -465,12 +465,12 @@ class AppointmentTests(CabinetTestCase):
         self.refuse('teacher_taken', 'PUT', 'cabinet/teacher/', lee, {'name': 'Karimov A.'})
         user = self.call('PUT', 'cabinet/teacher/', lee, {'name': 'Lee S.'})['user']
         self.assertEqual((user['teacher_name'], user['is_teacher']), ('Lee S.', False))
-        self.assertEqual(self.call('GET', 'admin/dashboard/', self.admin)['teacher_requests'], 1)
+        self.assertEqual(self.call('GET', 'admin/dashboard/', self.admin)['cabinet_requests'], 1)
 
         user = self.appoint(lee, {'teacher_name': 'Lee S.'})['user']
         self.assertTrue(user['is_teacher'])
         self.assertEqual(self.notices(lee), ['Your professor cabinet is open'])
-        self.assertEqual(self.call('GET', 'admin/dashboard/', self.admin)['teacher_requests'], 0)
+        self.assertEqual(self.call('GET', 'admin/dashboard/', self.admin)['cabinet_requests'], 0)
         self.refuse('already_teacher', 'PUT', 'cabinet/teacher/', lee, {'name': ''})
 
         self.appoint(lee, {'teacher_name': ''})
@@ -494,6 +494,85 @@ class AppointmentTests(CabinetTestCase):
         self.assertEqual(self.call('GET', 'auth/me/', self.teacher)['user']['curator_groups'], ['K26A'])
         self.appoint(self.teacher, {'curator_groups': ['NOPE']}, expect=400)
 
+    def ask(self, user, groups, expect=200, **data):
+        return self.call('PUT', 'cabinet/tutor/', user, {'groups': groups, **data}, expect)
+
+    def test_tutor_asks_and_super_admin_confirms(self):
+        new = self.make_user('new@example.com')
+        self.refuse('group_not_found', 'PUT', 'cabinet/tutor/', new, {'groups': ['NOPE']})
+        self.refuse('invalid', 'PUT', 'cabinet/tutor/', new, {'groups': 'K26A'})
+        self.assertEqual(self.call('GET', 'cabinet/tutor/', new)['taken'], ['I40D'])
+        self.assertEqual(self.call('GET', 'cabinet/tutor/', self.curator)['taken'], [])
+        user = self.ask(new, ['M10B', 'K26A', 'I40D'])['user']
+        self.assertEqual((user['tutor_request'], user['curator_groups']), (['I40D', 'K26A', 'M10B'], []))
+        self.assertEqual(self.call('GET', 'admin/dashboard/', self.admin)['cabinet_requests'], 1)
+        # Asking opens nothing.
+        self.refuse('no_cabinet', 'GET', 'cabinet/', new, expect=403)
+        self.refuse('curator_only', 'GET', 'cabinet/groups/K26A/', new, expect=403)
+
+        # The super admin leaves I40D with its tutor.
+        user = self.appoint(new, {'tutor_groups': ['K26A', 'M10B']})['user']
+        self.assertEqual((user['tutor_request'], user['curator_groups']), ([], ['K26A', 'M10B']))
+        self.assertEqual(self.notices(new), ['Your tutor workspace is open'])
+        self.assertEqual(self.call('GET', 'admin/dashboard/', self.admin)['cabinet_requests'], 0)
+        self.call('GET', 'cabinet/groups/K26A/', new)
+        self.call('GET', 'cabinet/groups/I40D/', self.curator)
+        log = AdminAuditLog.objects.get()
+        self.assertEqual((log.action, log.target_details['groups']), ('curator_assigned', 'K26A, M10B'))
+
+    def test_tutor_changes_groups(self):
+        self.ask(self.curator, ['K26A'])
+        # Until the answer everything stays as it was.
+        self.call('GET', 'cabinet/groups/I40D/', self.curator)
+        user = self.appoint(self.curator, {'tutor_groups': ['K26A']})['user']
+        self.assertEqual(user['curator_groups'], ['K26A'])
+        self.assertEqual(self.notices(self.curator), ['Your groups have changed'])
+        # The same groups again are not a request.
+        self.assertEqual(self.ask(self.curator, ['K26A'])['user']['tutor_request'], [])
+
+    def test_tutor_request_is_declined(self):
+        self.ask(self.curator, ['I40D', 'K26A'])
+        user = self.appoint(self.curator, {'tutor_groups': []})['user']
+        self.assertEqual((user['tutor_request'], user['curator_groups']), ([], ['I40D']))
+        self.assertEqual(self.notices(self.curator), ['Your tutor request was declined'])
+        self.assertEqual(AdminAuditLog.objects.get().action, 'curator_rejected')
+
+    def test_answer_fits_the_request(self):
+        new = self.make_user('new@example.com')
+        path = f'admin/users/{new.id}/cabinet/'
+        self.refuse('request_changed', 'PUT', path, self.admin, {'tutor_groups': ['K26A']}, 409)
+        self.ask(new, ['K26A'])
+        self.refuse('request_changed', 'PUT', path, self.admin, {'tutor_groups': ['K26A', 'M10B']}, 409)
+        self.assertEqual(self.ask(new, [])['user']['tutor_request'], [])
+        self.refuse('request_changed', 'PUT', path, self.admin, {'tutor_groups': []}, 409)
+        self.assertEqual(self.notices(new), [])
+        # Groups given by hand answer the request too.
+        self.ask(new, ['K26A'])
+        self.assertEqual(self.appoint(new, {'curator_groups': ['M10B']})['user']['tutor_request'], [])
+        self.appoint(new, {'tutor_groups': ['K26A']}, by=new, expect=403)
+
+    def test_students_see_their_tutor(self):
+        def tutor_of(user):
+            return self.call('GET', 'auth/me/', user)['user']['tutor']
+
+        self.assertEqual(tutor_of(self.student), {'name': 'Curator', 'telegram': ''})
+        self.assertIsNone(tutor_of(self.other_group))
+        self.assertIsNone(tutor_of(self.make_user('none@example.com')))
+        for text in ('@Tutor_1', 'https://t.me/Tutor_1', ' t.me/Tutor_1/ '):
+            self.ask(self.curator, ['I40D'], telegram=text)
+            self.assertEqual(tutor_of(self.student)['telegram'], 'Tutor_1')
+        for text in ('+998901234567', 'https://example.com/tutor', 'a b c d'):
+            self.refuse('telegram_invalid', 'PUT', 'cabinet/tutor/', self.curator, {'groups': ['I40D'], 'telegram': text})
+        # Not sent: stays. Empty: removed.
+        self.ask(self.curator, ['I40D'])
+        self.assertEqual(tutor_of(self.student)['telegram'], 'Tutor_1')
+        self.ask(self.curator, ['I40D'], telegram='')
+        self.assertEqual(tutor_of(self.student)['telegram'], '')
+
+        AEMUser.objects.filter(id=self.curator.id).update(is_active=False)
+        self.assertIsNone(tutor_of(self.student))
+        self.assertEqual(self.call('GET', 'cabinet/tutor/', self.student)['taken'], [])
+
     def test_only_super_admins_appoint(self):
         plain = self.make_user('plain@example.com', role=AEMUser.Roles.ADMIN)
         for user in (plain, self.teacher, self.student):
@@ -510,5 +589,5 @@ class AppointmentTests(CabinetTestCase):
 
 class SignedOutTests(CabinetTestCase):
     def test_sign_in_is_required(self):
-        for path in ('cabinet/', 'cabinet/feed/', 'cabinet/groups/I40D/'):
+        for path in ('cabinet/', 'cabinet/feed/', 'cabinet/groups/I40D/', 'cabinet/tutor/'):
             self.assertEqual(self.client.get(f'/api/{path}').status_code, 401)

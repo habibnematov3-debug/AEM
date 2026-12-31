@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { fetchSurveyPeople, remindSurvey } from '../api/surveyApi'
 import { useI18n } from '../i18n/LanguageContext'
 import { getErrorText } from '../utils/cabinet'
+import { getSurveyUrl } from '../utils/surveys'
 import GroupProgress from './GroupProgress'
 
 /** Every group with its progress, the names behind it and a reminder for those who are left. */
@@ -45,6 +46,18 @@ function Group({ survey, group, canRemind, onChanged, say }) {
     }
   }
 
+  /** A message ready for the group's chat. */
+  async function copyWaiting() {
+    const names = waiting.map((person, index) => `${index + 1}. ${person.name}`)
+    const text = [`${survey.title}. ${t('surveys.staff.waiting')} (${group.group}):`, ...names, '', getSurveyUrl(survey)].join('\n')
+    try {
+      await navigator.clipboard.writeText(text)
+      say(t('surveys.staff.namesCopied'))
+    } catch {
+      window.prompt(t('surveys.staff.copyNames'), text)
+    }
+  }
+
   const waiting = people?.filter((person) => !person.hasAnswered) ?? []
   const done = people?.filter((person) => person.hasAnswered) ?? []
 
@@ -55,7 +68,15 @@ function Group({ survey, group, canRemind, onChanged, say }) {
           <GroupProgress answered={group.answered} asked={group.asked} label={group.group} />
         </summary>
         {hasFailed ? <p className="sv-problem">{t('cabinet.errors.failed')}</p> : null}
-        {waiting.length ? <Names title={t('surveys.staff.waiting')} people={waiting} /> : null}
+        {waiting.length ? (
+          <Names title={t('surveys.staff.waiting')} people={waiting}>
+            {survey.state === 'open' ? (
+              <button type="button" className="sv-link" onClick={copyWaiting}>
+                {t('surveys.staff.copyNames')}
+              </button>
+            ) : null}
+          </Names>
+        ) : null}
         {done.length ? <Names title={t('surveys.staff.answered')} people={done} isQuiet /> : null}
       </details>
       {canRemind && left ? (
@@ -71,11 +92,12 @@ function Group({ survey, group, canRemind, onChanged, say }) {
   )
 }
 
-function Names({ title, people, isQuiet = false }) {
+function Names({ title, people, isQuiet = false, children }) {
   return (
     <div className={isQuiet ? 'sv-names sv-names--quiet' : 'sv-names'}>
       <h4>{title}</h4>
       <p>{people.map((person) => person.name).join(', ')}</p>
+      {children}
     </div>
   )
 }

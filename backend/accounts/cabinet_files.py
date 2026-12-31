@@ -18,8 +18,19 @@ logger = logging.getLogger(__name__)
 
 MAX_FILE_BYTES = 25 * 1024 * 1024
 MAX_FILES_PER_POST = 10
+# What people teach with. Left out on purpose: programs, web pages (they could run
+# scripts) and video, which would soon fill the storage.
 ALLOWED_EXTENSIONS = frozenset(
-    'pdf ppt pptx doc docx xls xlsx csv txt zip rar jpg jpeg png webp'.split(),
+    (
+        'pdf doc docx docm dotx odt rtf txt md pages epub hwp hwpx '
+        'xls xlsx xlsm xlsb xltx ods csv tsv numbers '
+        'ppt pptx pptm pps ppsx odp key '
+        'jpg jpeg png webp gif heic bmp tif tiff '
+        'zip rar 7z '
+        'mp3 m4a wav '
+        'json xml sql py ipynb java c cpp h m mat r sav '
+        'dwg dxf skp psd ai'
+    ).split(),
 )
 LINK_SECONDS = 10 * 60
 
@@ -47,7 +58,7 @@ def path_prefix(user):
 
 def is_own_path(user, path):
     """Only an address `make_path` gave this person; `..` could reach someone else's file."""
-    return bool(re.fullmatch(rf'{path_prefix(user)}[0-9a-f]{{24}}\.[a-z]+', path))
+    return bool(re.fullmatch(rf'{path_prefix(user)}[0-9a-f]{{24}}\.[a-z0-9]+', path))
 
 
 def _storage_request(path, payload, method='POST'):

@@ -10,20 +10,20 @@ const FIRST_TEXTS = 6
  * The results, question by question. `rows` are the single answers and come only
  * to the author; in a named survey each has the person's name.
  */
-function SurveySummary({ questions, summary, rows = [] }) {
+function SurveySummary({ questions, summary, rows = [], averages = {} }) {
   return (
     <ol className="sv-summary">
       {questions.map((question) => (
         <li key={question.id} className="sv-result">
           <h3>{question.text}</h3>
-          <Result question={question} result={summary[question.id]} rows={rows.filter((row) => question.id in row.answers)} />
+          <Result question={question} result={summary[question.id]} rows={rows.filter((row) => question.id in row.answers)} averages={averages[question.id]} />
         </li>
       ))}
     </ol>
   )
 }
 
-function Result({ question, result, rows }) {
+function Result({ question, result, rows, averages }) {
   const { languageCode, t } = useI18n()
   const { answered } = result
   if (!answered) return <p className="sv-quiet">{t('surveys.results.nobody')}</p>
@@ -50,8 +50,7 @@ function Result({ question, result, rows }) {
   }
 
   if (question.type === 'rating') {
-    // Browsers do not know how Uzbek writes decimals, so the comma is set here.
-    const average = String(Math.round(getAverage(result.ratings) * 10) / 10).replace('.', languageCode === 'en' ? '.' : ',')
+    const average = formatAverage(getAverage(result.ratings), languageCode)
     return (
       <>
         <p className="sv-average">{t('surveys.results.average', { value: average })}</p>
@@ -66,6 +65,24 @@ function Result({ question, result, rows }) {
             />
           ))}
         </ul>
+        {averages?.length > 1 ? (
+          <div className="sv-compare">
+            <h4>{t('surveys.results.byGroup')}</h4>
+            <ul className="sv-bars">
+              {averages.map(({ group, average: value, count }) => (
+                <li key={group} className="sv-bars__line">
+                  <span className="sv-bars__label">{group}</span>
+                  <span className="sv-bars__value">
+                    <b>{formatAverage(value, languageCode)}</b> {t('surveys.results.count', { count })}
+                  </span>
+                  <span className="sv-bar" aria-hidden="true">
+                    <i style={{ width: `${(value / 5) * 100}%` }} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
       </>
     )
   }
@@ -73,6 +90,11 @@ function Result({ question, result, rows }) {
   // Students get the number only: somebody's own words are for the author.
   if (!rows.length) return <p className="sv-quiet">{t('surveys.results.count', { count: answered })}</p>
   return <Texts rows={rows} getText={(row) => row.answers[question.id]} />
+}
+
+/** Browsers do not know how Uzbek writes decimals, so the comma is set here. */
+function formatAverage(value, languageCode) {
+  return String(Math.round(value * 10) / 10).replace('.', languageCode === 'en' ? '.' : ',')
 }
 
 function getRatingLabel(question, value) {

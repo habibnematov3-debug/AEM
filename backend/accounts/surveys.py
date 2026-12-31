@@ -182,6 +182,25 @@ def summarize(questions, answers):
     return summary
 
 
+def compare_groups(questions, rows, groups, least=1):
+    """{rating question: the average of each group with at least `least` answers, the lowest first}."""
+    result = {}
+    for question in questions:
+        if question['type'] != 'rating':
+            continue
+        given = defaultdict(list)
+        for row in rows:
+            if row.group_name in groups and question['id'] in row.answers:
+                given[row.group_name].append(row.answers[question['id']])
+        averages = [
+            {'group': name, 'average': round(sum(values) / len(values), 2), 'count': len(values)}
+            for name, values in given.items()
+            if len(values) >= least
+        ]
+        result[question['id']] = sorted(averages, key=lambda item: (item['average'], item['group']))
+    return result
+
+
 # --- Who is asked ------------------------------------------------------------
 
 def _students(survey=None, groups=None):
@@ -463,6 +482,9 @@ def get_results(survey, group=''):
         'count': len(rows),
         'groups': groups if len(groups) > 1 else [],
         'summary': summarize(survey.questions, [row.answers for row in rows]),
+        'averages': {} if group or len(groups) < 2 else compare_groups(
+            survey.questions, rows, groups, MIN_ANSWERS if survey.is_anonymous else 1,
+        ),
         'rows': [
             {'answers': row.answers}
             if survey.is_anonymous

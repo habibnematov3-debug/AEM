@@ -320,6 +320,24 @@ class ResultTests(SurveyTestCase):
         self.assertEqual(self.results(survey, self.admin, 'M10B')['summary']['food']['options'], {'yes': 4, 'no': 1})
         self.staff(survey, self.admin, 'results/?group=K26A', expect=404)
 
+    def test_groups_side_by_side(self):
+        questions = [
+            {'id': 'taste', 'type': 'rating', 'text': 'Taste?', 'required': False, 'low': '', 'high': ''},
+            {'id': 'why', 'type': 'text', 'text': 'Why?', 'required': False},
+        ]
+        survey = self.ask_university(is_anonymous=True, questions=questions)
+        first, second = self.make_students(5), self.make_students(6, 'M10B')
+        for user, rating in [*zip(first, (5, 5, 4, 4, 5)), *zip(second, (1, 2, 3, 2, 2))]:
+            self.answer(survey, user, {'taste': rating})
+        self.answer(survey, second[5], {'why': 'Far'})
+        self.end(survey)
+        self.assertEqual(self.results(survey, self.admin)['averages'], {
+            'taste': [{'group': 'M10B', 'average': 2, 'count': 5}, {'group': 'I40D', 'average': 4.6, 'count': 5}],
+        })
+        self.assertEqual(self.results(survey, self.admin, 'I40D')['averages'], {})
+        rows = list(survey.answers.all())
+        self.assertEqual(surveys.compare_groups(questions, rows[:8], ['I40D', 'M10B'], 5)['taste'][0]['group'], 'I40D')
+
     def test_students_get_numbers_only_and_only_if_they_answered(self):
         survey = self.send()
         for user in (self.student, *self.make_students(4)):

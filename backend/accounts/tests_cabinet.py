@@ -10,6 +10,7 @@ from django.db import IntegrityError, transaction
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
+from . import cabinet_files
 from .auth_tokens import issue_auth_token
 from .core_schema import ensure_core_schema
 from .models import AdminAuditLog, AEMUser, Event, GroupPost, GroupPostFile, Notification, Participation, UserSettings
@@ -333,7 +334,12 @@ class FileTests(CabinetTestCase):
         answer = self.call('POST', 'cabinet/files/', self.teacher, {'name': 'a.PDF', 'size': 5})
         self.assertRegex(answer['path'], rf'^posts/{self.teacher.id}/[0-9a-f]+\.pdf$')
         self.assertTrue(answer['upload_url'].startswith('https://files.example.com/storage/v1/object/upload/sign/group-files/'))
-        self.refuse('file_type', 'POST', 'cabinet/files/', self.teacher, {'name': 'virus.exe', 'size': 5})
+        for name in ('Marks.XLSX', 'marks.xlsm', 'marks.xlsb', 'marks.ods', 'marks.csv', 'data.7z', 'listening.mp3'):
+            path = self.call('POST', 'cabinet/files/', self.teacher, {'name': name, 'size': 5})['path']
+            self.assertTrue(cabinet_files.is_own_path(self.teacher, path), name)
+        for name in ('virus.exe', 'page.html', 'picture.svg', 'marks'):
+            self.refuse('file_type', 'POST', 'cabinet/files/', self.teacher, {'name': name, 'size': 5})
+        self.refuse('file_empty', 'POST', 'cabinet/files/', self.teacher, {'name': 'a.csv', 'size': 0})
         self.refuse('file_size', 'POST', 'cabinet/files/', self.teacher, {'name': 'a.pdf', 'size': 26 * 1024 * 1024})
         self.refuse('no_cabinet', 'POST', 'cabinet/files/', self.student, {'name': 'a.pdf', 'size': 5}, 403)
 

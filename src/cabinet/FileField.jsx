@@ -1,6 +1,5 @@
 import { useId, useState } from 'react'
 
-import { FILE_TYPES } from '../api/cabinetApi'
 import { useI18n } from '../i18n/LanguageContext'
 import { formatSize, getErrorText } from '../utils/cabinet'
 
@@ -29,7 +28,7 @@ function FileField({ upload }) {
               ) : file.state === 'failed' ? (
                 <span className="cab-files__problem" role="alert">
                   {file.error?.payload?.code ? getErrorText(t, file.error) : t('cabinet.form.uploadFailed')}
-                  {['file_size', 'file_type'].includes(file.error?.payload?.code) ? null : (
+                  {['file_size', 'file_type', 'file_empty'].includes(file.error?.payload?.code) ? null : (
                     <button type="button" className="cab-link" onClick={() => upload.retry(file)}>
                       {t('cabinet.form.retry')}
                     </button>
@@ -61,7 +60,6 @@ function FileField({ upload }) {
           id={inputId}
           type="file"
           multiple
-          accept={FILE_TYPES}
           onChange={(event) => {
             upload.add(event.target.files)
             event.target.value = ''

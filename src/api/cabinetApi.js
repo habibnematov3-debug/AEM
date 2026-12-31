@@ -2,7 +2,27 @@
 import { apiRequest } from './aemApi'
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024
-export const FILE_TYPES = '.pdf,.ppt,.pptx,.doc,.docx,.xls,.xlsx,.csv,.txt,.zip,.rar,.jpg,.jpeg,.png,.webp'
+// Phones sometimes hand over a file whose name has no extension.
+const EXTENSIONS = {
+  'application/pdf': 'pdf',
+  'application/msword': 'doc',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+  'application/vnd.ms-excel': 'xls',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+  'application/vnd.ms-powerpoint': 'ppt',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'pptx',
+  'text/csv': 'csv',
+  'text/comma-separated-values': 'csv',
+  'text/plain': 'txt',
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'application/zip': 'zip',
+}
+
+function getFileName(file) {
+  const extension = EXTENSIONS[file.type]
+  return (/\.[a-z0-9]{1,8}$/i.test(file.name) || !extension ? file.name : `${file.name}.${extension}`).slice(-200)
+}
 
 function normalizePost(raw) {
   return {
@@ -72,8 +92,9 @@ function refusal(code) {
 /** Sends one file to storage. Resolves with what `savePost` needs to attach it. */
 export async function uploadFile(file, onProgress) {
   if (file.size > MAX_FILE_BYTES) throw refusal('file_size')
-  if (!FILE_TYPES.split(',').some((type) => file.name.toLowerCase().endsWith(type))) throw refusal('file_type')
-  const name = file.name.slice(-200)
+  if (!file.size) throw refusal('file_empty')
+  // The server knows which types are allowed.
+  const name = getFileName(file)
   const signed = await apiRequest('/api/cabinet/files/', { method: 'POST', body: JSON.stringify({ name, size: file.size }) })
   // fetch() cannot report progress, and a presentation takes a while on a phone.
   await new Promise((resolve, reject) => {

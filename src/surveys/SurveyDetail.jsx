@@ -10,6 +10,7 @@ import { describeAnswer, getClosingText, getDayAfter, getSizeText, getSurveyUrl,
 import GroupProgress from './GroupProgress'
 import SurveyEditor, { QuestionList } from './SurveyEditor'
 import SurveyPeople from './SurveyPeople'
+import SurveyScreen from './SurveyScreen'
 import SurveySummary from './SurveySummary'
 import { useStaffSurvey } from './useStaffSurveys'
 
@@ -142,6 +143,9 @@ function SurveyDetail({ id, role, audience, memberCounts, onChanged, onCopy, onC
                   {t(isEverybodyReminded ? 'surveys.staff.reminded' : 'surveys.staff.remind')}
                 </button>
               ) : null}
+              <button type="button" className="button button--outline" onClick={() => setQuestion('screen')}>
+                {t('surveys.staff.screen')}
+              </button>
               <a className="button button--outline" href={getTelegramUrl(survey, t, languageCode)} target="_blank" rel="noreferrer">
                 {t('surveys.staff.telegram')}
               </a>
@@ -202,6 +206,7 @@ function SurveyDetail({ id, role, audience, memberCounts, onChanged, onCopy, onC
         </section>
       ) : null}
 
+      {question === 'screen' ? <SurveyScreen survey={survey} reload={reload} onClose={() => setQuestion('')} /> : null}
       {question === 'close' ? (
         <FormWindow
           size="md"
@@ -326,7 +331,7 @@ function Results({ survey }) {
           {t('surveys.staff.download')}
         </button>
       </div>
-      <SurveySummary questions={survey.questions} summary={loaded.summary} rows={loaded.rows} />
+      <SurveySummary questions={survey.questions} summary={loaded.summary} rows={loaded.rows} averages={loaded.averages} />
     </section>
   )
 }

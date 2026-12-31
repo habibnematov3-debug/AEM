@@ -94,6 +94,8 @@ class CabinetFileListAPIView(CabinetAPIView):
         name, size = str(self.get_data().get('name') or ''), self.get_data().get('size')
         if not cabinet_files.get_extension(name):
             raise CabinetError('file_type', 'This type of file cannot be added.')
+        if size == 0:
+            raise CabinetError('file_empty', 'The file is empty.')
         if not isinstance(size, int) or not 0 < size <= cabinet_files.MAX_FILE_BYTES:
             raise CabinetError('file_size', 'The file is too large.')
         if not cabinet_files.files_configured():

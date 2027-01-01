@@ -193,6 +193,8 @@
 .cab-window__body { display: grid; align-content: start; gap: 20px; min-height: 0; padding: 4px 24px 24px; overflow-y: auto; overscroll-behavior: contain; }
 .cab-window__body .cab-chips button { background: var(--bg-subtle); box-shadow: none; }
 .cab-window__body .cab-chips button[aria-pressed='true'] { background: var(--accent); }
+.cab-window__body .cab-chips .cab-chips__more { background: none; color: var(--accent); }
+.cab-field__help { margin-top: -4px; color: var(--text-2); font-size: .9rem; }
 .cab-window__foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding: 14px 24px calc(16px + env(safe-area-inset-bottom)); border-top: 1px solid var(--border-subtle); }
 .cab-window__foot p { flex: 1 1 200px; margin: 0; color: var(--text-2); font-weight: 550; }
 .cab-window__foot .cab-window__problem { color: #a92c12; }

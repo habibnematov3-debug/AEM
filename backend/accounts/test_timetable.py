@@ -152,6 +152,31 @@ class TimetableEndpointTests(TestCase):
         self.assertEqual([item['id'] for item in timetables], ['150', '154'])
         self.assertEqual(timetables[0]['to'], '2026-11-19')
 
+    def test_lessons_stay_while_only_exams_are_published(self):
+        older = {**SUMMARY, 'tt_num': '140', 'hidden': True, 'datefrom': '2026-09-01', 'text': 'Fall V1'}
+        lessons = {**SUMMARY, 'hidden': True}
+        exam = {**SUMMARY, 'tt_num': '166', 'datefrom': '2026-12-18', 'text': 'Fall Final exam (18/12 - 25/12/2026)'}
+        draft = {**SUMMARY, 'tt_num': '170', 'hidden': True, 'datefrom': '2027-02-02', 'text': 'Spring V1'}
+        with self.edupage(older, lessons, exam, draft, default='166'):
+            timetables = self.client.get('/api/timetable/').json()['timetables']
+        self.assertEqual([(item['id'], item['is_exam']) for item in timetables], [('154', False), ('166', True)])
+
+    def test_a_midterm_does_not_end_the_lessons_but_finals_do(self):
+        lessons = {**SUMMARY, 'text': 'Spring V3', 'datefrom': '2027-02-03'}
+        midterm = {**SUMMARY, 'tt_num': '171', 'text': 'Spring Midterm (20/4 - 24/4/2027)', 'datefrom': '2027-04-20'}
+        final = {**SUMMARY, 'tt_num': '172', 'text': 'Spring Final exam (20/5 - 26/5/2027)', 'datefrom': '2027-05-20'}
+        with self.edupage(lessons, midterm):
+            timetables = timetable.fetch_timetables()
+        self.assertEqual([(item['to'], item['is_exam']) for item in timetables], [(None, False), ('2027-04-24', True)])
+        with self.edupage(lessons, midterm, final):
+            self.assertEqual(timetable.fetch_timetables()[0]['to'], '2027-05-19')
+
+    def test_the_last_timetable_stays_when_nothing_is_published(self):
+        with self.edupage(SUMMARY):
+            timetable.refresh_timetables()
+        with self.edupage():
+            self.assertEqual([item['id'] for item in timetable.refresh_timetables()], ['154'])
+
     def test_no_timetable_published(self):
         with self.edupage():
             response = self.client.get('/api/timetable/')

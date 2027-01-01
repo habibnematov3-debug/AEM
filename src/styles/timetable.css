@@ -66,6 +66,7 @@
 .tt-tutor .button { flex: none; }
 .tt-tutor strong { color: var(--text); font-size: 1.1rem; font-weight: 650; }
 
+.tt-kinds { justify-self: start; align-self: flex-start; }
 .tt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .tt-bar__week { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-right: auto; }
 .tt-bar__week strong { min-width: 9.5em; font-size: 1.15rem; font-weight: 650; text-align: center; }

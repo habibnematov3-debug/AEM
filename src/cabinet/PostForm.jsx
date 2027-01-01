@@ -15,20 +15,26 @@ const TITLE_HINT = { task: 'cabinet.form.taskTitle', material: 'cabinet.form.fil
 /** "lecture_3.pptx" is a good enough title until the professor writes a better one. */
 const titleFromFile = (name = '') => name.replace(/\.[^.]+$/, '').replaceAll('_', ' ').trim()
 
-function GroupField({ groups, chosen, onChange }) {
+/** Groups that have the subject with this professor; their other groups are one click away. */
+function GroupField({ groups, otherGroups, chosen, onChange }) {
   const { t } = useI18n()
   const names = groups.map(getAudienceName)
-  const isAll = chosen.length === names.length
+  const otherNames = otherGroups.map(getAudienceName)
+  const [showsOthers, setShowsOthers] = useState(false)
+  const hasOther = otherNames.some((name) => chosen.includes(name))
+  const isAll = chosen.length === names.length && !hasOther
+  const canShowOthers = otherNames.length > 0 && !showsOthers && !hasOther
   return (
     <div className="cab-field">
       <span className="cab-field__label">{t('cabinet.form.groups')}</span>
+      {canShowOthers ? <small className="cab-field__help">{t('cabinet.form.groupsHelp')}</small> : null}
       <div className="cab-chips" role="group" aria-label={t('cabinet.form.groups')}>
         {names.length > 1 ? (
           <button type="button" aria-pressed={isAll} onClick={() => onChange(isAll ? [] : names)}>
             {t('cabinet.form.allGroups')}
           </button>
         ) : null}
-        {names.map((name) => {
+        {[...names, ...(showsOthers || hasOther ? otherNames : [])].map((name) => {
           const isOn = chosen.includes(name)
           return (
             <button
@@ -42,6 +48,11 @@ function GroupField({ groups, chosen, onChange }) {
             </button>
           )
         })}
+        {canShowOthers ? (
+          <button type="button" className="cab-chips__more" onClick={() => setShowsOthers(true)}>
+            {t('cabinet.form.otherGroups')}
+          </button>
+        ) : null}
       </div>
     </div>
   )
@@ -57,6 +68,10 @@ function PostForm({ kind, post, teaching, startSubject, startGroups, timetables,
   const section = SECTION[kind]
   const [subject, setSubject] = useState(post?.subject ?? startSubject ?? teaching[0]?.subject ?? '')
   const groups = teaching.find((item) => item.subject === subject)?.groups ?? []
+  const ownNames = groups.map(getAudienceName)
+  const otherGroups = [...new Map(teaching.flatMap((item) => item.groups).map((group) => [getAudienceName(group), group])).values()]
+    .filter((group) => !ownNames.includes(getAudienceName(group)))
+    .sort((a, b) => getAudienceName(a).localeCompare(getAudienceName(b)))
   const getStartGroups = (list) => (list.length === 1 ? list.map(getAudienceName) : [])
   const [chosen, setChosen] = useState(() => (post?.audience ?? startGroups)?.map(getAudienceName) ?? getStartGroups(groups))
   const [title, setTitle] = useState(post?.title ?? '')
@@ -66,7 +81,7 @@ function PostForm({ kind, post, teaching, startSubject, startGroups, timetables,
   const [isDirty, setIsDirty] = useState(false)
   const upload = useFiles(post?.files ?? [])
 
-  const audience = groups.filter((group) => chosen.includes(getAudienceName(group)))
+  const audience = [...groups, ...otherGroups].filter((group) => chosen.includes(getAudienceName(group)))
   const nextLesson = kind === 'task' ? getNextLessonDate(timetables, teacherName, subject, audience) : ''
   const suggestedTitle = kind === 'material' ? titleFromFile(upload.files[0]?.name) : ''
 
@@ -111,7 +126,7 @@ function PostForm({ kind, post, teaching, startSubject, startGroups, timetables,
         </label>
       ) : null}
       {/* A curator with one group has nothing to choose. */}
-      {kind === 'message' && groups.length < 2 ? null : <GroupField groups={groups} chosen={chosen} onChange={edit(setChosen)} />}
+      {kind === 'message' && groups.length < 2 ? null : <GroupField key={subject} groups={groups} otherGroups={otherGroups} chosen={chosen} onChange={edit(setChosen)} />}
       <label className="cab-field">
         <span className="cab-field__label">{t('cabinet.form.title')}</span>
         <input

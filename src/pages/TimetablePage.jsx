@@ -13,7 +13,7 @@ import { useMyGroup, useTimetables } from '../hooks/useTimetable'
 import { useI18n } from '../i18n/LanguageContext'
 import { sortMyTasks } from '../utils/cabinet'
 import { toDateKey } from '../utils/eventTime'
-import { getTimetableOn, setMyGroup } from '../utils/timetable'
+import { areExamsNear, getTimetableOn, setMyGroup, splitExams } from '../utils/timetable'
 import { getMapPath, getRoomBlock } from '../utils/venue'
 import '../styles/events-wall.css'
 import '../styles/timetable.css'
@@ -113,6 +113,8 @@ function Schedule({ timetables, selection, teacherName, myGroup, isSignedIn, gro
   const { t } = useI18n()
   const [searchParams, setSearchParams] = useSearchParams()
   const [visitorParts, setVisitorParts] = useState([])
+  const { lessons, exams } = useMemo(() => splitExams(timetables), [timetables])
+  const [showsExams, setShowsExams] = useState(() => areExamsNear(exams, new Date()))
 
   const isMine = selection.kind === 'group' && selection.name === myGroup?.name
   const parts = isMine ? myGroup.parts : visitorParts
@@ -182,13 +184,27 @@ function Schedule({ timetables, selection, teacherName, myGroup, isSignedIn, gro
       ) : null}
 
       {linkedTab === 'timetable' ? (
-        <WeekView
-          timetables={timetables}
-          selection={{ ...selection, parts }}
-          events={isMine ? events.filter((event) => event.isJoined) : undefined}
-          changes={changes}
-          onPickPart={selection.kind === 'group' ? pickPart : undefined}
-        />
+        <>
+          {exams.length ? (
+            <div className="segmented tt-kinds" role="group" aria-label={t('timetable.title')}>
+              <button type="button" aria-pressed={!showsExams} onClick={() => setShowsExams(false)}>
+                {t('timetable.lessons')}
+              </button>
+              <button type="button" aria-pressed={showsExams} onClick={() => setShowsExams(true)}>
+                {t('timetable.exams')}
+              </button>
+            </div>
+          ) : null}
+          <WeekView
+            key={showsExams ? 'exams' : 'lessons'}
+            timetables={showsExams ? exams : lessons}
+            overText={showsExams ? t('timetable.examsOver') : undefined}
+            selection={{ ...selection, parts }}
+            events={isMine ? events.filter((event) => event.isJoined) : undefined}
+            changes={changes}
+            onPickPart={selection.kind === 'group' ? pickPart : undefined}
+          />
+        </>
       ) : (
         <GroupSection tab={linkedTab} feed={feed} />
       )}

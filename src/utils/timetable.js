@@ -96,6 +96,24 @@ export function getTimetableOn(timetables, dateKey) {
   )
 }
 
+/**
+ * Lessons and exams apart. Days of a midterm stay in the lessons as days
+ * without any, because the ordinary timetable goes on after them.
+ */
+export function splitExams(timetables) {
+  const exams = timetables.filter((timetable) => timetable.is_exam)
+  const regular = timetables.filter((timetable) => !timetable.is_exam)
+  if (!exams.length || !regular.length) return { lessons: timetables, exams: [] }
+  const { to } = getCoverage(regular)
+  const breaks = exams.filter((exam) => !to || exam.from <= to).map((exam) => ({ ...exam, lessons: [] }))
+  return { lessons: [...regular, ...breaks], exams }
+}
+
+/** Exams come first from a week before they start until they are over. */
+export function areExamsNear(exams, now) {
+  return exams.some((exam) => toDateKey(addDays(now, 7)) >= exam.from && (!exam.to || toDateKey(now) <= exam.to))
+}
+
 /** The first and the last date any timetable covers; `to` is '' when open. */
 export function getCoverage(timetables) {
   if (!timetables.length) return null

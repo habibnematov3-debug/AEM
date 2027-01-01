@@ -153,6 +153,12 @@ class ProfessorTests(CabinetTestCase):
         self.assertEqual(len(self.feed(self.student)), 1)
         self.assertEqual(self.feed(self.advanced), [])
 
+    def test_homework_for_another_own_group(self):
+        # K26A has Algorithms with this professor, not English.
+        data = self.task(subject='English', audience=[{'name': 'K26A', 'part': ''}])
+        post = self.call('POST', 'cabinet/posts/', self.teacher, data, 201)['post']
+        self.assertEqual(post['audience'], [{'name': 'K26A', 'part': ''}])
+
     def test_only_own_groups_and_subjects(self):
         path = 'cabinet/posts/'
         self.refuse('not_your_group', 'POST', path, self.teacher, self.task(audience=[{'name': 'M10B', 'part': ''}]), 403)

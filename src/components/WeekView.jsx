@@ -297,7 +297,7 @@ function getWeek(timetables, monday, selection, events, changes) {
  * and one day at a time on phones. `changes` are posts about changed lessons;
  * `onOpenLesson` makes every lesson that is not over yet open on a click.
  */
-function WeekView({ timetables, selection, events = NONE, changes = NONE, onPickPart, onOpenLesson }) {
+function WeekView({ timetables, selection, events = NONE, changes = NONE, overText, onPickPart, onOpenLesson }) {
   const { languageCode, t } = useI18n()
   const isPhone = useIsPhone()
   const now = useNow()
@@ -325,7 +325,7 @@ function WeekView({ timetables, selection, events = NONE, changes = NONE, onPick
 
   return (
     <>
-      {isOver ? <p className="tt-notice">{t('timetable.notPublished')}</p> : null}
+      {isOver ? <p className="tt-notice">{overText ?? t('timetable.notPublished')}</p> : null}
       {/* A professor has the lesson that is on on the first page of the cabinet. */}
       {today && !onOpenLesson ? <NowLine items={today.items} nowMinutes={nowMinutes} /> : null}
 

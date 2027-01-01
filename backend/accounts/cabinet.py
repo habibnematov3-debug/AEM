@@ -172,7 +172,10 @@ def _clean_audience(user, data, kind, subject):
     if kind == Kinds.MESSAGE:
         own = {(name, ''): Audience(name, '', []) for name in get_curator_groups(user)}
     else:
-        own = get_teaching(user.teacher_name, load_timetables()).get(subject, {})
+        # Any of the professor's groups: the timetable may not show this subject for
+        # a group yet, but it is a group they teach.
+        teaching = get_teaching(user.teacher_name, load_timetables())
+        own = {key: item for groups in teaching.values() for key, item in groups.items()} if subject in teaching else {}
     if not keys <= own.keys():
         raise CabinetError('not_your_group', 'You can write only to your own groups.', 403)
     return [own[key] for key in sorted(keys)]

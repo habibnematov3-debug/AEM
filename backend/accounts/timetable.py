@@ -47,6 +47,11 @@ def _clean(value):
     return re.sub(r'\s+', ' ', str(value or '')).strip()
 
 
+def is_exam_title(text):
+    """"Fall V5 Final exam V2", "Spring Midterm": exams, not ordinary lessons."""
+    return bool(re.search(r'exam|mid-?\s?term|\bfinals?\b', text or '', re.IGNORECASE))
+
+
 def parse_end_date(text):
     """The last day from "Fall V5 (20/11 - 17/12/2026)" or "20/11/2026-17/12/2026"."""
     match = re.search(r'-\s*(\d{1,2})/(\d{1,2})/(\d{4})\s*\)?\s*$', text or '')
@@ -147,7 +152,7 @@ def normalize_timetable(summary, payload):
         'title': re.sub(r'\s*\([^()]*\)$', '', text),
         'from': summary['datefrom'],
         'to': end.isoformat() if end else None,
-        'is_exam': 'exam' in text.lower(),
+        'is_exam': is_exam_title(text),
         'periods': periods,
         'groups': [
             {'name': name, 'parts': choices.get(name, [])}
@@ -159,16 +164,44 @@ def normalize_timetable(summary, payload):
     }
 
 
+def _pick_summaries(listing):
+    """Published timetables, and always the lessons of the semester.
+
+    During exams the university hides the ordinary timetable. Professors' subjects
+    and groups come from it, so the last one that was in force is kept. Hidden
+    timetables that start later are drafts and stay out.
+    """
+    dated = sorted((row for row in listing['timetables'] if row.get('datefrom')), key=lambda row: row['datefrom'])
+    shown = [row for row in dated if not row.get('hidden') or row['tt_num'] == listing.get('default_num')]
+    shown = shown[-MAX_TIMETABLES:]
+    if shown and all(is_exam_title(row.get('text')) for row in shown):
+        lessons = [
+            row for row in dated if row['datefrom'] < shown[0]['datefrom'] and not is_exam_title(row.get('text'))
+        ]
+        shown = lessons[-1:] + shown
+    return shown
+
+
+def _close_open_ends(timetables):
+    """Without its own last day, a timetable lasts until the next one starts.
+
+    Lessons go on after a midterm, so only new lessons or final exams end them.
+    """
+    for index, current in enumerate(timetables):
+        if current['to'] is not None:
+            continue
+        for following in timetables[index + 1:]:
+            is_midterm = following['is_exam'] and 'final' not in following['title'].lower()
+            if current['is_exam'] or not is_midterm:
+                current['to'] = (date.fromisoformat(following['from']) - timedelta(days=1)).isoformat()
+                break
+
+
 def fetch_timetables():
     today = timezone.localdate()
     school_year = today.year if today.month >= 8 else today.year - 1
     listing = _post('ttviewer.js?__func=getTTViewerData', [None, school_year])['regular']
-    summaries = [
-        row
-        for row in listing['timetables']
-        if row.get('datefrom') and (not row.get('hidden') or row['tt_num'] == listing.get('default_num'))
-    ]
-    summaries = sorted(summaries, key=lambda row: row['datefrom'])[-MAX_TIMETABLES:]
+    summaries = _pick_summaries(listing)
     if not summaries:
         return []
 
@@ -178,16 +211,18 @@ def fetch_timetables():
         )
     timetables = [normalize_timetable(row, payload) for row, payload in zip(summaries, payloads)]
 
-    # Without its own last day, a timetable lasts until the next one starts.
-    for current, following in zip(timetables, timetables[1:]):
-        if current['to'] is None:
-            current['to'] = (date.fromisoformat(following['from']) - timedelta(days=1)).isoformat()
+    _close_open_ends(timetables)
     return timetables
 
 
 def refresh_timetables():
     """Reads EduPage now and keeps the result for every server instance."""
     timetables = fetch_timetables()
+    if not timetables:
+        # Nothing is published between semesters: the last timetables stay.
+        copy = _read_copy()
+        if copy is not None and copy.timetables:
+            timetables = copy.timetables
     cache.set(CACHE_KEY, timetables, CACHE_SECONDS)
     try:
         with transaction.atomic():

@@ -533,6 +533,9 @@ def _build_admin_dashboard_payload(current_user):
         '-id',
     )[:5]
 
+    # Imported here because that module uses this one.
+    from .study_views import count_problems
+
     return {
         'stats': get_admin_dashboard_stats(),
         'activity_timeline': get_admin_activity_timeline(days=14),
@@ -544,6 +547,7 @@ def _build_admin_dashboard_payload(current_user):
         # Plain admins do not see the list of people.
         'recent_users': AdminUserSerializer(recent_users, many=True).data if current_user.has_full_admin_access else [],
         'cabinet_requests': _count_cabinet_requests() if current_user.has_full_admin_access else 0,
+        'timetable_problems': count_problems() if current_user.has_full_admin_access else 0,
         'recent_participations': ParticipationActivitySerializer(
             recent_participations,
             many=True,
@@ -674,7 +678,7 @@ class TimetableAPIView(APIView):
         # The CDN keeps answering with its copy while it asks for a new one.
         return Response(
             {'timetables': timetables},
-            headers={'Cache-Control': 'public, max-age=300, s-maxage=3600, stale-while-revalidate=604800'},
+            headers={'Cache-Control': 'public, max-age=300, s-maxage=300, stale-while-revalidate=604800'},
         )
 
 

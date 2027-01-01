@@ -2,6 +2,7 @@ import { adminText } from './adminText'
 import { cabinetText } from './cabinetText'
 import { eventText } from './eventText'
 import { introText } from './introText'
+import { studyText } from './studyText'
 import { siteText } from './siteText'
 import { surveyText } from './surveyText'
 import { timetableText } from './timetableText'
@@ -1515,7 +1516,7 @@ for (const [lang, text] of Object.entries(eventFormText)) {
   translations[lang].eventForm = { ...(translations[lang].eventForm || {}), ...text }
 }
 
-for (const source of [adminText, eventText, introText, siteText]) {
+for (const source of [adminText, eventText, introText, siteText, studyText]) {
   for (const [lang, sections] of Object.entries(source)) {
     for (const [section, text] of Object.entries(sections)) {
       translations[lang][section] = { ...(translations[lang][section] || {}), ...text }

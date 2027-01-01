@@ -925,8 +925,31 @@ export async function fetchAdminDashboard() {
     recentEvents: (payload.recent_events ?? []).map(normalizeEvent),
     recentUsers: (payload.recent_users ?? []).map(normalizeAdminUser),
     cabinetRequests: payload.cabinet_requests ?? 0,
+    timetableProblems: payload.timetable_problems ?? 0,
     recentParticipations: (payload.recent_participations ?? []).map(normalizeParticipationActivity),
   }
+}
+
+function normalizeStudy({ teachers, groups, sent, timetable }) {
+  return {
+    teachers: teachers.map(({ name, in_timetable: isInTimetable, subjects }) => ({ name, isInTimetable, subjects })),
+    groups,
+    sent,
+    timetable: {
+      fetchedAt: timetable.fetched_at,
+      problems: timetable.problems,
+      items: timetable.items.map(({ is_exam: isExam, ...item }) => ({ ...item, isExam })),
+    },
+  }
+}
+
+/** Professors, groups and the state of the timetable, for super admins. */
+export async function fetchAdminStudy() {
+  return normalizeStudy(await apiRequest('/api/admin/study/'))
+}
+
+export async function refreshAdminTimetable() {
+  return normalizeStudy(await apiRequest('/api/admin/timetable/refresh/', { method: 'POST' }))
 }
 
 export async function fetchAdminEvents({ status = '', query = '' } = {}) {

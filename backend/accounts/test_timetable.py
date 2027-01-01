@@ -139,7 +139,7 @@ class TimetableEndpointTests(TestCase):
             second = self.client.get('/api/timetable/')
         self.assertEqual(first.status_code, 200)
         self.assertEqual(first.json()['timetables'][0]['id'], '154')
-        self.assertIn('s-maxage=3600', first['Cache-Control'])
+        self.assertIn('s-maxage=300', first['Cache-Control'])
         self.assertFalse(first.cookies)
         self.assertEqual(second.json(), first.json())
         self.assertEqual(post.call_count, 2)

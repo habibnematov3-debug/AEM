@@ -10,7 +10,6 @@ import { useAdmin } from './AdminContext'
 import { matchesText } from './adminEvents'
 import CabinetWindow from './CabinetWindow'
 import { Icon, PageHead, SearchField, Tabs } from './parts'
-import TutorlessGroups from './TutorlessGroups'
 import TutorRequest from './TutorRequest'
 
 const FILTERS = {
@@ -152,7 +151,6 @@ function UsersPage() {
           </ul>
         </section>
       ) : null}
-      {users && timetables ? <TutorlessGroups users={users} timetables={timetables} /> : null}
 
       <div className="adm-tools">
         <Tabs

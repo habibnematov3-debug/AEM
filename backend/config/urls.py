@@ -51,6 +51,7 @@ from accounts.cabinet_views import (
     TutorHomeAPIView,
 )
 from accounts.cron_views import process_scheduled_broadcasts_cron, run_surveys_cron, send_event_reminders_cron
+from accounts.study_views import AdminStudyAPIView, AdminTimetableRefreshAPIView
 from accounts.survey_views import (
     StaffSurveyAPIView,
     StaffSurveyCloseAPIView,
@@ -145,6 +146,8 @@ urlpatterns = [
         name='cabinet-group-member',
     ),
     path('api/admin/dashboard/', AdminDashboardAPIView.as_view(), name='admin-dashboard'),
+    path('api/admin/study/', AdminStudyAPIView.as_view(), name='admin-study'),
+    path('api/admin/timetable/refresh/', AdminTimetableRefreshAPIView.as_view(), name='admin-timetable-refresh'),
     path('api/admin/activity/', AdminActivityAPIView.as_view(), name='admin-activity'),
     path('api/admin/events/', AdminEventListAPIView.as_view(), name='admin-events'),
     path('api/admin/reminders/send/', AdminReminderDispatchAPIView.as_view(), name='admin-reminders-send'),

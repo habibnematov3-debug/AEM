@@ -243,6 +243,16 @@ def _read_copy():
         return None
 
 
+def get_fetched_at():
+    """When EduPage last gave us the timetables, or None."""
+    try:
+        with transaction.atomic():
+            return TimetableCopy.objects.filter(id=COPY_ID).values_list('fetched_at', flat=True).first()
+    except DatabaseError:
+        logger.exception('The timetable copy could not be read')
+        return None
+
+
 def get_timetables():
     """Timetables for the site.
 

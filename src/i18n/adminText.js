@@ -3,7 +3,7 @@ export const adminText = {
   en: {
     admin: {
       brand: 'AEM admin',
-      nav: { today: 'Today', events: 'Events', users: 'People', announcements: 'Announcements', history: 'History' },
+      nav: { today: 'Today', events: 'Events', users: 'People', study: 'Studies', announcements: 'Announcements', history: 'History' },
       menu: 'Admin menu',
       openSite: 'Open the site',
       signOut: 'Sign out',
@@ -226,7 +226,7 @@ export const adminText = {
   ru: {
     admin: {
       brand: 'AEM админ',
-      nav: { today: 'Сегодня', events: 'События', users: 'Люди', announcements: 'Объявления', history: 'История' },
+      nav: { today: 'Сегодня', events: 'События', users: 'Люди', study: 'Учёба', announcements: 'Объявления', history: 'История' },
       menu: 'Меню админа',
       openSite: 'Открыть сайт',
       signOut: 'Выйти',
@@ -449,7 +449,7 @@ export const adminText = {
   uz: {
     admin: {
       brand: 'AEM admin',
-      nav: { today: 'Bugun', events: 'Tadbirlar', users: 'Odamlar', announcements: 'E’lonlar', history: 'Tarix' },
+      nav: { today: 'Bugun', events: 'Tadbirlar', users: 'Odamlar', study: 'O‘quv', announcements: 'E’lonlar', history: 'Tarix' },
       menu: 'Admin menyusi',
       openSite: 'Saytni ochish',
       signOut: 'Chiqish',

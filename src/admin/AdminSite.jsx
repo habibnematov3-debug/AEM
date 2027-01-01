@@ -24,6 +24,7 @@ import EventsPage from './EventsPage'
 import HistoryPage from './HistoryPage'
 import { Confirm, Icon } from './parts'
 import RoomHelp from './RoomHelp'
+import StudyPage from './StudyPage'
 import SurveysPage from './SurveysPage'
 import TodayPage from './TodayPage'
 import UsersPage from './UsersPage'
@@ -36,6 +37,7 @@ const PAGES = [
   { to: '/', key: 'today' },
   { to: '/events', key: 'events' },
   { to: '/users', key: 'users', isForSuperAdmins: true },
+  { to: '/study', key: 'study', isForSuperAdmins: true },
   { to: '/surveys', key: 'surveys', isForSuperAdmins: true },
   { to: '/announcements', key: 'announcements', isForSuperAdmins: true },
   { to: '/history', key: 'history', isForSuperAdmins: true },
@@ -248,7 +250,7 @@ function Workspace({ currentUser, onChangeLanguage, onLogout }) {
             <img src="/logo.png" alt="" width="36" height="36" />
             <span>{t('admin.brand')}</span>
           </NavLink>
-          <Navigation pages={pages} counts={{ today: pendingCount, users: dashboard?.cabinetRequests }} />
+          <Navigation pages={pages} counts={{ today: pendingCount, users: dashboard?.cabinetRequests, study: dashboard?.timetableProblems }} />
           <div className="adm-side__foot">
             <a className="adm-nav__link" href={publicSiteUrl} aria-label={t('admin.openSite')} title={t('admin.openSite')}>
               <Icon name="site" />
@@ -278,6 +280,7 @@ function Workspace({ currentUser, onChangeLanguage, onLogout }) {
             {currentUser.isSuperAdmin ? (
               <>
                 <Route path="/users" element={<UsersPage />} />
+                <Route path="/study" element={<StudyPage />} />
                 <Route path="/surveys" element={<SurveysPage />} />
                 <Route path="/announcements" element={<AnnouncementsPage />} />
                 <Route path="/history" element={<HistoryPage />} />

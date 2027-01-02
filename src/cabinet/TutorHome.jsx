@@ -14,8 +14,10 @@ import { applyChanges, getLessonsOn, isLessonOff, parseDateKey, toMinutes } from
 import Todo from './Todo'
 
 const SHORT_LIST = 8
+// With more groups than this, a day is one line that opens on a click.
+const FULL_DAYS = 3
 
-/** Today's lessons of every group. Phones show the nearest one, and the whole day on a tap. */
+/** Today's lessons of every group. Phones and long lists show the nearest one, and the whole day on a tap. */
 function Lessons({ timetables, groups, changes }) {
   const { languageCode, t } = useI18n()
   const isPhone = useIsPhone()
@@ -29,10 +31,13 @@ function Lessons({ timetables, groups, changes }) {
       (a, b) => a.start.localeCompare(b.start),
     ),
   }))
+  const busy = days.filter((day) => day.lessons.length)
+  const free = days.filter((day) => !day.lessons.length).map((day) => day.name)
+  const isShort = isPhone || busy.length > FULL_DAYS
   return (
     <section className="cab-panel home__lessons" data-tour="lessons">
       <h2>{t('cabinet.today.title', { date: formatDisplayDate(now, languageCode, { day: 'numeric', month: 'long' }) })}</h2>
-      {days.map(({ name, lessons }) => {
+      {busy.map(({ name, lessons }) => {
         const day = (
           <ol>
             {lessons.map((lesson) => (
@@ -50,7 +55,7 @@ function Lessons({ timetables, groups, changes }) {
             ))}
           </ol>
         )
-        if (isPhone && lessons.length) {
+        if (isShort) {
           const next = lessons.find((lesson) => !isLessonOff(lesson) && toMinutes(lesson.end) > minutes)
           return (
             <details key={name} className="home-day home-day--short">
@@ -60,7 +65,8 @@ function Lessons({ timetables, groups, changes }) {
                   <p>
                     <strong>{next.subject}</strong>
                     <span>
-                      {isNow(next) ? <em>{t('timetable.now')}</em> : next.start}, {next.rooms.join(', ')}
+                      {isNow(next) ? <em>{t('timetable.now')}</em> : next.start}
+                      {next.rooms.length ? `, ${next.rooms.join(', ')}` : ''}
                     </span>
                   </p>
                 ) : (
@@ -76,10 +82,11 @@ function Lessons({ timetables, groups, changes }) {
             <h3>
               <Link to={`/timetable?${new URLSearchParams({ group: name })}`}>{name}</Link>
             </h3>
-            {lessons.length ? day : <p className="tt-quiet">{t('cabinet.home.noLessons')}</p>}
+            {day}
           </div>
         )
       })}
+      {free.length ? <p className="home-free">{busy.length ? t('cabinet.home.freeGroups', { groups: free.join(', ') }) : t('cabinet.home.noLessons')}</p> : null}
     </section>
   )
 }
@@ -125,10 +132,11 @@ function Student({ student, hasGroup }) {
 }
 
 /** Students with homework not handed in or messages not opened, the worst first. */
-function Students({ students, groups }) {
+function Students({ students, groups, hasPeople }) {
   const { t } = useI18n()
   const [group, setGroup] = useState('')
   const [isAll, setIsAll] = useState(false)
+  const names = groups.filter((name) => students.some((student) => student.group === name))
   const inGroup = students.filter((student) => !group || student.group === group)
   const shown = isAll ? inGroup : inGroup.slice(0, SHORT_LIST)
 
@@ -136,9 +144,9 @@ function Students({ students, groups }) {
     <section className="cab-panel home__students" data-tour="students">
       <div className="cab-panel__head">
         <h2>{t('cabinet.home.students')}</h2>
-        {groups.length > 1 && students.length ? (
+        {names.length > 1 ? (
           <div className="cab-chips" role="group" aria-label={t('cabinet.group.pick')}>
-            {['', ...groups].map((name) => (
+            {['', ...names].map((name) => (
               <button key={name} type="button" aria-pressed={group === name} onClick={() => setGroup(name)}>
                 {name || t('cabinet.home.allGroups')}
               </button>
@@ -153,7 +161,7 @@ function Students({ students, groups }) {
           ))}
         </ul>
       ) : (
-        <p className="home-calm">{t('cabinet.home.allGood')}</p>
+        <p className="home-calm">{t(hasPeople ? 'cabinet.home.allGood' : 'cabinet.home.noStudents')}</p>
       )}
       {inGroup.length > shown.length ? (
         <button type="button" className="cab-link home-more" onClick={() => setIsAll(true)}>
@@ -225,7 +233,7 @@ function TutorHome({ user, isBoth, groups, posts, timetables, onOpenGroup, onOpe
       <div className="home">
         <Todo items={items} />
         <Lessons timetables={timetables} groups={groups} changes={home.changes} />
-        <Students students={home.students} groups={groups} />
+        <Students students={home.students} groups={groups} hasPeople={home.groups.some((group) => group.students)} />
       </div>
       <Intro
         name="tutor"

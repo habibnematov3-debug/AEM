@@ -102,6 +102,8 @@
 .home-day h3 { margin: 0 0 8px; font-size: 1rem; font-weight: 650; }
 .home-day h3 a:hover { color: var(--accent); }
 .home-day p { margin: 0; }
+.home-free { margin: 0; color: var(--text-2); }
+.home-day + .home-free { padding-top: 14px; border-top: 1px solid var(--border-subtle); }
 .home-day ol { display: grid; gap: 10px; }
 .home-day li { display: grid; grid-template-columns: 3.4em minmax(0, 1fr); gap: 0 8px; }
 .home-day time { font-weight: 650; font-variant-numeric: tabular-nums; }
@@ -112,11 +114,11 @@
 .home-day .is-off strong { color: var(--text-2); text-decoration: line-through; }
 /* One line for each group, which opens into the whole day */
 .home-day--short + .home-day--short { padding-top: 4px; }
-.home-day--short summary { display: grid; grid-template-columns: 3.4em minmax(0, 1fr) 20px; align-items: center; gap: 0 8px; min-height: 54px; list-style: none; cursor: pointer; }
+.home-day--short summary { display: grid; grid-template-columns: 4.2em minmax(0, 1fr) 20px; align-items: center; gap: 0 8px; min-height: 54px; list-style: none; cursor: pointer; }
 .home-day--short summary::-webkit-details-marker { display: none; }
 .home-day--short summary::after { content: ''; grid-column: 3; justify-self: center; width: 8px; height: 8px; margin-top: -4px; border: solid var(--text-3); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform var(--duration-fast); }
 .home-day--short[open] summary::after { margin-top: 4px; transform: rotate(225deg); }
-.home-day--short h3 { margin: 0; }
+.home-day--short h3 { margin: 0; white-space: nowrap; }
 .home-day--short p { display: grid; gap: 1px; min-width: 0; color: var(--text-2); font-size: 0.95rem; }
 .home-day--short p strong { overflow: hidden; color: var(--text); font-size: 1rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .home-day--short p em { color: var(--accent); font-style: normal; font-weight: 650; }

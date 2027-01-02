@@ -65,6 +65,7 @@ export const cabinetText = {
       roles: 'Role',
       professor: 'Professor',
       curator: 'Tutor',
+      curatorOf: 'Tutor, groups: {count}',
       today: {
         title: 'Today, {date}',
         next: 'Next lessons: {date}',
@@ -176,6 +177,8 @@ export const cabinetText = {
         unseen: 'Not opened: {count}',
         unseenList: 'Not opened',
         noLessons: 'No lessons today.',
+        freeGroups: 'No lessons: {groups}',
+        noStudents: 'Nobody from your groups has signed up yet.',
       },
       readers: {
         count: '{count} of {total} have opened it',
@@ -422,6 +425,7 @@ export const cabinetText = {
       roles: 'Роль',
       professor: 'Профессор',
       curator: 'Тьютор',
+      curatorOf: 'Тьютор, групп: {count}',
       today: {
         title: 'Сегодня, {date}',
         next: 'Следующие занятия: {date}',
@@ -533,6 +537,8 @@ export const cabinetText = {
         unseen: 'Не открыто: {count}',
         unseenList: 'Не открыто',
         noLessons: 'Сегодня занятий нет.',
+        freeGroups: 'Занятий нет: {groups}',
+        noStudents: 'Студенты ваших групп ещё не зарегистрировались.',
       },
       readers: {
         count: 'Открыли: {count} из {total}',
@@ -779,6 +785,7 @@ export const cabinetText = {
       roles: 'Vazifangiz',
       professor: 'Professor',
       curator: 'Tutor',
+      curatorOf: 'Tutor, guruhlar: {count}',
       today: {
         title: 'Bugun, {date}',
         next: 'Keyingi darslar: {date}',
@@ -890,6 +897,8 @@ export const cabinetText = {
         unseen: 'Ochmagan: {count}',
         unseenList: 'Ochilmagan',
         noLessons: 'Bugun dars yo‘q.',
+        freeGroups: 'Dars yo‘q: {groups}',
+        noStudents: 'Guruhlaringiz talabalari hali ro‘yxatdan o‘tmagan.',
       },
       readers: {
         count: '{total} kishidan {count} nafari ochgan',

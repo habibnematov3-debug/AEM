@@ -102,13 +102,16 @@ function Cabinet({ user, teacherName, curatorGroups, events }) {
   }
 
   const isAboutAll = ['home', 'surveys', null].includes(shared.tab)
+  // A few groups fit a heading; a tutor may have twenty.
+  const hasMany = curatorGroups.length > 3
+  const allGroups = hasMany ? user.name : curatorGroups.join(', ')
 
   return (
     <>
       {/* Phones have the name of the page in the top line, so only the switch between the roles is left here. */}
       <header className={getCabinetPage(searchParams) ? 'tt-head cab-head cab-head--inner' : 'tt-head cab-head'}>
         {/* The first page and surveys are about all of the tutor's groups, the other sections show one. */}
-        <h1 className="in-top-line">{role === 'professor' ? teacherName : isAboutAll ? curatorGroups.join(', ') : groupName}</h1>
+        <h1 className="in-top-line">{role === 'professor' ? teacherName : isAboutAll ? allGroups : groupName}</h1>
         {isBoth ? (
           <div className="segmented tt-head__actions" data-tour="roles" role="group" aria-label={t('cabinet.roles')}>
             {['professor', 'curator'].map((item) => (
@@ -118,7 +121,7 @@ function Cabinet({ user, teacherName, curatorGroups, events }) {
             ))}
           </div>
         ) : (
-          <span className="tt-quiet">{t(`cabinet.${role}`)}</span>
+          <span className="tt-quiet">{role === 'curator' && hasMany ? t('cabinet.curatorOf', { count: curatorGroups.length }) : t(`cabinet.${role}`)}</span>
         )}
       </header>
 

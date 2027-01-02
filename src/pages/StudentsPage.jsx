@@ -10,6 +10,7 @@ import HelloBand from '../components/HelloBand'
 import Intro from '../components/Intro'
 import PageSEO from '../components/PageSEO'
 import { EVENT_CATEGORIES, getCategoryKey, getCategoryName } from '../constants/eventCategories'
+import { useIsPhone } from '../hooks/useIsPhone'
 import { formatDisplayDate } from '../i18n/formatDate'
 import { useI18n } from '../i18n/LanguageContext'
 import { hasCabinet } from '../utils/cabinet'
@@ -27,6 +28,11 @@ const INTRO_STEPS = [
   { key: 'campus', target: inMenu('/campus') },
   { key: 'tickets', target: inMenu('/joined-events') },
   { key: 'profile', target: inMenu('/profile') },
+]
+
+const VIEWS = [
+  { value: '', label: 'wall.viewWall', icon: 'M4 5h6v6H4zM4 14h6v5H4zM13.5 6.5H20M13.5 9.5h4M13.5 15H20M13.5 18h4' },
+  { value: 'calendar', label: 'wall.viewCalendar', icon: 'M4 6.5h16v13H4zM4 10.5h16M8 4v4M16 4v4' },
 ]
 
 const WHEN_OPTIONS = [
@@ -69,6 +75,7 @@ function StudentsPage({
   onParticipateEvent,
 }) {
   const { t } = useI18n()
+  const isPhone = useIsPhone()
   const [searchParams, setSearchParams] = useSearchParams()
   const [recommendedIds, setRecommendedIds] = useState([])
   const userId = currentUser?.id ?? ''
@@ -145,52 +152,76 @@ function StudentsPage({
 
   const cardProps = { currentUser, onJoin: onParticipateEvent, onToggleLike: onToggleEventLike }
 
+  // On phones the two views are icons at the end of the filters.
+  const hasIcons = isPhone && showFilters
+  const viewSwitch = (
+    <div className="segmented" role="group" aria-label={t('wall.viewLabel')}>
+      {VIEWS.map(({ value, label, icon }) => (
+        <button
+          key={label}
+          type="button"
+          aria-pressed={isCalendar === Boolean(value)}
+          aria-label={hasIcons ? t(label) : undefined}
+          onClick={() => setParam('view', value)}
+        >
+          {hasIcons ? (
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d={icon} />
+            </svg>
+          ) : (
+            t(label)
+          )}
+        </button>
+      ))}
+    </div>
+  )
+
   return (
     <div className="wall-page">
       <PageSEO title={t('wall.title')} description={t('wall.seoDescription')} path="/students" />
 
       {currentUser?.id ? <HelloBand currentUser={currentUser} /> : null}
 
-      <div className="wall-page__head">
-        <h1>{t('wall.title')}</h1>
-        <div className="segmented" role="group" aria-label={t('wall.viewLabel')}>
-          <button type="button" aria-pressed={!isCalendar} onClick={() => setParam('view', '')}>
-            {t('wall.viewWall')}
-          </button>
-          <button type="button" aria-pressed={isCalendar} onClick={() => setParam('view', 'calendar')}>
-            {t('wall.viewCalendar')}
-          </button>
+      {isPhone ? (
+        <h1 className="in-top-line">{t('wall.title')}</h1>
+      ) : (
+        <div className="wall-page__head">
+          <h1>{t('wall.title')}</h1>
+          {viewSwitch}
         </div>
-      </div>
+      )}
 
       {nextTicket ? <NextTicket event={nextTicket} /> : null}
 
-      {showFilters ? (
-        <div className="wall-filters">
-          {!isCalendar
-            ? whenOptions.map((option) => (
-                <button key={option.value} type="button" aria-pressed={when === option.value} onClick={() => setParam('when', option.value)}>
-                  {t(option.label)}
-                </button>
-              ))
-            : null}
-          {topics.length > 1 || topic ? (
-            <select
-              aria-label={t('wall.topicLabel')}
-              data-active={Boolean(topic)}
-              value={topic}
-              onChange={(event) => setParam('topic', event.target.value)}
-            >
-              <option value="">{t('wall.topicAll')}</option>
-              {topics.map((value) => (
-                <option key={value} value={value}>
-                  {getCategoryName(value, t)}
-                </option>
-              ))}
-            </select>
-          ) : null}
-        </div>
-      ) : null}
+      <div className="wall-tools">
+        {showFilters ? (
+          <div className="wall-filters">
+            {!isCalendar
+              ? whenOptions.map((option) => (
+                  <button key={option.value} type="button" aria-pressed={when === option.value} onClick={() => setParam('when', option.value)}>
+                    {t(option.label)}
+                  </button>
+                ))
+              : null}
+            {topics.length > 1 || topic ? (
+              <select
+                aria-label={t('wall.topicLabel')}
+                data-active={Boolean(topic)}
+                value={topic}
+                onChange={(event) => setParam('topic', event.target.value)}
+              >
+                <option value="">{t('wall.topicAll')}</option>
+                {topics.map((value) => (
+                  <option key={value} value={value}>
+                    {getCategoryName(value, t)}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+          </div>
+        ) : null}
+        {isPhone ? viewSwitch : null}
+      </div>
 
       {searchValue.trim() ? (
         <p className="wall-page__search">
@@ -236,6 +267,7 @@ function StudentsPage({
                   key={event.id}
                   event={event}
                   eager={index < 4}
+                  isLead={index === 0}
                   {...cardProps}
                 />
               ))}

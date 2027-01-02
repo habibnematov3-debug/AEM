@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react'
 
 import { checkInParticipant, fetchAdminParticipants, removeAdminParticipant } from '../api/aemApi'
+import CardMenu from '../cabinet/CardMenu'
 import { EventArt } from '../components/EventPoster'
+import { useIsPhone } from '../hooks/useIsPhone'
 import { formatDisplayDate } from '../i18n/formatDate'
 import { useI18n } from '../i18n/LanguageContext'
 import { downloadCsv } from '../utils/csv'
@@ -9,7 +11,7 @@ import { getEventLifecycle, toDateKey } from '../utils/eventTime'
 import { publicSiteUrl } from '../utils/site'
 import { useAdmin } from './AdminContext'
 import { getChecks, matchesText } from './adminEvents'
-import { Checks, Icon, SearchField, StatusTag } from './parts'
+import { Checks, Icon, SearchField, SlimButton, StatusTag } from './parts'
 import { useWhenText } from './useWhenText'
 
 const REASONS = ['place', 'details', 'duplicate', 'content']
@@ -17,12 +19,16 @@ const MAX_REASON = 500
 
 function RejectForm({ event, onDone }) {
   const { t } = useI18n()
+  const isPhone = useIsPhone()
   const { reject } = useAdmin()
   const [reason, setReason] = useState('')
   const [isBusy, setIsBusy] = useState(false)
   const fieldRef = useRef(null)
 
-  useEffect(() => fieldRef.current?.focus(), [])
+  // The keyboard of a phone would hide the ready answers.
+  useEffect(() => {
+    if (!isPhone) fieldRef.current.focus()
+  }, [isPhone])
 
   async function handleSubmit(submitEvent) {
     submitEvent.preventDefault()
@@ -69,6 +75,7 @@ function RejectForm({ event, onDone }) {
 
 function People({ event }) {
   const { languageCode, t } = useI18n()
+  const isPhone = useIsPhone()
   const { ask, attempt, reload, say } = useAdmin()
   const [people, setPeople] = useState(null)
   const [hasFailed, setHasFailed] = useState(false)
@@ -141,10 +148,7 @@ function People({ event }) {
     <>
       <div className="adm-people-tools">
         {active.length > 8 ? <SearchField value={query} onChange={setQuery} placeholder={t('admin.people.search')} /> : null}
-        <button type="button" className="adm-button" onClick={handleDownload}>
-          <Icon name="download" />
-          {t('admin.downloadList')}
-        </button>
+        <SlimButton icon="download" label={t('admin.downloadList')} onClick={handleDownload} />
       </div>
       {shown.length ? (
         <ul className="adm-people">
@@ -157,22 +161,26 @@ function People({ event }) {
               <span className="adm-people__side">
                 {canCheckIn && person.status === 'joined' ? (
                   <button type="button" className="adm-button" disabled={busyId === person.id} onClick={() => handleCheckIn(person)}>
-                    {t('admin.people.checkIn')}
+                    {t(isPhone ? 'eventDetails.checkIn' : 'admin.people.checkIn')}
                   </button>
                 ) : (
                   <span className="adm-quiet" title={formatDisplayDate(person.joinedAt, languageCode, { day: 'numeric', month: 'long' })}>
                     {t(`admin.people.${person.status}`)}
                   </span>
                 )}
-                <button
-                  type="button"
-                  className="adm-icon-button"
-                  onClick={() => handleRemove(person)}
-                  aria-label={`${t('admin.people.remove')}: ${person.name}`}
-                  title={t('admin.people.remove')}
-                >
-                  <Icon name="close" />
-                </button>
+                {isPhone ? (
+                  <CardMenu title={person.name} items={[{ label: t('admin.people.remove'), onClick: () => handleRemove(person), isDanger: true }]} />
+                ) : (
+                  <button
+                    type="button"
+                    className="adm-icon-button"
+                    onClick={() => handleRemove(person)}
+                    aria-label={`${t('admin.people.remove')}: ${person.name}`}
+                    title={t('admin.people.remove')}
+                  >
+                    <Icon name="close" />
+                  </button>
+                )}
               </span>
             </li>
           ))}
@@ -191,6 +199,7 @@ function EventDrawer({ event, startMode, onClose, paused }) {
   const titleId = useId()
   const closeRef = useRef(null)
   const panelRef = useRef(null)
+  const isPhone = useIsPhone()
   const { approve, askDelete, editEvent, events, timetables } = useAdmin()
   const [isRejecting, setIsRejecting] = useState(startMode === 'reject')
   const [isBusy, setIsBusy] = useState(false)
@@ -210,6 +219,8 @@ function EventDrawer({ event, startMode, onClose, paused }) {
   useEffect(() => {
     if (paused) return undefined
     function handleKey(keyEvent) {
+      // A menu that is open over the event takes the keys.
+      if (document.querySelector('.modal-shell')) return
       if (keyEvent.key === 'Escape') onClose()
       if (keyEvent.key !== 'Tab') return
       const stops = panelRef.current.querySelectorAll('a[href], button:not(:disabled), input, textarea')
@@ -231,6 +242,16 @@ function EventDrawer({ event, startMode, onClose, paused }) {
     await approve(event)
     setIsBusy(false)
   }
+
+  const status = event.moderationStatus
+  const actions = [
+    status !== 'approved' && { label: t('admin.event.approve'), kind: 'adm-button--primary', onClick: handleApprove },
+    { label: t('admin.event.edit'), kind: '', onClick: () => editEvent(event) },
+    status !== 'rejected' && { label: t('admin.event.reject'), kind: '', onClick: () => setIsRejecting(true) },
+    { label: t('admin.event.delete'), kind: 'adm-button--danger-quiet', isDanger: true, onClick: () => askDelete([event], onClose) },
+  ].filter(Boolean)
+  // On phones the answer to a request is under the thumb; the rest is behind three dots.
+  const main = !isPhone ? actions : status === 'pending' ? [actions[2], actions[0]] : status === 'rejected' ? [actions[1], actions[0]] : [actions[0]]
 
   return (
     <div className="adm-drawer" onClick={onClose}>
@@ -263,29 +284,20 @@ function EventDrawer({ event, startMode, onClose, paused }) {
             <RejectForm event={event} onDone={() => setIsRejecting(false)} />
           ) : (
             <>
-              <div className="adm-actions">
-                {event.moderationStatus !== 'approved' ? (
-                  <button type="button" className="adm-button adm-button--primary" disabled={isBusy} onClick={handleApprove}>
-                    {t('admin.event.approve')}
+              <div className="adm-actions adm-drawer__actions">
+                {isPhone ? <CardMenu title={event.title} items={actions.filter((action) => !main.includes(action))} /> : null}
+                {main.map(({ label, kind, onClick }) => (
+                  <button key={label} type="button" className={`adm-button ${kind}`} disabled={isBusy} onClick={onClick}>
+                    {label}
                   </button>
-                ) : null}
-                <button type="button" className="adm-button" onClick={() => editEvent(event)}>
-                  {t('admin.event.edit')}
-                </button>
-                {event.moderationStatus !== 'rejected' ? (
-                  <button type="button" className="adm-button" onClick={() => setIsRejecting(true)}>
-                    {t('admin.event.reject')}
-                  </button>
-                ) : null}
-                <button type="button" className="adm-button adm-button--danger-quiet" onClick={() => askDelete([event], onClose)}>
-                  {t('admin.event.delete')}
-                </button>
+                ))}
               </div>
-              {peopleCount ? <p className="adm-quiet">{t('admin.event.editNote')}</p> : null}
+              {/* On a phone the button it speaks about is at the bottom of the screen. */}
+              {peopleCount && !isPhone ? <p className="adm-quiet">{t('admin.event.editNote')}</p> : null}
             </>
           )}
 
-          {event.moderationStatus === 'rejected' && event.rejectionReason ? (
+          {status === 'rejected' && event.rejectionReason ? (
             <p className="adm-reason">
               <strong>{t('admin.event.rejectedBecause')}</strong>
               {event.rejectionReason}
@@ -296,7 +308,7 @@ function EventDrawer({ event, startMode, onClose, paused }) {
           <p className="adm-quiet">
             {t('admin.event.organizer')}: {event.creatorName}
           </p>
-          {event.moderationStatus === 'approved' ? (
+          {status === 'approved' ? (
             <a className="adm-link" href={`${publicSiteUrl}/events/${event.id}`} target="_blank" rel="noreferrer">
               {t('admin.event.openOnSite')}
             </a>

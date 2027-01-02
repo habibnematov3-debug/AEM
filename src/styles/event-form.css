@@ -1,0 +1,31 @@
+/* The form of an event. The window around it is the one all cabinet forms have. */
+
+.event-form__row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 20px 16px; }
+.event-form__row--when { grid-template-columns: 1.4fr 1fr 1fr; }
+.event-form .cab-field :is(input[type='date'], select) { width: 100%; min-width: 0; }
+.event-form .cab-field__label small { margin-left: 6px; color: var(--text-2); font-size: 0.92rem; font-weight: 500; }
+.event-form [aria-invalid='true'] { border-color: #a92c12; background-color: var(--red-light); }
+.event-form__error { margin: 0; color: #a92c12; font-size: 0.95rem; font-weight: 550; }
+.event-form__place-help { margin-top: -8px; }
+.event-form__place-help:empty { display: none; }
+.event-form__note { display: grid; gap: 4px; padding: 12px 16px; border-radius: 14px; background: var(--blue-light); }
+.event-form__note--rejected { background: var(--red-light); color: #851530; }
+
+.event-form__picture { display: grid; grid-template-columns: 210px minmax(0, 1fr); align-items: center; gap: 14px 20px; padding: 14px; border-radius: 18px; background: var(--bg-subtle); }
+.event-form__picture .poster__title { font-size: 1.3rem; }
+.event-form__picture .poster__meta { font-size: 0.94rem; }
+.event-form__picture > div:last-child { display: grid; justify-items: start; gap: 6px; }
+.event-form__picture p { margin: 0; color: var(--text-2); font-size: 0.95rem; }
+.event-form__picture .event-form__error { color: #a92c12; }
+.event-form__buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.event-form__buttons .button--outline { background: #fff; }
+
+@media (max-width: 700px) {
+  .event-form__row { gap: 18px 12px; }
+  .event-form__row--when { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .event-form__row--when > :first-child { grid-column: 1 / -1; }
+  /* Only the picture: the rest of the poster is in the fields above. */
+  .event-form__picture { grid-template-columns: 92px minmax(0, 1fr); padding: 12px; }
+  .event-form__picture .poster > :not(.poster__cover),
+  .event-form__picture .poster__date { display: none; }
+}

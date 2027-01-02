@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { useI18n } from '../i18n/LanguageContext'
+import { closeOnBack } from '../utils/closeOnBack'
 import '../styles/intro.css'
 
 const STORAGE_KEY = 'aem-intro-seen'
@@ -33,8 +34,9 @@ const findTarget = (step) =>
 
 function measure(element) {
   const { left, top, right, bottom } = element.getBoundingClientRect()
-  // A long list is shown from its top, so the card still has room.
-  const end = Math.min(bottom, top + window.innerHeight * 0.45)
+  // A long list is shown from its top, so the card still has room above or below it.
+  const room = top - 8 >= CARD_SPACE ? Infinity : Math.max(120, window.innerHeight - CARD_SPACE - GAP - 8 - top)
+  const end = Math.min(bottom, top + Math.min(window.innerHeight * 0.45, room))
   const box = {
     left: Math.max(left - 8, 4),
     top: Math.max(top - 8, 4),
@@ -62,6 +64,9 @@ function Tour({ name, user, steps, onClose }) {
   const dialog = useRef(null)
   const step = steps[index]
   const isLast = index === steps.length - 1
+  const close = useEffectEvent(() => onClose())
+
+  useEffect(() => closeOnBack(() => close()), [])
 
   useEffect(() => {
     const element = dialog.current
@@ -79,7 +84,8 @@ function Tour({ name, user, steps, onClose }) {
     const update = () => setBox(target?.isConnected ? measure(target) : null)
     if (target) {
       const { top, bottom, height } = target.getBoundingClientRect()
-      const isInView = top >= 72 && bottom <= window.innerHeight - 72
+      const hasRoom = top - 8 >= CARD_SPACE || window.innerHeight - bottom >= CARD_SPACE
+      const isInView = top >= 72 && bottom <= window.innerHeight - 72 && hasRoom
       const isFixed = Boolean(target.closest('header, nav, aside'))
       if (!isInView && !isFixed) {
         const wanted = Math.max(90, (window.innerHeight - Math.min(height, window.innerHeight * 0.45)) / 3)

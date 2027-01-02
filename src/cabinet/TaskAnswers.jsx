@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { downloadAnswerFile, fetchAnswers, gradeAnswer } from '../api/cabinetApi'
 import { FileList, PostText } from '../components/GroupPosts'
 import SectionTabs from '../components/SectionTabs'
+import { useIsPhone } from '../hooks/useIsPhone'
 import { formatDisplayDate, formatMoment } from '../i18n/formatDate'
 import { useI18n } from '../i18n/LanguageContext'
 import { countAnswers, getErrorText, refuse } from '../utils/cabinet'
@@ -21,13 +22,15 @@ function readGrade(text) {
   return grade
 }
 
-/** One student's homework with the grade beside it. */
+/** One student's homework with the grade beside it. On phones a comment is written only when it is needed. */
 function AnswerCard({ student, onSave }) {
   const { languageCode, t } = useI18n()
+  const isPhone = useIsPhone()
   const { answer } = student
   const oldGrade = answer.grade === null ? '' : String(answer.grade)
   const [grade, setGrade] = useState(oldGrade)
   const [feedback, setFeedback] = useState(answer.feedback)
+  const [isCommenting, setIsCommenting] = useState(Boolean(answer.feedback))
   const [problem, setProblem] = useState('')
   const [isBusy, setIsBusy] = useState(false)
   const isSame = answer.isChecked && grade.trim() === oldGrade && feedback.trim() === answer.feedback
@@ -64,14 +67,21 @@ function AnswerCard({ student, onSave }) {
           <input type="text" inputMode="numeric" maxLength={3} autoComplete="off" value={grade} onChange={(event) => setGrade(event.target.value)} />
           <span aria-hidden="true">/ 100</span>
         </label>
-        <textarea
-          value={feedback}
-          maxLength={3000}
-          rows={2}
-          aria-label={t('cabinet.answer.comment')}
-          placeholder={t('cabinet.answer.comment')}
-          onChange={(event) => setFeedback(event.target.value)}
-        />
+        {isPhone && !isCommenting ? (
+          <button type="button" className="cab-link check__comment" onClick={() => setIsCommenting(true)}>
+            {t('cabinet.answer.comment')}
+          </button>
+        ) : (
+          <textarea
+            value={feedback}
+            maxLength={3000}
+            rows={2}
+            autoFocus={isPhone && !feedback}
+            aria-label={t('cabinet.answer.comment')}
+            placeholder={t('cabinet.answer.comment')}
+            onChange={(event) => setFeedback(event.target.value)}
+          />
+        )}
         <button type="submit" className="button button--primary button--small" disabled={isBusy || isSame}>
           {t(isBusy ? 'cabinet.sending' : 'cabinet.save')}
         </button>
@@ -107,6 +117,7 @@ function MissingList({ students }) {
 /** Who has handed homework in and who has not, with grades given on the spot. */
 function TaskAnswers({ task, onCounts, onClose, say }) {
   const { languageCode, t } = useI18n()
+  const isPhone = useIsPhone()
   const [students, setStudents] = useState(null)
   const [hasFailed, setHasFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
@@ -158,9 +169,11 @@ function TaskAnswers({ task, onCounts, onClose, say }) {
   return (
     <div className="checks">
       <header className="checks__head">
-        <button type="button" className="cab-link" onClick={onClose}>
-          {t('cabinet.answer.back')}
-        </button>
+        {isPhone ? null : (
+          <button type="button" className="cab-link" onClick={onClose}>
+            {t('cabinet.answer.back')}
+          </button>
+        )}
         <h2>{task.title}</h2>
         <p>{[task.subject, t('cabinet.due.by', { date })].join(', ')}</p>
       </header>

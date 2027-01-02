@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
+import GroupNames from '../components/GroupNames'
 import { MaterialList, MessageList } from '../components/GroupPosts'
 import MyTasks from '../components/MyTasks'
 import MyTutor from '../components/MyTutor'
@@ -10,6 +11,7 @@ import WeekView from '../components/WeekView'
 import { useGroupFeed } from '../hooks/useGroupFeed'
 import { useOwnChanges } from '../hooks/useOwnChanges'
 import { useMyGroup, useTimetables } from '../hooks/useTimetable'
+import { useIsPhone } from '../hooks/useIsPhone'
 import { useI18n } from '../i18n/LanguageContext'
 import { sortMyTasks } from '../utils/cabinet'
 import { toDateKey } from '../utils/eventTime'
@@ -33,7 +35,7 @@ function Finder({ timetable, title, onPick, onBack }) {
     const rows = (names, getKey) => [...new Set(names.map(getKey))].map((key) => names.filter((name) => getKey(name) === key))
     const matching = (names) => names.filter((name) => name.toLowerCase().includes(text) || name.toLowerCase().replaceAll('-', '').includes(text))
     return {
-      group: rows(matching(timetable.groups.map((group) => group.name)), (name) => name[0]),
+      group: matching(timetable.groups.map((group) => group.name)),
       teacher: [matching(timetable.teachers)].filter((row) => row.length),
       room: rows(matching(timetable.rooms.map((room) => room.name)), (name) => getRoomBlock(name)),
     }
@@ -72,17 +74,21 @@ function Finder({ timetable, title, onPick, onBack }) {
       {shownKinds.map((item) => (
         <div key={item} className={`tt-names tt-names--${item}`}>
           {text ? <h2>{t(LIST_TITLES[item])}</h2> : null}
-          {lists[item].map((row) => (
-            <ul key={row[0]}>
-              {row.map((name) => (
-                <li key={name}>
-                  <button type="button" onClick={() => onPick(item, name)}>
-                    {name}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ))}
+          {item === 'group' ? (
+            <GroupNames names={lists.group} onPick={(name) => onPick(item, name)} />
+          ) : (
+            lists[item].map((row) => (
+              <ul key={row[0]}>
+                {row.map((name) => (
+                  <li key={name}>
+                    <button type="button" onClick={() => onPick(item, name)}>
+                      {name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ))
+          )}
         </div>
       ))}
     </section>
@@ -126,6 +132,8 @@ function Schedule({ timetables, selection, teacherName, myGroup, isSignedIn, gro
   const changes = ownChanges ?? feed.posts.filter((post) => post.kind === 'change')
   const homeName = teacherName || myGroup?.name
   const linkedTab = isMine && isSignedIn && GROUP_TABS.includes(searchParams.get('tab')) ? searchParams.get('tab') : 'timetable'
+  // On a phone the tabs come first, and the other sections start right under them.
+  const isPhone = useIsPhone()
   const openTasks = sortMyTasks(feed.posts.filter((post) => post.kind === 'task')).todo.length
 
   function pickPart(choice, part) {
@@ -142,31 +150,37 @@ function Schedule({ timetables, selection, teacherName, myGroup, isSignedIn, gro
 
   return (
     <>
-      <header className="tt-head">
-        <h1>{selection.name}</h1>
-        {seats ? <span className="tt-quiet">{t('timetable.seats', { count: seats })}</span> : null}
-        <div className="tt-head__actions">
-          {selection.kind === 'room' && getRoomBlock(selection.name) ? (
-            <Link to={getMapPath(selection.name)} className="button button--outline button--small">
-              {t('timetable.showIn3d')}
-            </Link>
-          ) : null}
-          {selection.kind === 'group' && !isMine && !teacherName ? (
-            <button type="button" className="button button--primary button--small" onClick={makeMine}>
-              {t('timetable.makeMine')}
-            </button>
-          ) : null}
-          {homeName && !isMine && !isOwnLessons ? (
-            <Link to="/timetable" className="button button--outline button--small">
-              {teacherName ? t('timetable.toMyLessons') : t('timetable.toMine', { name: homeName })}
-            </Link>
-          ) : null}
-          <button type="button" className="button button--outline button--small" onClick={onFind}>
-            {t('timetable.change')}
-          </button>
-        </div>
-      </header>
-      {isMine && tutor ? <MyTutor tutor={tutor} /> : null}
+      {isPhone && linkedTab !== 'timetable' ? (
+        <h1 className="sr-only">{selection.name}</h1>
+      ) : (
+        <>
+          <header className="tt-head">
+            <h1>{selection.name}</h1>
+            {seats ? <span className="tt-quiet">{t('timetable.seats', { count: seats })}</span> : null}
+            <div className="tt-head__actions">
+              {selection.kind === 'room' && getRoomBlock(selection.name) ? (
+                <Link to={getMapPath(selection.name)} className="button button--outline button--small">
+                  {t('timetable.showIn3d')}
+                </Link>
+              ) : null}
+              {selection.kind === 'group' && !isMine && !teacherName ? (
+                <button type="button" className="button button--primary button--small" onClick={makeMine}>
+                  {t('timetable.makeMine')}
+                </button>
+              ) : null}
+              {homeName && !isMine && !isOwnLessons ? (
+                <Link to="/timetable" className="button button--outline button--small">
+                  {teacherName ? t('timetable.toMyLessons') : t('timetable.toMine', { name: homeName })}
+                </Link>
+              ) : null}
+              <button type="button" className="button button--outline button--small" onClick={onFind}>
+                {t('timetable.change')}
+              </button>
+            </div>
+          </header>
+          {isMine && tutor ? <MyTutor tutor={tutor} /> : null}
+        </>
+      )}
 
       {/* The other sections appear once somebody has sent something to the group. */}
       {feed.posts.length || linkedTab !== 'timetable' ? (

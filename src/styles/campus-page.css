@@ -1,6 +1,6 @@
 /* Full-screen 3D campus with the list of events that are on it. */
 
-.campus-page { position: relative; height: calc(100dvh - 68px); overflow: hidden; background: var(--sky); }
+.campus-page { position: relative; height: calc(100dvh - var(--bar)); overflow: hidden; background: var(--sky); }
 .campus-page iframe { display: block; width: 100%; height: 100%; border: 0; }
 
 .campus-page__cover {
@@ -33,8 +33,7 @@
 .campus-events__item--on { box-shadow: 0 0 0 2px var(--accent), var(--shadow-md); }
 
 @media (max-width: 900px) {
-  .campus-page { height: calc(100dvh - 60px); }
-  .app-shell--tabs .campus-page { height: calc(100dvh - 126px - env(safe-area-inset-bottom)); }
+  .app-shell--tabs .campus-page { height: calc(100dvh - var(--bar) - var(--tabs) - env(safe-area-inset-bottom)); }
 
   /* Below the two rows of buttons the campus has on a phone. */
   .campus-events { top: 118px; right: 0; left: 0; display: flex; width: auto; max-height: none; padding: 4px 12px 14px; overflow-x: auto; scrollbar-width: none; }

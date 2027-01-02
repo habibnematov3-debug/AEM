@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { fetchAdminUsers, updateAdminUser } from '../api/aemApi'
 import { saveUserCabinet } from '../api/cabinetApi'
+import CardMenu from '../cabinet/CardMenu'
+import { useIsPhone } from '../hooks/useIsPhone'
 import { formatDisplayDate } from '../i18n/formatDate'
 import { useI18n } from '../i18n/LanguageContext'
 import { getErrorText } from '../utils/cabinet'
@@ -9,7 +11,7 @@ import { downloadCsv } from '../utils/csv'
 import { useAdmin } from './AdminContext'
 import { matchesText } from './adminEvents'
 import CabinetWindow from './CabinetWindow'
-import { Icon, PageHead, SearchField, Tabs } from './parts'
+import { PageHead, SearchField, SlimButton, Tabs } from './parts'
 import TutorRequest from './TutorRequest'
 
 const FILTERS = {
@@ -34,8 +36,32 @@ const ACCESS = {
   superAdmin: { role: 'super_admin', question: 'makeSuperAdmin' },
 }
 
+/** Who it is: photo, name, group, email and the cabinets they have. */
+function Person({ user, tags, children }) {
+  const { t } = useI18n()
+  return (
+    <div className="adm-person">
+      {user.profileImageUrl ? <img src={user.profileImageUrl} alt="" /> : <span aria-hidden="true">{user.name.trim().charAt(0).toUpperCase() || '?'}</span>}
+      <div>
+        <strong>{user.name}</strong> {user.studyGroup ? <span className="adm-tag">{user.studyGroup}</span> : null} {tags}
+        <span className="adm-quiet">{user.email}</span>
+        {user.isTeacher ? (
+          <span className="adm-quiet">
+            {t('admin.users.tagTeacher')}: {user.teacherName}
+          </span>
+        ) : null}
+        {user.curatorGroups.length ? (
+          <span className="adm-quiet">{t('admin.users.tagCurator', { groups: user.curatorGroups.join(', ') })}</span>
+        ) : null}
+        {children}
+      </div>
+    </div>
+  )
+}
+
 function UsersPage() {
   const { languageCode, t } = useI18n()
+  const isPhone = useIsPhone()
   const { ask, attempt, currentUser, reload, say, timetables } = useAdmin()
   const [users, setUsers] = useState(null)
   const [hasFailed, setHasFailed] = useState(false)
@@ -116,13 +142,71 @@ function UsersPage() {
     ])
   }
 
+  function describe(user) {
+    const isMe = user.id === currentUser.id
+    const access = getAccess(user)
+    const canChange = !isMe && !user.isOwner && (currentUser.isOwner || access !== 'superAdmin')
+    return {
+      isMe,
+      access,
+      canChange,
+      choices: Object.keys(ACCESS).filter((value) => value !== 'superAdmin' || currentUser.isOwner),
+      giveAccess: (value) => change(user, { role: ACCESS[value].role }, ACCESS[value].question),
+      block: {
+        label: t(user.isActive ? 'admin.users.block' : 'admin.users.unblock'),
+        isDanger: user.isActive,
+        onClick: () => change(user, { is_active: !user.isActive }, user.isActive ? 'block' : ''),
+      },
+      accessTag: (
+        <span className={access === 'user' ? 'adm-tag' : 'adm-tag adm-tag--live'}>
+          {roleText(user)}
+          {isMe ? ` (${t('admin.users.you')})` : ''}
+        </span>
+      ),
+      blockedTag: user.isActive ? null : <span className="adm-tag adm-tag--rejected">{t('admin.users.blockedTag')}</span>,
+    }
+  }
+
+  /** On a phone: one short row, and everything one can do behind three dots. */
+  function renderRow(user) {
+    const { isMe, access, canChange, choices, giveAccess, block, accessTag, blockedTag } = describe(user)
+    const facts = [
+      user.isOnline ? t('admin.users.online') : user.lastSeenAt ? t('study.lastSeen', { date: date(user.lastSeenAt) }) : t('study.neverSeen'),
+      user.joinedEventsCount ? t('admin.users.joined', { count: user.joinedEventsCount }) : '',
+      user.createdEventsCount ? t('admin.users.created', { count: user.createdEventsCount }) : '',
+    ]
+    return (
+      <li key={user.id} className="adm-user">
+        <Person
+          user={user}
+          tags={
+            <>
+              {access !== 'user' || isMe ? accessTag : null} {blockedTag}
+            </>
+          }
+        >
+          <span className="adm-quiet">{facts.filter(Boolean).join(', ')}</span>
+        </Person>
+        <CardMenu
+          title={user.name}
+          items={[
+            ...(timetables ? [{ label: t('admin.users.workspace'), onClick: () => setOpened(user) }] : []),
+            ...(canChange
+              ? [
+                  ...choices.filter((value) => value !== access).map((value) => ({ label: t(`admin.users.${ACCESS[value].question}`), onClick: () => giveAccess(value) })),
+                  block,
+                ]
+              : []),
+          ]}
+        />
+      </li>
+    )
+  }
+
   return (
     <>
       <PageHead title={t('admin.users.title')}>
-        <button type="button" className="adm-button" disabled={!list.length} onClick={handleDownload}>
-          <Icon name="download" />
-          {t('admin.downloadList')}
-        </button>
+        <SlimButton icon="download" label={t('admin.downloadList')} disabled={!list.length} onClick={handleDownload} />
       </PageHead>
 
       {requests.length || tutorRequests.length ? (
@@ -172,7 +256,7 @@ function UsersPage() {
         </select>
         <SearchField value={query} onChange={setQuery} placeholder={t('admin.users.search')} />
       </div>
-      {currentUser.isOwner ? null : <p className="adm-quiet">{t('admin.users.ownerOnly')}</p>}
+      {currentUser.isOwner || isPhone ? null : <p className="adm-quiet">{t('admin.users.ownerOnly')}</p>}
 
       {hasFailed ? (
         <div className="adm-failed" role="alert">
@@ -183,6 +267,8 @@ function UsersPage() {
         </div>
       ) : !users ? (
         <div className="adm-skeleton" aria-label={t('common.loadingPage')} />
+      ) : list.length && isPhone ? (
+        <ul className="adm-list">{list.slice(0, limit).map(renderRow)}</ul>
       ) : list.length ? (
         <table className="adm-table adm-table--users">
           <thead>
@@ -198,27 +284,11 @@ function UsersPage() {
           </thead>
           <tbody>
             {list.slice(0, limit).map((user) => {
-              const isMe = user.id === currentUser.id
-              const access = getAccess(user)
-              const canChange = !isMe && !user.isOwner && (currentUser.isOwner || access !== 'superAdmin')
+              const { access, canChange, choices, giveAccess, block, accessTag, blockedTag } = describe(user)
               return (
                 <tr key={user.id}>
                   <td className="adm-table__main">
-                    <div className="adm-person">
-                      {user.profileImageUrl ? <img src={user.profileImageUrl} alt="" /> : <span aria-hidden="true">{user.name.trim().charAt(0).toUpperCase() || '?'}</span>}
-                      <div>
-                        <strong>{user.name}</strong> {user.studyGroup ? <span className="adm-tag">{user.studyGroup}</span> : null}
-                        <span className="adm-quiet">{user.email}</span>
-                        {user.isTeacher ? (
-                          <span className="adm-quiet">
-                            {t('admin.users.tagTeacher')}: {user.teacherName}
-                          </span>
-                        ) : null}
-                        {user.curatorGroups.length ? (
-                          <span className="adm-quiet">{t('admin.users.tagCurator', { groups: user.curatorGroups.join(', ') })}</span>
-                        ) : null}
-                      </div>
-                    </div>
+                    <Person user={user} />
                   </td>
                   <td>
                     {canChange ? (
@@ -226,23 +296,18 @@ function UsersPage() {
                         className="adm-select"
                         value={access}
                         aria-label={`${t('admin.users.role')}: ${user.name}`}
-                        onChange={(event) => change(user, { role: ACCESS[event.target.value].role }, ACCESS[event.target.value].question)}
+                        onChange={(event) => giveAccess(event.target.value)}
                       >
-                        {Object.keys(ACCESS)
-                          .filter((value) => value !== 'superAdmin' || currentUser.isOwner)
-                          .map((value) => (
-                            <option key={value} value={value}>
-                              {t(`admin.users.${value}`)}
-                            </option>
-                          ))}
+                        {choices.map((value) => (
+                          <option key={value} value={value}>
+                            {t(`admin.users.${value}`)}
+                          </option>
+                        ))}
                       </select>
                     ) : (
-                      <span className={access === 'user' ? 'adm-tag' : 'adm-tag adm-tag--live'}>
-                        {roleText(user)}
-                        {isMe ? ` (${t('admin.users.you')})` : ''}
-                      </span>
+                      accessTag
                     )}
-                    {user.isActive ? null : <span className="adm-tag adm-tag--rejected">{t('admin.users.blockedTag')}</span>}
+                    {blockedTag}
                   </td>
                   <td className="adm-table__nowrap">
                     {t('admin.users.joined', { count: user.joinedEventsCount })}
@@ -259,12 +324,8 @@ function UsersPage() {
                       {t('admin.users.workspace')}
                     </button>
                     {canChange ? (
-                      <button
-                        type="button"
-                        className={user.isActive ? 'adm-button adm-button--danger-quiet' : 'adm-button'}
-                        onClick={() => change(user, { is_active: !user.isActive }, user.isActive ? 'block' : '')}
-                      >
-                        {t(user.isActive ? 'admin.users.block' : 'admin.users.unblock')}
+                      <button type="button" className={block.isDanger ? 'adm-button adm-button--danger-quiet' : 'adm-button'} onClick={block.onClick}>
+                        {block.label}
                       </button>
                     ) : null}
                   </td>

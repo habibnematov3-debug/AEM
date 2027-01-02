@@ -6,6 +6,7 @@ import Notice from '../cabinet/Notice'
 import { TelegramLink } from '../components/MyTutor'
 import SeasonFall from '../components/SeasonFall'
 import StampBook from '../components/StampBook'
+import { useIsPhone } from '../hooks/useIsPhone'
 import { useNotice } from '../hooks/useNotice'
 import { useI18n } from '../i18n/LanguageContext'
 import { hasCabinet } from '../utils/cabinet'
@@ -55,6 +56,7 @@ function Row({ label, note, children, value }) {
 
 function ProfilePage({ currentUser, waitingSurveysCount, onUpdateProfile, onChangeGroup, onChangeTutorGroups, onWithdrawTeacher, onWithdrawTutor, onLogout }) {
   const { t } = useI18n()
+  const isPhone = useIsPhone()
   const { notice, say } = useNotice()
   const season = getSeason()
   const saved = getSaved(currentUser)
@@ -113,6 +115,30 @@ function ProfilePage({ currentUser, waitingSurveysCount, onUpdateProfile, onChan
     }
   }
 
+  const links = (
+    <nav className="profile-links" aria-label={t('profile.shortcutsTitle')}>
+      {/* On phones the menu at the bottom has it. */}
+      {hasCabinet(currentUser) && !isPhone ? <Link to="/cabinet">{t('header.cabinet')}</Link> : null}
+      <Link to="/joined-events">
+        {t('joinedEventsPage.title')}
+        <strong>{currentUser.joinedEventsCount ?? 0}</strong>
+      </Link>
+      <Link to="/surveys">
+        {t('surveys.title')}
+        <strong>{waitingSurveysCount}</strong>
+      </Link>
+      <Link to="/organizer">
+        {t('profile.shortcutMine')}
+        <strong>{currentUser.createdEventsCount ?? 0}</strong>
+      </Link>
+    </nav>
+  )
+  const logout = (
+    <button type="button" className="profile-logout" onClick={handleLogout} disabled={Boolean(busy)}>
+      {busy === 'logout' ? t('common.signingOut') : t('common.signOut')}
+    </button>
+  )
+
   return (
     <section className="profile">
       <header className={season === 'winter' ? 'profile-head profile-head--winter' : 'profile-head'}>
@@ -140,6 +166,8 @@ function ProfilePage({ currentUser, waitingSurveysCount, onUpdateProfile, onChan
           ) : null}
         </div>
       </header>
+
+      {isPhone ? links : null}
 
       <StampBook showsEmpty={!currentUser.isTeacher} />
 
@@ -239,25 +267,15 @@ function ProfilePage({ currentUser, waitingSurveysCount, onUpdateProfile, onChan
           </ul>
         </div>
 
-        <nav className="profile-links" aria-label={t('profile.shortcutsTitle')}>
-          {hasCabinet(currentUser) ? <Link to="/cabinet">{t('header.cabinet')}</Link> : null}
-          <Link to="/surveys">
-            {t('surveys.title')}
-            <strong>{waitingSurveysCount}</strong>
-          </Link>
-          <Link to="/joined-events">
-            {t('joinedEventsPage.title')}
-            <strong>{currentUser.joinedEventsCount ?? 0}</strong>
-          </Link>
-          <Link to="/organizer">
-            {t('profile.shortcutMine')}
-            <strong>{currentUser.createdEventsCount ?? 0}</strong>
-          </Link>
-          <button type="button" onClick={handleLogout} disabled={Boolean(busy)}>
-            {busy === 'logout' ? t('common.signingOut') : t('common.signOut')}
-          </button>
-        </nav>
+        {isPhone ? null : (
+          <div className="profile-side">
+            {links}
+            {logout}
+          </div>
+        )}
       </div>
+
+      {isPhone ? logout : null}
 
       <Notice notice={notice} />
     </section>

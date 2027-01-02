@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 
 import { closeSurvey, deleteSurvey, fetchSurveyResults, remindSurvey, reopenSurvey, saveConclusion } from '../api/surveyApi'
+import CardMenu from '../cabinet/CardMenu'
 import FormWindow from '../cabinet/FormWindow'
 import SectionTabs from '../components/SectionTabs'
+import { useIsPhone } from '../hooks/useIsPhone'
 import { useI18n } from '../i18n/LanguageContext'
 import { getAudienceNames, getErrorText } from '../utils/cabinet'
 import { downloadCsv } from '../utils/csv'
@@ -19,6 +21,7 @@ const REOPEN_DAYS = 3
 /** One survey for the person who sent it: who has answered, what they said, and what to do next. */
 function SurveyDetail({ id, role, audience, memberCounts, onChanged, onCopy, onClose, say }) {
   const { languageCode, t } = useI18n()
+  const isPhone = useIsPhone()
   const { data: survey, error, reload, setData } = useStaffSurvey(id)
   const [tab, setTab] = useState('')
   const [isEditing, setIsEditing] = useState(false)
@@ -26,14 +29,14 @@ function SurveyDetail({ id, role, audience, memberCounts, onChanged, onCopy, onC
   const [isBusy, setIsBusy] = useState(false)
 
   const back = (
-    <button type="button" className="sv-link" onClick={onClose}>
+    <button type="button" className="sv-link sv-back" onClick={onClose}>
       {t('surveys.staff.back')}
     </button>
   )
   if (!survey) {
     return (
       <div className="sv-desk">
-        <div>{back}</div>
+        {back}
         {error ? (
           <p className="tt-empty" role="alert">
             {getErrorText(t, error)}
@@ -117,6 +120,18 @@ function SurveyDetail({ id, role, audience, memberCounts, onChanged, onCopy, onC
   const people = survey.isForAll ? t('surveys.staff.everybody') : getAudienceNames(survey.audience)
   const left = survey.asked - survey.answered
   const isEverybodyReminded = survey.groups.every((group) => group.isReminded || group.asked === group.answered)
+  const isOpen = isOwn && state === 'open'
+  const showScreen = { label: t('surveys.staff.screen'), onClick: () => setQuestion('screen') }
+  const copy = { label: t('surveys.staff.copyLink'), onClick: copyLink }
+  const rest = [
+    isOpen && { label: t('surveys.staff.edit'), onClick: () => setIsEditing(true) },
+    isOpen && { label: t('surveys.staff.close'), onClick: () => setQuestion('close') },
+    isOwn && survey.canReopen && { label: t('surveys.staff.reopen'), onClick: () => setQuestion('reopen') },
+    isOwn && { label: t('surveys.staff.copy'), onClick: () => onCopy(survey) },
+    (isOwn || role === 'admin') && { label: t('surveys.staff.remove'), onClick: () => setQuestion('remove'), isDanger: true },
+  ].filter(Boolean)
+  // On phones everything but the two main buttons waits behind three dots.
+  const menu = isOpen ? [showScreen, copy, ...rest] : rest
 
   return (
     <div className="sv-desk">
@@ -125,6 +140,7 @@ function SurveyDetail({ id, role, audience, memberCounts, onChanged, onCopy, onC
         <div className="sv-detail__title">
           <h2>{survey.title}</h2>
           <span className={`sv-tag sv-tag--${state}`}>{t(`surveys.states.${state}`)}</span>
+          {isPhone && menu.length ? <CardMenu title={survey.title} items={menu} /> : null}
         </div>
         <p className="sv-quiet">
           {[isOwn ? '' : survey.author, people, getSizeText(survey, t), getClosingText(survey, t, languageCode), t(survey.isAnonymous ? 'surveys.editor.anonymous' : 'surveys.editor.named')]
@@ -134,60 +150,31 @@ function SurveyDetail({ id, role, audience, memberCounts, onChanged, onCopy, onC
         {state === 'open' ? <GroupProgress answered={survey.answered} asked={survey.asked} /> : null}
       </header>
 
-      {isOwn ? (
+      {isOpen || (!isPhone && rest.length) ? (
         <div className="sv-actions">
-          {state === 'open' ? (
+          {isOpen ? (
             <>
               {left ? (
                 <button type="button" className="button button--primary" disabled={isBusy || isEverybodyReminded} onClick={remindAll}>
                   {t(isEverybodyReminded ? 'surveys.staff.reminded' : 'surveys.staff.remind')}
                 </button>
               ) : null}
-              <button type="button" className="button button--outline" onClick={() => setQuestion('screen')}>
-                {t('surveys.staff.screen')}
-              </button>
+              {isPhone ? null : <ActionButton {...showScreen} />}
               <a className="button button--outline" href={getTelegramUrl(survey, t, languageCode)} target="_blank" rel="noreferrer">
                 {t('surveys.staff.telegram')}
               </a>
-              <button type="button" className="button button--outline" onClick={copyLink}>
-                {t('surveys.staff.copyLink')}
-              </button>
-              <span className="sv-actions__more">
-                <button type="button" className="sv-link" onClick={() => setIsEditing(true)}>
-                  {t('surveys.staff.edit')}
-                </button>
-                <button type="button" className="sv-link" onClick={() => setQuestion('close')}>
-                  {t('surveys.staff.close')}
-                </button>
-                <button type="button" className="sv-link" onClick={() => onCopy(survey)}>
-                  {t('surveys.staff.copy')}
-                </button>
-                <button type="button" className="sv-link sv-link--quiet" onClick={() => setQuestion('remove')}>
-                  {t('surveys.staff.remove')}
-                </button>
-              </span>
+              {isPhone ? null : <ActionButton {...copy} />}
             </>
-          ) : (
+          ) : null}
+          {isPhone ? null : (
             <span className="sv-actions__more">
-              {survey.canReopen ? (
-                <button type="button" className="sv-link" onClick={() => setQuestion('reopen')}>
-                  {t('surveys.staff.reopen')}
+              {rest.map(({ label, onClick, isDanger }) => (
+                <button key={label} type="button" className={isDanger ? 'sv-link sv-link--quiet' : 'sv-link'} onClick={onClick}>
+                  {label}
                 </button>
-              ) : null}
-              <button type="button" className="sv-link" onClick={() => onCopy(survey)}>
-                {t('surveys.staff.copy')}
-              </button>
-              <button type="button" className="sv-link sv-link--quiet" onClick={() => setQuestion('remove')}>
-                {t('surveys.staff.remove')}
-              </button>
+              ))}
             </span>
           )}
-        </div>
-      ) : role === 'admin' ? (
-        <div className="sv-actions">
-          <button type="button" className="sv-link sv-link--quiet" onClick={() => setQuestion('remove')}>
-            {t('surveys.staff.remove')}
-          </button>
         </div>
       ) : null}
 
@@ -222,6 +209,12 @@ function SurveyDetail({ id, role, audience, memberCounts, onChanged, onCopy, onC
     </div>
   )
 }
+
+const ActionButton = ({ label, onClick }) => (
+  <button type="button" className="button button--outline" onClick={onClick}>
+    {label}
+  </button>
+)
 
 function ReopenWindow({ onSubmit, onClose }) {
   const { t } = useI18n()

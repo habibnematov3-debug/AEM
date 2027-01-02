@@ -1,15 +1,16 @@
 import { useMemo, useState } from 'react'
 
 import Intro from '../components/Intro'
+import { useIsPhone } from '../hooks/useIsPhone'
 import { formatDisplayDate, getWeekdayNames } from '../i18n/formatDate'
 import { useI18n } from '../i18n/LanguageContext'
 import { compareByStart, shortTime, toDateKey } from '../utils/eventTime'
 import { useAdmin } from './AdminContext'
 import { getChecks, getStatus } from './adminEvents'
-import { EventLine, Icon, PageHead } from './parts'
+import { EventLine, Icon, PageHead, SlimButton } from './parts'
 
 const DAYS = 14
-const inMenu = (path) => `.adm-nav a[href="${path}"]`
+const inMenu = (path) => `nav a[href="${path}"]`
 const INTRO_STEPS = [
   { key: 'queue' },
   { key: 'add' },
@@ -17,6 +18,8 @@ const INTRO_STEPS = [
   // Only super administrators have these two.
   { key: 'users', target: inMenu('/users') },
   { key: 'announcements', target: inMenu('/announcements') },
+  // On phones some pages are behind the last item of the menu.
+  { key: 'more' },
 ]
 
 function nextDays() {
@@ -30,17 +33,20 @@ function nextDays() {
 /** Two weeks from today, seven days in a row. An empty day adds an event. */
 function TwoWeeks({ events }) {
   const { languageCode, t } = useI18n()
+  const isPhone = useIsPhone()
   const { addEvent, openEvent } = useAdmin()
   const weekdays = getWeekdayNames(languageCode)
-  const days = nextDays()
+  const days = nextDays().map((day) => {
+    const key = toDateKey(day)
+    return { day, key, dayEvents: events.filter((event) => event.eventDate === key && getStatus(event) !== 'rejected').sort(compareByStart) }
+  })
 
+  if (isPhone && !days.some(({ dayEvents }) => dayEvents.length)) return <p className="adm-quiet">{t('admin.today.quiet')}</p>
   return (
     <ol className="adm-board">
-      {days.map((day, index) => {
-        const key = toDateKey(day)
-        const dayEvents = events
-          .filter((event) => event.eventDate === key && getStatus(event) !== 'rejected')
-          .sort(compareByStart)
+      {days.map(({ day, key, dayEvents }, index) => {
+        // A list of empty days says nothing on a small screen.
+        if (isPhone && !dayEvents.length) return null
         const isWeekend = day.getDay() === 0 || day.getDay() === 6
         const dateText = formatDisplayDate(day, languageCode, { day: 'numeric', month: 'long' })
         const className = [
@@ -185,10 +191,7 @@ function TodayPage() {
   return (
     <>
       <PageHead title={today.charAt(0).toUpperCase() + today.slice(1)}>
-        <button type="button" className="adm-button adm-button--primary" data-tour="add" onClick={() => addEvent()}>
-          <Icon name="plus" />
-          {t('admin.addEvent')}
-        </button>
+        <SlimButton isPrimary icon="plus" label={t('admin.addEvent')} data-tour="add" onClick={() => addEvent()} />
       </PageHead>
 
       {!events || !dashboard ? (

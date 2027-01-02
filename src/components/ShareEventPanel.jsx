@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import QRCode from 'qrcode'
 
+import { useIsPhone } from '../hooks/useIsPhone'
 import { formatDisplayDate } from '../i18n/formatDate'
 import { useI18n } from '../i18n/LanguageContext'
 
 const SITE_URL = 'https://www.eventajou.uz'
 const TIME_ZONE = 'Asia/Tashkent'
+const BUTTON = 'button button--outline button--small'
 
 function compactDate(isoDate) {
   return (isoDate || '').replaceAll('-', '')
@@ -64,6 +66,7 @@ function downloadIcs(event, eventUrl) {
 
 function ShareEventPanel({ event, withQr = false }) {
   const { languageCode, t } = useI18n()
+  const isPhone = useIsPhone()
   const [copied, setCopied] = useState(false)
   const [qrDataUrl, setQrDataUrl] = useState('')
 
@@ -71,7 +74,10 @@ function ShareEventPanel({ event, withQr = false }) {
   const dateText = formatDisplayDate(`${event.eventDate}T00:00:00`, languageCode, { day: 'numeric', month: 'long' })
   const shareText = [event.title, dateText, event.location].filter(Boolean).join(', ')
   const telegramUrl = `https://t.me/share/url?url=${encodeURIComponent(eventUrl)}&text=${encodeURIComponent(shareText)}`
-  const canNativeShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
+  const canNativeShare = typeof navigator.share === 'function'
+  // A phone has its own list of apps to share with and one calendar.
+  const isShort = isPhone && canNativeShare
+  const isApple = /iPhone|iPad|Macintosh/.test(navigator.userAgent)
 
   async function handleCopy() {
     try {
@@ -103,32 +109,35 @@ function ShareEventPanel({ event, withQr = false }) {
   return (
     <section className="share-panel" aria-label={t('share.title')}>
       <div className="share-panel__buttons">
-        <a className="button button--outline button--small" href={telegramUrl} target="_blank" rel="noopener noreferrer">
-          {t('share.telegram')}
-        </a>
         {canNativeShare ? (
-          <button type="button" className="button button--outline button--small" onClick={handleNativeShare}>
+          <button type="button" className={BUTTON} onClick={handleNativeShare}>
             {t('share.native')}
           </button>
         ) : null}
-        <button type="button" className="button button--outline button--small" onClick={handleCopy}>
-          {copied ? t('share.copied') : t('share.copy')}
-        </button>
-        <a
-          className="button button--outline button--small"
-          href={googleCalendarUrl(event, eventUrl)}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          {t('share.google')}
-        </a>
-        <button type="button" className="button button--outline button--small" onClick={() => downloadIcs(event, eventUrl)}>
-          {t('share.ics')}
-        </button>
+        {isShort ? null : (
+          <>
+            <a className={BUTTON} href={telegramUrl} target="_blank" rel="noopener noreferrer">
+              {t('share.telegram')}
+            </a>
+            <button type="button" className={BUTTON} onClick={handleCopy}>
+              {copied ? t('share.copied') : t('share.copy')}
+            </button>
+          </>
+        )}
+        {isPhone && isApple ? null : (
+          <a className={BUTTON} href={googleCalendarUrl(event, eventUrl)} target="_blank" rel="noopener noreferrer">
+            {t(isPhone ? 'share.calendar' : 'share.google')}
+          </a>
+        )}
+        {isPhone && !isApple ? null : (
+          <button type="button" className={BUTTON} onClick={() => downloadIcs(event, eventUrl)}>
+            {t(isPhone ? 'share.calendar' : 'share.ics')}
+          </button>
+        )}
         {withQr ? (
           <button
             type="button"
-            className="button button--outline button--small"
+            className={BUTTON}
             onClick={handleToggleQr}
             aria-expanded={Boolean(qrDataUrl)}
           >
@@ -140,7 +149,7 @@ function ShareEventPanel({ event, withQr = false }) {
       {qrDataUrl ? (
         <div className="share-panel__qr">
           <img src={qrDataUrl} alt={t('share.qrAlt', { title: event.title })} width="200" height="200" />
-          <a className="button button--outline button--small" href={qrDataUrl} download={`aem-event-${event.id}-qr.png`}>
+          <a className={BUTTON} href={qrDataUrl} download={`aem-event-${event.id}-qr.png`}>
             {t('share.downloadQr')}
           </a>
         </div>

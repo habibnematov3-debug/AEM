@@ -2,10 +2,11 @@ import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { EventArt } from '../components/EventPoster'
+import { useIsPhone } from '../hooks/useIsPhone'
 import { useI18n } from '../i18n/LanguageContext'
 import { useAdmin } from './AdminContext'
-import { getChecks, matchesTab, matchesText, sortForTab } from './adminEvents'
-import { Checks, Icon, PageHead, SearchField, StatusTag, Tabs } from './parts'
+import { getChecks, getStatus, matchesTab, matchesText, sortForTab } from './adminEvents'
+import { Checks, EventLine, PageHead, SearchField, SlimButton, StatusTag, Tabs } from './parts'
 import { useWhenText } from './useWhenText'
 
 const TABS = ['pending', 'live', 'rejected', 'finished', 'all']
@@ -14,10 +15,13 @@ const PAGE_SIZE = 50
 function EventsPage() {
   const { t } = useI18n()
   const whenText = useWhenText()
+  const isPhone = useIsPhone()
   const { addEvent, approveMany, askDelete, events, openEvent, timetables } = useAdmin()
   const [searchParams, setSearchParams] = useSearchParams()
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState(() => new Set())
+  // A computer always has the checkboxes; on a phone they come when asked for.
+  const [isPicking, setIsPicking] = useState(false)
   const [limit, setLimit] = useState(PAGE_SIZE)
   const [isBusy, setIsBusy] = useState(false)
 
@@ -45,10 +49,13 @@ function EventsPage() {
   function changeTab(next) {
     setSelected(new Set())
     setLimit(PAGE_SIZE)
-    setSearchParams((params) => {
-      params.set('tab', next)
-      return params
-    })
+    setSearchParams(
+      (params) => {
+        params.set('tab', next)
+        return params
+      },
+      { replace: true },
+    )
   }
 
   function toggle(id) {
@@ -62,17 +69,24 @@ function EventsPage() {
   async function handleApprove() {
     setIsBusy(true)
     await approveMany(chosenPending)
-    setSelected(new Set())
+    stopPicking()
     setIsBusy(false)
   }
+
+  function stopPicking() {
+    setSelected(new Set())
+    setIsPicking(false)
+  }
+
+  const countText = (event) => (event.capacity ? `${event.joinedCount} / ${event.capacity}` : String(event.joinedCount))
+  const renderCheckbox = (event) => (
+    <input type="checkbox" aria-label={t('admin.events.select', { title: event.title })} checked={selected.has(event.id)} onChange={() => toggle(event.id)} />
+  )
 
   return (
     <>
       <PageHead title={t('admin.events.title')}>
-        <button type="button" className="adm-button adm-button--primary" onClick={() => addEvent()}>
-          <Icon name="plus" />
-          {t('admin.addEvent')}
-        </button>
+        <SlimButton isPrimary icon="plus" label={t('admin.addEvent')} onClick={() => addEvent()} />
       </PageHead>
 
       <div className="adm-tools">
@@ -83,6 +97,11 @@ function EventsPage() {
           options={TABS.map((value) => ({ value, label: t(`admin.tabs.${value}`), count: counts[value] }))}
         />
         <SearchField value={query} onChange={setQuery} placeholder={t('admin.events.search')} />
+        {isPhone && shown.length ? (
+          <button type="button" className="adm-button" onClick={() => (isPicking ? stopPicking() : setIsPicking(true))}>
+            {t(isPicking ? 'admin.cancel' : 'admin.events.pick')}
+          </button>
+        ) : null}
       </div>
 
       {chosen.length ? (
@@ -97,7 +116,7 @@ function EventsPage() {
             type="button"
             className="adm-button adm-button--danger"
             disabled={isBusy}
-            onClick={() => askDelete(chosen, () => setSelected(new Set()))}
+            onClick={() => askDelete(chosen, stopPicking)}
           >
             {t('admin.events.deleteSelected')}
           </button>
@@ -106,6 +125,27 @@ function EventsPage() {
 
       {!events ? (
         <div className="adm-skeleton" aria-label={t('common.loadingPage')} />
+      ) : shown.length && isPhone ? (
+        <ul className="adm-lines">
+          {shown.map((event) => (
+            <EventLine
+              key={event.id}
+              event={event}
+              checks={getChecks(event, events, timetables)}
+              mark={isPicking ? renderCheckbox(event) : null}
+              note={
+                <>
+                  {/* The name of the tab says the rest. */}
+                  {(tab === 'all' && getStatus(event) !== 'live') || getStatus(event) === 'now' ? <StatusTag event={event} /> : null}
+                  <span className="adm-line__people">
+                    {t('admin.people.title')}: {countText(event)}
+                  </span>
+                </>
+              }
+              onOpen={() => (isPicking ? toggle(event.id) : openEvent(event.id))}
+            />
+          ))}
+        </ul>
       ) : shown.length ? (
         <table className="adm-table adm-table--events">
           <thead>
@@ -128,14 +168,7 @@ function EventsPage() {
           <tbody>
             {shown.map((event) => (
               <tr key={event.id} className={selected.has(event.id) ? 'is-selected' : undefined}>
-                <td className="adm-table__check">
-                  <input
-                    type="checkbox"
-                    aria-label={t('admin.events.select', { title: event.title })}
-                    checked={selected.has(event.id)}
-                    onChange={() => toggle(event.id)}
-                  />
-                </td>
+                <td className="adm-table__check">{renderCheckbox(event)}</td>
                 <td className="adm-table__main">
                   <div className="adm-event-cell">
                     <EventArt event={event} />
@@ -150,9 +183,7 @@ function EventsPage() {
                 </td>
                 <td className="adm-table__nowrap">{whenText(event)}</td>
                 <td>{event.location}</td>
-                <td className="adm-table__nowrap">
-                  {event.capacity ? `${event.joinedCount} / ${event.capacity}` : event.joinedCount}
-                </td>
+                <td className="adm-table__nowrap">{countText(event)}</td>
                 <td>
                   <StatusTag event={event} />
                 </td>

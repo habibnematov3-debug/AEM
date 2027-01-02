@@ -1,5 +1,9 @@
 /* AEM Shell - app.css */
 
+/* The bar at the top and, on phones, the menu at the bottom. */
+:root { --bar: 68px; --tabs: 62px; }
+@media (max-width: 900px) { :root { --bar: 56px; } }
+
 .app-shell {
   position: relative;
   min-height: 100vh;
@@ -55,33 +59,8 @@
   padding: 0;
 }
 
-/* Route loading card */
-.route-card {
-  display: grid;
-  place-items: center;
-  min-height: 240px;
-  padding: var(--space-8);
-  text-align: center;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-xl);
-  box-shadow: var(--shadow);
-}
-
-.route-card h2 {
-  font-size: 1.25rem;
-  color: var(--text);
-  margin: 0 0 8px;
-}
-
-.route-card p {
-  color: var(--text-2);
-  font-size: 0.9rem;
-  margin: 0;
-}
-
 /* The shell already sets the side margins; inner pages must not add their own. */
-.page-shell > :is(.joined-events-page, .organizer-events-page, .profile-page) {
+.page-shell > :is(.joined-events-page, .own-events, .profile) {
   padding: 0;
 }
 
@@ -89,44 +68,75 @@
 .tab-bar { display: none; }
 
 @media (max-width: 900px) {
+  /* A phone on its side has the camera on one of its short edges. */
+  .app-shell { padding-inline: env(safe-area-inset-left) env(safe-area-inset-right); }
+
   .page-shell {
     width: calc(100% - 32px);
-    padding: 20px 0 48px;
+    padding: 16px 0 32px;
   }
 
   .page-shell--full { width: 100%; padding: 0; }
 
-  .app-shell--tabs { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
+  /* The top line already says the name of the page; the heading stays for screen readers. */
+  .in-top-line {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .app-shell--tabs { padding-bottom: calc(var(--tabs) + env(safe-area-inset-bottom)); }
 
   .tab-bar {
     position: fixed;
     inset: auto 0 0;
     z-index: 90;
     display: flex;
-    padding-bottom: env(safe-area-inset-bottom);
-    border-top: 1px solid var(--border);
+    height: calc(var(--tabs) + env(safe-area-inset-bottom));
+    padding: 0 max(4px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px, env(safe-area-inset-left));
     background: var(--surface);
+    box-shadow: 0 -1px 0 var(--border-subtle), 0 -6px 20px rgba(16, 36, 63, 0.05);
   }
 
+  /* The keyboard needs the room of the menu. */
+  .app-shell:has(:is(input:not([type='checkbox'], [type='radio'], [type='file']), textarea):focus) .tab-bar { display: none; }
+
   .tab-bar__item {
-    position: relative;
     flex: 1 1 0;
     min-width: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: center;
     gap: 3px;
-    padding: 10px 2px 9px;
     color: var(--text-2);
-    font-size: 0.78rem;
+    font-size: clamp(0.68rem, 3.3vw, 0.78rem);
     font-weight: 600;
     line-height: 1.1;
     white-space: nowrap;
   }
 
-  .tab-bar__item svg {
-    width: 25px;
-    height: 25px;
+  .tab-bar__icon { position: relative; display: grid; place-items: center; width: 56px; height: 30px; transition: transform var(--duration-fast); }
+
+  .tab-bar__icon::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 15px;
+    background: var(--blue-light);
+    opacity: 0;
+    transform: scaleX(0.4);
+    transition: transform 260ms var(--ease-out), opacity 160ms;
+  }
+
+  .tab-bar__icon svg {
+    position: relative;
+    width: 24px;
+    height: 24px;
     fill: none;
     stroke: currentColor;
     stroke-width: 1.8;
@@ -134,6 +144,13 @@
     stroke-linecap: round;
   }
 
+  .tab-bar__item:active .tab-bar__icon { transform: scale(0.9); }
   .tab-bar__item--active { color: var(--accent); }
-  .tab-bar__item--active svg { fill: var(--blue-light); }
+  .tab-bar__item--active .tab-bar__icon::before { opacity: 1; transform: none; }
+  .tab-bar__item:focus-visible { outline-offset: -4px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-bar__icon,
+  .tab-bar__icon::before { transition: none; }
 }

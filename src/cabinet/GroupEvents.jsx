@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 
+import { useIsPhone } from '../hooks/useIsPhone'
 import { formatDisplayDate, getDayAndMonth } from '../i18n/formatDate'
 import { useI18n } from '../i18n/LanguageContext'
 import { compareByStart, getEventLifecycle, getTimeText, toDateKey } from '../utils/eventTime'
@@ -8,7 +9,7 @@ import { parseDateKey } from '../utils/timetable'
 /** Who of the group signed up; folded, because a group can be large. */
 function People({ people, summary }) {
   const { t } = useI18n()
-  if (!people.length) return <p className="post__source">{t('cabinet.events.nobody')}</p>
+  if (!people.length) return <p className="cab-people post__source">{t('cabinet.events.nobody')}</p>
   return (
     <details className="cab-people">
       <summary>{summary}</summary>
@@ -25,10 +26,13 @@ function People({ people, summary }) {
 
 function EventRow({ event, isPast = false, children, action }) {
   const { languageCode } = useI18n()
+  const isPhone = useIsPhone()
   const { day, month } = getDayAndMonth(event.eventDate, languageCode)
-  const weekday = formatDisplayDate(parseDateKey(event.eventDate), languageCode, { weekday: 'long', day: 'numeric', month: 'long' })
+  // The day and the month are beside the title.
+  const weekday = formatDisplayDate(parseDateKey(event.eventDate), languageCode, { weekday: isPhone ? 'short' : 'long' })
+  const details = [event.startTime ? getTimeText(event) : '', event.location].filter(Boolean)
   return (
-    <li className="post post--dated">
+    <li className="post post--dated post--event">
       <span className={isPast ? 'post__date post__date--past' : 'post__date'} aria-hidden="true">
         <b>{day}</b>
         {month}
@@ -37,7 +41,7 @@ function EventRow({ event, isPast = false, children, action }) {
         <h3>
           <Link to={`/events/${event.id}`}>{event.title}</Link>
         </h3>
-        <p className="post__source">{[weekday, event.startTime ? getTimeText(event) : '', event.location].filter(Boolean).join(', ')}</p>
+        {details.length ? <p className="post__source">{[weekday, ...details].join(', ')}</p> : null}
         {children}
       </div>
       {action ? <div className="post__actions">{action}</div> : null}

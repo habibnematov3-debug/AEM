@@ -3,7 +3,6 @@ import { Navigate, useSearchParams } from 'react-router-dom'
 
 import {
   fetchAuthProviders,
-  getDefaultRoute,
   getGoogleClientId,
   requestPasswordReset,
   resendSignUpCode,
@@ -14,6 +13,7 @@ import EmailCodeForm from '../components/EmailCodeForm'
 import NewPasswordField from '../components/NewPasswordField'
 import PageSEO from '../components/PageSEO'
 import { useI18n } from '../i18n/LanguageContext'
+import { getHomePath } from '../utils/cabinet'
 import { forgetPendingCode, readPendingCode, rememberPendingCode } from '../utils/pendingCode'
 import { isAdminSite } from '../utils/site'
 import '../styles/auth.css'
@@ -78,7 +78,7 @@ function AuthPage({ currentUser, onSignIn, onGoogleSignIn, onConfirmSignUp, onCo
   // (for example a shared event link). Only same-site paths are allowed.
   const redirectParam = searchParams.get('redirect') || ''
   const safeRedirect = /^\/(?!\/)/.test(redirectParam) ? redirectParam : ''
-  const routeAfterAuth = safeRedirect || getDefaultRoute()
+  const routeAfterAuth = safeRedirect || getHomePath(currentUser)
   const googleButtonRef = useRef(null)
   const mode = MODES.includes(searchParams.get('mode')) ? searchParams.get('mode') : 'signin'
   const [signInData, setSignInData] = useState(initialSignIn)

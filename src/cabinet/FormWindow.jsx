@@ -10,7 +10,7 @@ import { getErrorText } from '../utils/cabinet'
  * `children` may be a function: it gets `run`, which does the same for an action
  * inside the form, and whether something is being sent.
  */
-function FormWindow({ title, subtitle, submitLabel, note, isDirty = false, isDanger = false, size = 'lg', onSubmit, onClose, children }) {
+function FormWindow({ title, subtitle, submitLabel, closeLabel, note, isDirty = false, isDanger = false, size = 'lg', onSubmit, onClose, children }) {
   const { t } = useI18n()
   const titleId = useId()
   const [problem, setProblem] = useState('')
@@ -58,7 +58,7 @@ function FormWindow({ title, subtitle, submitLabel, note, isDirty = false, isDan
           </button>
         </header>
         {children ? <div className="cab-window__body">{typeof children === 'function' ? children(run, isBusy) : children}</div> : null}
-        <footer className="cab-window__foot">
+        <footer className={submitLabel || problem || note ? 'cab-window__foot' : 'cab-window__foot cab-window__foot--close'}>
           {problem ? (
             <p className="cab-window__problem" role="alert">
               {problem}
@@ -66,8 +66,9 @@ function FormWindow({ title, subtitle, submitLabel, note, isDirty = false, isDan
           ) : note ? (
             <p>{note}</p>
           ) : null}
-          <button type="button" className="button button--outline" disabled={isBusy} onClick={handleClose}>
-            {t('cabinet.close')}
+          {/* On phones only a dangerous action needs a second button next to it. */}
+          <button type="button" className={isDanger ? 'button button--outline' : 'button button--outline cab-window__cancel'} disabled={isBusy} onClick={handleClose}>
+            {closeLabel ?? t('cabinet.close')}
           </button>
           {submitLabel ? (
             <button type="submit" className={isDanger ? 'button cab-button--danger' : 'button button--primary'} disabled={isBusy}>

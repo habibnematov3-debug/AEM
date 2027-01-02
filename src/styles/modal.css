@@ -1,14 +1,14 @@
+/* Windows. On phones they are sheets that come up from the bottom edge. */
+
 .modal-backdrop {
   position: fixed;
   inset: 0;
   z-index: 1200;
-  background: rgba(2, 6, 23, 0.72);
-  backdrop-filter: blur(8px) saturate(1.1);
-  -webkit-backdrop-filter: blur(8px) saturate(1.1);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: clamp(12px, 2.5vh, 28px);
+  background: rgba(9, 32, 68, 0.55);
   animation: fadeIn 0.18s ease;
 }
 
@@ -18,29 +18,48 @@
 }
 
 .modal-shell {
-  background: var(--surface, #ffffff);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: var(--radius-lg);
-  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.42), 0 10px 24px rgba(0, 0, 0, 0.2);
-  width: 100%;
-  max-height: calc(100dvh - clamp(24px, 5vh, 56px));
   display: flex;
   flex-direction: column;
+  width: 100%;
+  max-height: calc(100dvh - clamp(24px, 5vh, 56px));
   overflow: hidden;
-  animation: popIn 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+  border-radius: 24px;
+  background: var(--surface);
+  box-shadow: var(--shadow-xl);
+  animation: popIn 0.22s var(--ease-out);
 }
 
 @keyframes popIn {
-  from { opacity: 0; transform: scale(0.94) translateY(8px); }
-  to { opacity: 1; transform: scale(1) translateY(0); }
+  from { opacity: 0; transform: scale(0.96) translateY(8px); }
 }
 
 .modal-shell--md { max-width: 480px; }
 .modal-shell--lg { max-width: 760px; }
+.modal-grip { display: none; }
 
-@media (max-width: 640px) {
+@media (max-width: 700px) {
+  .modal-backdrop { align-items: flex-end; padding: 0; }
+
   .modal-shell {
-    border-radius: var(--radius-lg);
-    max-height: calc(100dvh - 18px);
+    max-width: none;
+    max-height: calc(100dvh - 28px);
+    border-radius: 24px 24px 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    transition: transform 180ms var(--ease-out);
+    animation: sheetIn 300ms var(--ease-out);
   }
+
+  /* The sheet follows a finger that pulls it down by its top. */
+  .modal-grip { display: block; flex: none; height: 20px; touch-action: none; }
+  .modal-grip::before { content: ''; display: block; width: 40px; height: 5px; margin: 9px auto 0; border-radius: 3px; background: var(--border-strong); }
+  .modal-shell header { touch-action: none; }
+
+  @keyframes sheetIn {
+    from { transform: translateY(100%); }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-backdrop,
+  .modal-shell { animation: none; transition: none; }
 }

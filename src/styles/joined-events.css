@@ -3,9 +3,8 @@
 .joined-events-page { display: grid; gap: 22px; max-width: 1040px; margin: 0 auto; padding: 34px 24px 64px; }
 .joined-events-page__intro h1 { margin: 0; font-size: clamp(1.93rem, 3.57vw, 2.51rem); font-weight: 700; line-height: 1.15; letter-spacing: -0.03em; }
 
-.joined-events-page__feedback { padding: 13px 16px; border-radius: 14px; font-weight: 550; animation: fadeIn 200ms ease-out; }
-.joined-events-page__feedback--error { background: var(--red-light); color: #a92c12; }
-.joined-events-page__feedback--success { background: var(--green-light); color: #0b5f42; }
+.joined-events-page__error { margin: 0; padding: 13px 16px; border-radius: 14px; background: var(--red-light); color: #a92c12; font-weight: 550; }
+.joined-events-page__loading { height: 148px; border-radius: 20px; background: #e6eef5; }
 
 .joined-events-page__empty { display: grid; justify-items: center; gap: 8px; padding: 56px 24px; border-radius: 22px; background: #fff; text-align: center; box-shadow: var(--shadow-sm); }
 .joined-events-page__empty h2 { margin: 0; font-size: 1.5rem; font-weight: 700; letter-spacing: -0.02em; }
@@ -75,33 +74,33 @@
 .joined-row--ended .joined-row__thumb { min-height: 116px; }
 .joined-row--attended .joined-row__title, .joined-row--ended .joined-row__title { font-size: 1.12rem; }
 
-.joined-dialog { max-width: 460px; padding: 24px; }
-.joined-dialog h2 { margin: 0 0 8px; font-size: 1.3rem; font-weight: 700; letter-spacing: -0.02em; }
-.joined-dialog p { margin: 0 0 20px; line-height: 1.5; }
-.joined-dialog__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
-.joined-dialog__leave { background: #c23517; color: #fff; }
-.joined-dialog__leave:hover:not(:disabled) { background: #a92c12; }
-
 @media (max-width: 760px) {
-  .joined-events-page { gap: 16px; padding: 20px 16px 40px; }
+  .joined-events-page { gap: 14px; padding: 16px 16px 32px; }
+  .joined-events-page__empty { padding: 40px 20px; }
+  .joined-lists { gap: 28px; }
+  .joined-list { gap: 12px; }
   /* On phones the stub is at the bottom, so the notches move to its line. */
   .joined-row {
-    --stub: 74px;
-    grid-template-columns: 104px minmax(0, 1fr);
+    --stub: 60px;
+    grid-template-columns: 96px minmax(0, 1fr);
     grid-template-rows: auto var(--stub);
+    border-radius: 18px;
     mask:
-      radial-gradient(circle 10px at 0 calc(100% - var(--stub)), #0000 98%, #000) left / 51% 100% no-repeat,
-      radial-gradient(circle 10px at 100% calc(100% - var(--stub)), #0000 98%, #000) right / 51% 100% no-repeat;
+      radial-gradient(circle 9px at 0 calc(100% - var(--stub)), #0000 98%, #000) left / 51% 100% no-repeat,
+      radial-gradient(circle 9px at 100% calc(100% - var(--stub)), #0000 98%, #000) right / 51% 100% no-repeat;
   }
-  .joined-row__thumb { min-height: 132px; }
-  .joined-row__thumb .poster__date { top: 10px; left: 10px; }
-  .joined-row__body { padding: 14px 16px; }
-  .joined-row__title { font-size: 1.14rem; }
-  .joined-row__actions { grid-column: 1 / -1; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; padding: 0 16px; border-top: 2px dashed var(--border); border-left: 0; }
-  .joined-row__actions .button { padding-inline: 10px; }
+  .joined-row__thumb { min-height: 112px; }
+  .joined-row__thumb .poster__date { top: 8px; left: 8px; }
+  .joined-row__body { gap: 4px; padding: 12px 14px; }
+  .joined-row__status { padding: 3px 10px; font-size: 0.88rem; }
+  .joined-row__title { font-size: 1.1rem; }
+  .joined-row__meta { font-size: 0.94rem; }
+  .joined-row__actions { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 14px; border-top: 2px dashed var(--border); border-left: 0; }
+  .joined-row__actions .button { flex: 1; width: auto; min-height: 44px; padding-inline: 10px; }
+  .joined-row__cancel { min-height: 44px; white-space: nowrap; }
   /* The stamp already carries the date and the topic. */
-  .joined-row--attended { grid-template-columns: minmax(0, 1fr) 118px; grid-template-rows: auto; mask: none; }
+  .joined-row--attended { grid-template-columns: minmax(0, 1fr) 112px; grid-template-rows: auto; mask: none; }
   .joined-row--attended .joined-row__thumb { display: none; }
-  .joined-row--attended .joined-row__body { border-radius: 20px 0 0 20px; }
-  .joined-row--attended .joined-row__actions { grid-column: auto; padding: 10px 10px 10px 16px; }
+  .joined-row--attended .joined-row__body { border-radius: 18px 0 0 18px; }
+  .joined-row--attended .joined-row__actions { display: grid; grid-column: auto; padding: 8px 10px 8px 16px; }
 }

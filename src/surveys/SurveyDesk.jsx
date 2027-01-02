@@ -24,9 +24,9 @@ function SurveyDesk({ role, audience, memberCounts, openId, onOpen, say }) {
   const [template, setTemplate] = useState(null)
   const counts = memberCounts ?? list.data?.memberCounts ?? {}
 
-  function open(id) {
+  function open(id, options) {
     setTemplate(null)
-    onOpen(id)
+    onOpen(id, options)
     window.scrollTo(0, 0)
   }
 
@@ -40,7 +40,8 @@ function SurveyDesk({ role, audience, memberCounts, openId, onOpen, say }) {
         template={template}
         onSaved={(survey) => {
           list.reload()
-          open(survey.state === 'draft' ? '' : survey.id)
+          // The empty form is not a page to come back to.
+          open(survey.state === 'draft' ? '' : survey.id, { isStep: false })
         }}
         onClose={() => open('')}
       />

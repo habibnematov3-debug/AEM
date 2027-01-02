@@ -238,7 +238,7 @@ function AnnouncementsPage() {
           </button>
         </form>
 
-        <aside className="adm-preview" aria-label={t('admin.ann.preview')}>
+        <aside className={form.subject.trim() || form.body.trim() ? 'adm-preview' : 'adm-preview adm-preview--empty'} aria-label={t('admin.ann.preview')}>
           <h2>{t('admin.ann.preview')}</h2>
           <div className="adm-preview__card">
             <strong>

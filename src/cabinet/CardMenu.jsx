@@ -1,15 +1,23 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 
+import Modal from '../components/Modal'
+import { useIsPhone } from '../hooks/useIsPhone'
 import { useI18n } from '../i18n/LanguageContext'
+import './cabinet.css'
 
-/** The author's own actions on a card, behind three dots. `items`: [{ label, onClick, isDanger }]. */
+/**
+ * The actions on a card, behind three dots: a list next to them, and on phones a
+ * sheet at the bottom of the screen. `items`: [{ label, onClick, isDanger }].
+ */
 function CardMenu({ title, items }) {
   const { t } = useI18n()
+  const isPhone = useIsPhone()
+  const titleId = useId()
   const [isOpen, setIsOpen] = useState(false)
   const menu = useRef(null)
 
   useEffect(() => {
-    if (!isOpen) return undefined
+    if (!isOpen || isPhone) return undefined
     const closeOutside = (event) => !menu.current.contains(event.target) && setIsOpen(false)
     const closeOnEscape = (event) => event.key === 'Escape' && setIsOpen(false)
     document.addEventListener('pointerdown', closeOutside)
@@ -18,7 +26,21 @@ function CardMenu({ title, items }) {
       document.removeEventListener('pointerdown', closeOutside)
       document.removeEventListener('keydown', closeOnEscape)
     }
-  }, [isOpen])
+  }, [isOpen, isPhone])
+
+  const buttons = items.map(({ label, onClick, isDanger }) => (
+    <button
+      key={label}
+      type="button"
+      className={isDanger ? 'is-danger' : undefined}
+      onClick={() => {
+        setIsOpen(false)
+        onClick()
+      }}
+    >
+      {label}
+    </button>
+  ))
 
   return (
     <div className="cab-menu" ref={menu}>
@@ -27,22 +49,15 @@ function CardMenu({ title, items }) {
           <path d="M5 12h.01M12 12h.01M19 12h.01" />
         </svg>
       </button>
-      {isOpen ? (
-        <div className="cab-menu__items">
-          {items.map(({ label, onClick, isDanger }) => (
-            <button
-              key={label}
-              type="button"
-              className={isDanger ? 'is-danger' : undefined}
-              onClick={() => {
-                setIsOpen(false)
-                onClick()
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+      {isOpen && isPhone ? (
+        <Modal onClose={() => setIsOpen(false)} labelledBy={titleId}>
+          <div className="cab-sheet">
+            <h2 id={titleId}>{title}</h2>
+            {buttons}
+          </div>
+        </Modal>
+      ) : isOpen ? (
+        <div className="cab-menu__items">{buttons}</div>
       ) : null}
     </div>
   )

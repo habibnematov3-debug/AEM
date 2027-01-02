@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { MaterialList, TaskList } from '../components/GroupPosts'
 import SectionTabs from '../components/SectionTabs'
 import WeekView from '../components/WeekView'
+import { useIsPhone } from '../hooks/useIsPhone'
 import { useI18n } from '../i18n/LanguageContext'
 import SurveyDesk from '../surveys/SurveyDesk'
 import { getAudienceName, getTeaching } from '../utils/cabinet'
@@ -21,6 +22,7 @@ const LABELS = { lessons: 'cabinet.tabs.week' }
 /** The first page, the week, homework and files of one professor. */
 function ProfessorCabinet({ user, isBoth, teacherName, tab: linkedTab, onChangeTab, onOpenSection, taskId, onOpenTask, surveyId, onOpenSurvey, timetables, events, cabinet, renderOwnActions, say }) {
   const { t } = useI18n()
+  const isPhone = useIsPhone()
   const { posts, memberCounts, roomChanges } = cabinet.data
   const [form, setForm] = useState(null)
   const [lesson, setLesson] = useState(null)
@@ -55,14 +57,17 @@ function ProfessorCabinet({ user, isBoth, teacherName, tab: linkedTab, onChangeT
       {/* Homework being checked and an open survey have a way back of their own. */}
       {openTask || (tab === 'surveys' && surveyId) ? null : PAGES.includes(tab) ? (
         <div className="cab-bar">
-          <div className="cab-sub">
-            <button type="button" className="cab-back" onClick={() => onChangeTab('home')} aria-label={t('cabinet.back')}>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M15 5l-7 7 7 7" />
-              </svg>
-            </button>
-            <h2>{t(tab === 'rooms' ? 'cabinet.quick.room' : 'cabinet.tabs.surveys')}</h2>
-          </div>
+          {/* On phones the top line has the name and the arrow. */}
+          {isPhone ? null : (
+            <div className="cab-sub">
+              <button type="button" className="cab-back" onClick={() => onChangeTab('home')} aria-label={t('cabinet.back')}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M15 5l-7 7 7 7" />
+                </svg>
+              </button>
+              <h2>{t(tab === 'rooms' ? 'cabinet.quick.room' : 'cabinet.tabs.surveys')}</h2>
+            </div>
+          )}
           {tab === 'surveys' && audience.length ? (
             <button type="button" className="button button--primary" onClick={() => onOpenSurvey('new')}>
               {t('surveys.staff.add')}

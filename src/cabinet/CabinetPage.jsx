@@ -5,7 +5,7 @@ import PageSEO from '../components/PageSEO'
 import { useNotice } from '../hooks/useNotice'
 import { useTimetables } from '../hooks/useTimetable'
 import { useI18n } from '../i18n/LanguageContext'
-import { hasCabinet } from '../utils/cabinet'
+import { getCabinetPage, hasCabinet } from '../utils/cabinet'
 import CardMenu from './CardMenu'
 import CuratorCabinet from './CuratorCabinet'
 import FormWindow from './FormWindow'
@@ -98,16 +98,17 @@ function Cabinet({ user, teacherName, curatorGroups, events }) {
     surveyId: searchParams.get('survey') ?? '',
     postId: searchParams.get('post') ?? '',
     onOpenMessage: (post) => go({ tab: 'messages', group: post.audience[0].name, post: post.id }, { isStep: true }),
-    onOpenSurvey: (survey) => go({ tab: 'surveys', ...(survey ? { survey } : {}) }, { isStep: true }),
+    onOpenSurvey: (survey, { isStep = true } = {}) => go({ tab: 'surveys', ...(survey ? { survey } : {}) }, { isStep }),
   }
 
   const isAboutAll = ['home', 'surveys', null].includes(shared.tab)
 
   return (
     <>
-      <header className="tt-head cab-head">
+      {/* Phones have the name of the page in the top line, so only the switch between the roles is left here. */}
+      <header className={getCabinetPage(searchParams) ? 'tt-head cab-head cab-head--inner' : 'tt-head cab-head'}>
         {/* The first page and surveys are about all of the tutor's groups, the other sections show one. */}
-        <h1>{role === 'professor' ? teacherName : isAboutAll ? curatorGroups.join(', ') : groupName}</h1>
+        <h1 className="in-top-line">{role === 'professor' ? teacherName : isAboutAll ? curatorGroups.join(', ') : groupName}</h1>
         {isBoth ? (
           <div className="segmented tt-head__actions" data-tour="roles" role="group" aria-label={t('cabinet.roles')}>
             {['professor', 'curator'].map((item) => (

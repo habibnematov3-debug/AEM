@@ -22,13 +22,25 @@ const ICONS = {
   search: 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.3 15.3L20 20',
   warn: 'M12 4l9 16H3zM12 10v4.5M12 17.2v.1',
   download: 'M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 20h14',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  back: 'M15 5l-7 7 7 7',
 }
 
 export function Icon({ name }) {
   return (
-    <svg className="adm-icon" viewBox="0 0 24 24" aria-hidden="true">
+    <svg className="adm-icon" viewBox="0 0 24 24" aria-hidden="true" data-icon={name}>
       <path d={ICONS[name]} />
     </svg>
+  )
+}
+
+/** A button that on phones shows only its picture; the words stay for screen readers. */
+export function SlimButton({ icon, label, isPrimary = false, ...props }) {
+  return (
+    <button type="button" className={isPrimary ? 'adm-button adm-button--slim adm-button--primary' : 'adm-button adm-button--slim'} {...props}>
+      <Icon name={icon} />
+      <span>{label}</span>
+    </button>
   )
 }
 
@@ -47,10 +59,20 @@ export function SearchField({ value, onChange, placeholder }) {
   )
 }
 
-/** A row of choices where one is on. `options`: [{ value, label, count }]. */
-export function Tabs({ options, value, onChange, label }) {
+/** A row of choices where one is on. `options`: [{ value, label, count }]. `isPages`: they are parts of the page, not filters. */
+export function Tabs({ options, value, onChange, label, isPages = false }) {
+  const rowRef = useRef(null)
+
+  // On a phone the row is longer than the screen: the chosen one comes into view.
+  useEffect(() => {
+    const row = rowRef.current
+    const chosen = row.querySelector('[aria-pressed="true"]')?.getBoundingClientRect()
+    const { left, width } = row.getBoundingClientRect()
+    if (chosen) row.scrollLeft += chosen.left + chosen.width / 2 - left - width / 2
+  }, [value])
+
   return (
-    <div className="adm-tabs" role="group" aria-label={label}>
+    <div ref={rowRef} className={isPages ? 'adm-tabs adm-tabs--pages' : 'adm-tabs'} role="group" aria-label={label}>
       {options.map((option) => (
         <button
           key={option.value}
@@ -88,13 +110,17 @@ export function Checks({ checks }) {
   )
 }
 
-/** Picture, title and the facts of an event, with its own buttons on the right. */
-export function EventLine({ event, checks = [], onOpen, children }) {
+/**
+ * Picture, title and the facts of an event, with its own buttons on the right.
+ * `mark` is a checkbox over the picture, `note` the last line.
+ */
+export function EventLine({ event, checks = [], mark, note = event.creatorName, onOpen, children }) {
   const whenText = useWhenText()
   return (
     <li className="adm-line">
       <div className="adm-line__art">
         <EventArt event={event} />
+        {mark}
       </div>
       <div className="adm-line__text">
         <h3>
@@ -105,10 +131,10 @@ export function EventLine({ event, checks = [], onOpen, children }) {
         <p>
           {whenText(event)}, {event.location}
         </p>
-        <p className="adm-quiet">{event.creatorName}</p>
+        <p className="adm-quiet">{note}</p>
         <Checks checks={checks} />
       </div>
-      <div className="adm-line__actions">{children}</div>
+      {children ? <div className="adm-line__actions">{children}</div> : null}
     </li>
   )
 }
@@ -159,9 +185,16 @@ export function Confirm({ title, text, action, danger = false, onConfirm, onClos
   )
 }
 
-export function PageHead({ title, children }) {
+/** The name of a page and its main button. On phones it is the line at the top of the screen. */
+export function PageHead({ title, onBack, children }) {
+  const { t } = useI18n()
   return (
     <header className="adm-head">
+      {onBack ? (
+        <button type="button" className="adm-head__back" onClick={onBack} aria-label={t('common.back')}>
+          <Icon name="back" />
+        </button>
+      ) : null}
       <h1>{title}</h1>
       <div className="adm-head__side">{children}</div>
     </header>

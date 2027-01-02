@@ -1,6 +1,7 @@
 // Helpers for what professors and curators send to groups.
 import { formatDisplayDate } from '../i18n/formatDate'
 import { toDateKey } from './eventTime'
+import { isAdminSite } from './site'
 import { addDays, getFreeRooms, getLessonsOn, getTimetableOn, getWhenText, parseDateKey } from './timetable'
 
 // How long homework that was not handed in stays among what is to do.
@@ -12,6 +13,17 @@ const UNSEEN_TILL = 30 * UNSEEN_FROM
 const NEXT_LESSON_DAYS = 21
 
 export const hasCabinet = (user) => Boolean(user && (user.isTeacher || user.curatorGroups?.length))
+
+/** The page a signed-in person starts with. */
+export const getHomePath = (user) => (isAdminSite ? '/' : hasCabinet(user) ? '/cabinet' : '/students')
+
+/** The page inside the cabinet an address opens: surveys, survey, rooms or task. '' stands for its sections. */
+export function getCabinetPage(params) {
+  const tab = params.get('tab')
+  if (tab === 'surveys') return params.get('survey') ? 'survey' : 'surveys'
+  if (tab === 'tasks') return params.get('task') ? 'task' : ''
+  return tab === 'rooms' ? 'rooms' : ''
+}
 
 /** The words for a refusal of the cabinet or survey API. */
 export function getErrorText(t, error) {

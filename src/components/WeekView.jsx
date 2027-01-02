@@ -1,6 +1,7 @@
-import { useState, useSyncExternalStore } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
+import { useIsPhone } from '../hooks/useIsPhone'
 import { useNow } from '../hooks/useNow'
 import { formatDayRange, formatDisplayDate, getWeekdayNames } from '../i18n/formatDate'
 import { useI18n } from '../i18n/LanguageContext'
@@ -28,19 +29,8 @@ import '../styles/timetable.css'
 const FEWEST_PERIODS = 4
 const TINTS = 10
 const NONE = []
-const phone = window.matchMedia('(max-width: 900px)')
 
 const viewPath = (kind, name) => `/timetable?${new URLSearchParams({ [kind]: name })}`
-
-function useIsPhone() {
-  return useSyncExternalStore(
-    (onChange) => {
-      phone.addEventListener('change', onChange)
-      return () => phone.removeEventListener('change', onChange)
-    },
-    () => phone.matches,
-  )
-}
 
 function PinIcon() {
   return (
@@ -92,13 +82,20 @@ export function LessonChange({ lesson }) {
   return <span className={isLessonOff(lesson) ? 'tt-change tt-change--off' : 'tt-change'}>{text}</span>
 }
 
-function Lesson({ lesson, tint, selection, isNow, onOpen }) {
+/** `minutesLeft` is for the list of one day: it says there what the line above the table says. */
+function Lesson({ lesson, tint, selection, isNow, isPast = false, minutesLeft, onOpen }) {
   const { t } = useI18n()
   const isOff = isLessonOff(lesson)
+  const look = isOff ? 'tt-item--off' : isNow ? 'tt-item--now' : isPast ? `tt-item--past tt-tint-${tint}` : `tt-tint-${tint}`
   const part = selection.kind === 'group' ? lesson.groups.find((group) => group.name === selection.name)?.part : ''
   return (
-    <div className={isOff ? 'tt-item tt-item--off' : isNow ? 'tt-item tt-item--now' : `tt-item tt-tint-${tint}`}>
+    <div className={`tt-item ${look}`}>
       <span className="sr-only">{getLessonTime(lesson)}</span>
+      {isNow && !isOff && minutesLeft ? (
+        <span className="tt-item__left">
+          {t('timetable.now')}, {t('timetable.minutesLeft', { count: minutesLeft })}
+        </span>
+      ) : null}
       <LessonChange lesson={lesson} />
       <strong>{lesson.subject}</strong>
       <span className="tt-item__where">
@@ -128,7 +125,7 @@ function JoinedEvent({ event }) {
   )
 }
 
-const renderItem = (item, selection, nowMinutes, onOpen) =>
+const renderItem = (item, selection, nowMinutes, onOpen, inList = false) =>
   item.event ? (
     <JoinedEvent event={item.event} />
   ) : (
@@ -137,6 +134,8 @@ const renderItem = (item, selection, nowMinutes, onOpen) =>
       tint={item.tint}
       selection={selection}
       isNow={nowMinutes >= item.from && nowMinutes < item.till}
+      isPast={inList && nowMinutes >= item.till}
+      minutesLeft={inList ? item.till - nowMinutes : undefined}
       onOpen={onOpen}
     />
   )
@@ -195,15 +194,37 @@ function WeekGrid({ days, periods, selection, todayKey, nowMinutes, onOpenLesson
   )
 }
 
-/** One day as a list, for phones. */
-function DayList({ days, dayKey, onPickDay, selection, todayKey, nowMinutes, onOpenLesson }) {
+/** A finger that goes sideways. The edges of the screen belong to the phone itself. */
+function useSwipe(onSwipe) {
+  const start = useRef(null)
+  return {
+    onTouchStart(event) {
+      const [touch] = event.touches
+      const isInside = touch.clientX > 24 && touch.clientX < window.innerWidth - 24
+      start.current = event.touches.length === 1 && isInside ? { x: touch.clientX, y: touch.clientY } : null
+    },
+    onTouchEnd(event) {
+      if (!start.current) return
+      const [touch] = event.changedTouches
+      const x = touch.clientX - start.current.x
+      const y = touch.clientY - start.current.y
+      if (Math.abs(x) > 60 && Math.abs(x) > 2 * Math.abs(y)) onSwipe(x < 0 ? 1 : -1)
+    },
+  }
+}
+
+/** One day as a list, for phones. The arrows of the week stand on both sides of its days. */
+function DayList({ days, dayKey, onPickDay, onSwipe, back, forward, selection, todayKey, nowMinutes, onOpenLesson }) {
   const { languageCode, t } = useI18n()
   const weekdays = getWeekdayNames(languageCode)
-  const day = days.find((item) => item.key === dayKey) ?? days[0]
+  const index = Math.max(0, days.findIndex((item) => item.key === dayKey))
+  const day = days[index]
+  const swipe = useSwipe((step) => onSwipe(step, days[index + step]))
 
   return (
-    <>
+    <div className="tt-list" {...swipe}>
       <div className="tt-days" role="group" aria-label={t('timetable.days')}>
+        {back}
         {days.map((item) => (
           <button
             key={item.key}
@@ -216,6 +237,7 @@ function DayList({ days, dayKey, onPickDay, selection, todayKey, nowMinutes, onO
             <b>{item.date.getDate()}</b>
           </button>
         ))}
+        {forward}
       </div>
       {day.items.length ? (
         <ol key={day.key} className="tt-day">
@@ -225,14 +247,25 @@ function DayList({ days, dayKey, onPickDay, selection, todayKey, nowMinutes, onO
                 <b>{item.start}</b>
                 {item.end}
               </span>
-              {renderItem(item, selection, day.key === todayKey ? nowMinutes : -1, day.key >= todayKey ? onOpenLesson : undefined)}
+              {renderItem(item, selection, day.key === todayKey ? nowMinutes : -1, day.key >= todayKey ? onOpenLesson : undefined, true)}
             </li>
           ))}
         </ol>
       ) : (
         <p className="tt-empty">{t('timetable.noLessonsDay')}</p>
       )}
-    </>
+    </div>
+  )
+}
+
+function WeekArrow({ isBack = false, ...button }) {
+  const { t } = useI18n()
+  return (
+    <button type="button" className="tt-arrow" aria-label={t(isBack ? 'timetable.previousWeek' : 'timetable.nextWeek')} {...button}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d={isBack ? 'M15 5l-7 7 7 7' : 'M9 5l7 7-7 7'} />
+      </svg>
+    </button>
   )
 }
 
@@ -322,26 +355,26 @@ function WeekView({ timetables, selection, events = NONE, changes = NONE, overTe
   const canGoOn = !to || toDateKey(addDays(monday, 7)) <= to
   const homeDay = getFirstDay(timetables, now)
   const isHome = toDateKey(getMonday(homeDay)) === mondayKey
+  const back = <WeekArrow isBack onClick={() => setOpenDay(addDays(monday, -7))} disabled={!canGoBack} />
+  const forward = <WeekArrow onClick={() => setOpenDay(addDays(monday, 7))} disabled={!canGoOn} />
+
+  /** After Friday comes the next Monday, and before Monday the last Friday. */
+  function handleSwipe(step, nextDay) {
+    if (nextDay) setOpenDay(nextDay.date)
+    else if (step > 0 ? canGoOn : canGoBack) setOpenDay(addDays(monday, step > 0 ? 7 : WORK_DAYS - 8))
+  }
 
   return (
     <>
       {isOver ? <p className="tt-notice">{overText ?? t('timetable.notPublished')}</p> : null}
       {/* A professor has the lesson that is on on the first page of the cabinet. */}
-      {today && !onOpenLesson ? <NowLine items={today.items} nowMinutes={nowMinutes} /> : null}
+      {today && !onOpenLesson && !isPhone ? <NowLine items={today.items} nowMinutes={nowMinutes} /> : null}
 
       <div className="tt-bar">
         <div className="tt-bar__week">
-          <button type="button" onClick={() => setOpenDay(addDays(monday, -7))} disabled={!canGoBack} aria-label={t('timetable.previousWeek')}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M15 5l-7 7 7 7" />
-            </svg>
-          </button>
+          {isPhone ? null : back}
           <strong aria-live="polite">{formatDayRange(monday, addDays(monday, WORK_DAYS - 1), languageCode)}</strong>
-          <button type="button" onClick={() => setOpenDay(addDays(monday, 7))} disabled={!canGoOn} aria-label={t('timetable.nextWeek')}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M9 5l7 7-7 7" />
-            </svg>
-          </button>
+          {isPhone ? null : forward}
           {isHome || isOver ? null : (
             <button type="button" className="tt-bar__today" onClick={() => setOpenDay(homeDay)}>
               {t('timetable.toToday')}
@@ -371,6 +404,9 @@ function WeekView({ timetables, selection, events = NONE, changes = NONE, overTe
           days={days}
           dayKey={toDateKey(openDay)}
           onPickDay={(key) => setOpenDay(parseDateKey(key))}
+          onSwipe={handleSwipe}
+          back={back}
+          forward={forward}
           selection={selection}
           todayKey={todayKey}
           nowMinutes={nowMinutes}

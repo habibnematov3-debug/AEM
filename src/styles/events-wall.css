@@ -20,9 +20,11 @@
   transition: background-color var(--duration-fast), color var(--duration-fast);
 }
 
+.segmented button svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .segmented button:hover { color: var(--text); }
 .segmented button[aria-pressed='true'] { background: #fff; color: var(--text); box-shadow: var(--shadow-sm); }
 
+.wall-tools { display: contents; }
 .wall-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 .wall-filters button,
@@ -197,24 +199,39 @@
 .calendar__empty p { margin: 0; color: var(--text-2); }
 .calendar__agenda { display: none; }
 
-@media (max-width: 760px) {
-  .wall-page { gap: 18px; }
-  .wall-filters { flex-wrap: nowrap; margin: 0 -16px; padding: 2px 16px 6px; overflow-x: auto; scrollbar-width: none; }
+@media (max-width: 900px) {
+  .wall-page { gap: 14px; }
+  .wall-tools { display: flex; align-items: center; gap: 4px; margin: 0 -16px 0 0; padding-right: 16px; }
+  .wall-tools .segmented { flex: none; }
+  .wall-tools .segmented:only-child { flex: 1; }
+  .wall-tools .segmented:only-child button { flex: 1; }
+  .wall-tools .segmented button { display: grid; place-items: center; padding: 0 11px; }
+  /* The days go under the switch; the last one is half hidden, so it is clear that there are more. */
+  .wall-filters { flex: 1; flex-wrap: nowrap; min-width: 0; margin-left: -16px; padding: 3px 14px 3px 16px; overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to left, transparent, #000 18px); }
   .wall-filters::-webkit-scrollbar { display: none; }
+  .wall-filters button,
+  .wall-filters select { min-height: 44px; border-radius: 22px; padding-inline: 14px; }
   .wall-filters select { margin-left: 0; }
+}
 
-  .next-ticket { grid-template-columns: 72px minmax(0, 1fr); gap: 14px; padding-right: 16px; }
-  .next-ticket .event-art { height: 64px; }
-  .next-ticket__body strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.22; white-space: normal; }
-  .next-ticket__side { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-right: -6px; padding: 10px 4px 4px; border-top: 2px dashed var(--border); }
-  .next-ticket__open { white-space: nowrap; }
-  .next-ticket .countdown { gap: 10px; }
-  /* While days are left, minutes only take room. */
-  .next-ticket .countdown__part:nth-child(3):last-child { display: none; }
+@media (max-width: 760px) {
+  /* One line, like a ticket with its stub. */
+  .next-ticket { grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; padding: 8px 0 8px 8px; border-radius: 18px; }
+  .next-ticket .event-art { height: 56px; border-radius: 12px; }
+  .next-ticket__body strong { font-size: 1.05rem; }
+  .next-ticket__body > span { overflow: hidden; font-size: 0.94rem; text-overflow: ellipsis; white-space: nowrap; }
+  .next-ticket__side { align-self: stretch; align-content: center; justify-items: center; min-width: 74px; padding: 0 12px; border-left: 2px dashed var(--border); color: var(--accent); }
+  .next-ticket__open { display: none; }
+  .next-ticket .countdown { display: grid; gap: 0; justify-items: center; font-weight: 600; line-height: 1.2; }
+  /* While days are left, hours and minutes only take room. */
+  .next-ticket .countdown__part:nth-child(2):nth-last-child(2),
+  .next-ticket .countdown__part:nth-child(3) { display: none; }
 
-  .calendar__day { flex-flow: row wrap; align-content: flex-start; justify-content: center; gap: 3px; min-height: 56px; padding: 4px 2px; }
-  .calendar__number { width: 100%; min-width: 0; align-self: auto; }
-  .calendar__day--today .calendar__number { width: 32px; }
+  .calendar__bar h2 { font-size: 1.3rem; }
+  .calendar__arrow { width: 44px; height: 44px; }
+  .calendar__day { flex-flow: row wrap; align-content: flex-start; justify-content: center; gap: 3px; min-height: 52px; padding: 2px; }
+  .calendar__number { width: 100%; min-width: 0; height: 36px; align-self: auto; }
+  .calendar__day--today .calendar__number { width: 36px; border-radius: 18px; }
   .calendar__day--selected { box-shadow: inset 0 0 0 2px var(--accent); }
   .calendar__weekdays span { padding: 6px 0; text-align: center; }
   .calendar__event { width: 7px; height: 7px; padding: 0; border-radius: 50%; font-size: 0; pointer-events: none; }
@@ -227,7 +244,43 @@
   .calendar__agenda-item span { color: var(--text-2); }
 }
 
+/* Phones: the nearest event is large, the others are rows. A row opens the event,
+   where its button is always at the bottom of the screen. */
 @media (max-width: 600px) {
-  .wall-grid { grid-template-columns: minmax(0, 1fr); gap: 30px; }
-  .open-slot { aspect-ratio: auto; min-height: 132px; }
+  .wall-grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+
+  .wall-card--lead { margin-bottom: 12px; }
+  .wall-card--lead .poster { gap: 12px; }
+  .wall-card--lead .poster__cover { aspect-ratio: 16 / 9; }
+  .wall-card--lead .wall-card__row { margin-top: 10px; }
+  .wall-card--lead .button { min-height: 46px; }
+
+  .wall-card:not(.wall-card--lead) { justify-content: center; min-height: 112px; padding: 10px 14px 10px 124px; border-radius: 18px; background: #fff; box-shadow: var(--shadow-sm); transition: transform var(--duration-fast); }
+  .wall-card:not(.wall-card--lead):active { transform: scale(0.985); }
+  /* The whole row is the link. */
+  .wall-card:not(.wall-card--lead) .wall-card__poster::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+  .wall-card:not(.wall-card--lead) .poster__cover { position: absolute; inset: 8px auto 8px 8px; width: 104px; aspect-ratio: auto; border-radius: 13px; }
+  .wall-card:not(.wall-card--lead) .poster__date { top: 6px; left: 6px; min-width: 42px; padding: 5px 5px 4px; border-radius: 10px; }
+  .wall-card:not(.wall-card--lead) .poster__date strong { font-size: 1.12rem; }
+  .wall-card:not(.wall-card--lead) .poster__date span { margin-top: 2px; font-size: 0.74rem; }
+  .wall-card:not(.wall-card--lead) .poster__title { font-size: 1.06rem; }
+  .wall-card:not(.wall-card--lead) .poster__meta { margin-top: 3px; font-size: 0.92rem; }
+  .wall-card:not(.wall-card--lead) .wall-card__mates { margin-top: 4px; font-size: 0.9rem; }
+  .wall-card:not(.wall-card--lead) .wall-card__row { min-height: 0; margin-top: 3px; }
+  .wall-card:not(.wall-card--lead) .wall-card__row .button { display: none; }
+  .wall-card:not(.wall-card--lead) .wall-card__status { font-size: 0.9rem; }
+  .wall-card:not(.wall-card--lead) .wall-card__stub { justify-content: flex-start; min-height: 0; margin-top: 3px; padding: 0; background: none; font-size: 0.92rem; }
+  .wall-card:not(.wall-card--lead) .wall-card__stub strong { display: none; }
+  .wall-card:not(.wall-card--lead) .lesson-clash { margin-top: 4px; font-size: 0.88rem; }
+  /* The heart is on the picture; what a finger hits is larger than what is seen. */
+  .wall-card:not(.wall-card--lead) .wall-card__like { inset: auto auto 2px 62px; z-index: 1; min-width: 50px; height: 50px; padding: 0 9px; border: 7px solid transparent; border-radius: 25px; background-clip: padding-box; box-shadow: none; font-size: 0.86rem; }
+  .wall-card:not(.wall-card--lead) .wall-card__like svg { width: 18px; height: 18px; }
+
+  .open-slot { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 64px; aspect-ratio: auto; padding: 8px; }
+  .open-slot svg { width: 26px; }
+  .wall-skeleton { aspect-ratio: auto; height: 112px; }
+  .wall-skeleton:first-child { height: 300px; margin-bottom: 12px; }
+  .wall-message { margin-bottom: 14px; padding: 22px 18px; }
+  .wall-message h2 { font-size: 1.25rem; }
+  .wall-past { margin-top: 22px; }
 }

@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { confirmGroupMembers, fetchGroupMembers, removeGroupMember } from '../api/cabinetApi'
 import { MessageList } from '../components/GroupPosts'
 import SectionTabs from '../components/SectionTabs'
+import { useIsPhone } from '../hooks/useIsPhone'
 import { useI18n } from '../i18n/LanguageContext'
 import SurveyDesk from '../surveys/SurveyDesk'
 import { getErrorText } from '../utils/cabinet'
@@ -12,13 +13,17 @@ import GroupEvents from './GroupEvents'
 import GroupMembers from './GroupMembers'
 import MessageReaders from './MessageReaders'
 import PostForm from './PostForm'
+import QuickActions from './QuickActions'
 import TutorHome from './TutorHome'
 
 const TABS = ['home', 'group', 'messages', 'surveys', 'events']
+// Five names do not fit a phone: there surveys are a page opened from the first one.
+const PHONE_TABS = TABS.filter((name) => name !== 'surveys')
 
 /** The first page for all groups of a tutor; the people, messages and events of one. */
-function CuratorCabinet({ user, isBoth, groups, groupName, onChangeGroup, onOpenGroup, tab: linkedTab, onChangeTab, postId, onOpenMessage, surveyId, onOpenSurvey, timetables, events, cabinet, renderOwnActions, say }) {
+function CuratorCabinet({ user, isBoth, groups, groupName, onChangeGroup, onOpenGroup, tab: linkedTab, onChangeTab, onOpenSection, postId, onOpenMessage, surveyId, onOpenSurvey, timetables, events, cabinet, renderOwnActions, say }) {
   const { t } = useI18n()
+  const isPhone = useIsPhone()
   const { posts, memberCounts } = cabinet.data
   const [loaded, setLoaded] = useState({ groupName: '', members: null })
   const [hasFailed, setHasFailed] = useState(false)
@@ -57,6 +62,32 @@ function CuratorCabinet({ user, isBoth, groups, groupName, onChangeGroup, onOpen
 
   return (
     <>
+      <div className="cab-bar">
+        {isPhone && tab === 'surveys' ? null : (
+          <SectionTabs
+            label={t('cabinet.sections')}
+            value={tab}
+            onChange={onChangeTab}
+            tabs={(isPhone ? PHONE_TABS : TABS).map((value) => ({ value, label: t(`cabinet.tabs.${value}`) }))}
+          />
+        )}
+        {tab === 'surveys' ? (
+          surveyId ? null : (
+            <button type="button" className="button button--primary" onClick={() => onOpenSurvey('new')}>
+              {t('surveys.staff.add')}
+            </button>
+          )
+        ) : tab === 'messages' || (tab === 'home' && !isPhone) ? (
+          <button type="button" className="button button--primary" data-tour="write" onClick={() => setForm({})}>
+            {t('cabinet.messages.add')}
+          </button>
+        ) : isPhone ? null : (
+          <Link to={`/timetable?${new URLSearchParams({ group: groupName })}`} className="button button--outline">
+            {t('cabinet.group.timetable')}
+          </Link>
+        )}
+      </div>
+
       {groups.length > 1 && !isAboutAll ? (
         <div className="cab-chips" role="group" aria-label={t('cabinet.group.pick')}>
           {groups.map((name) => (
@@ -67,30 +98,7 @@ function CuratorCabinet({ user, isBoth, groups, groupName, onChangeGroup, onOpen
         </div>
       ) : null}
 
-      <div className="cab-bar">
-        <SectionTabs
-          label={t('cabinet.sections')}
-          value={tab}
-          onChange={onChangeTab}
-          tabs={TABS.map((value) => ({ value, label: t(`cabinet.tabs.${value}`) }))}
-        />
-        {tab === 'messages' || tab === 'home' ? (
-          <button type="button" className="button button--primary" data-tour="write" onClick={() => setForm({})}>
-            {t('cabinet.messages.add')}
-          </button>
-        ) : tab === 'surveys' ? (
-          surveyId ? null : (
-            <button type="button" className="button button--primary" onClick={() => onOpenSurvey('new')}>
-              {t('surveys.staff.add')}
-            </button>
-          )
-        ) : (
-          <Link to={`/timetable?${new URLSearchParams({ group: groupName })}`} className="button button--outline">
-            {t('cabinet.group.timetable')}
-          </Link>
-        )}
-      </div>
-
+      {isPhone && tab === 'home' ? <QuickActions actions={{ message: () => setForm({}), survey: () => onOpenSection('surveys') }} /> : null}
       {tab === 'home' ? (
         <TutorHome user={user} isBoth={isBoth} groups={groups} posts={posts} timetables={timetables} onOpenGroup={onOpenGroup} onOpenMessage={onOpenMessage} onOpenSurvey={onOpenSurvey} />
       ) : tab === 'surveys' ? (

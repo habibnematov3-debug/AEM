@@ -4,9 +4,9 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  min-height: calc(100dvh - 68px);
-  margin-top: -68px;
-  padding-top: 68px;
+  min-height: calc(100dvh - var(--bar));
+  margin-top: calc(-1 * var(--bar));
+  padding-top: var(--bar);
   overflow: hidden;
   background: var(--sky);
 }
@@ -46,11 +46,12 @@
 .landing-events { width: min(1240px, calc(100% - 48px)); margin: 0 auto; padding: 56px 0 72px; }
 
 .landing-footer { display: flex; justify-content: space-between; gap: 20px; width: min(1240px, calc(100% - 48px)); margin: 0 auto; padding: 24px 0 32px; border-top: 1px solid var(--border); color: var(--text-2); }
-.landing-footer a { color: var(--accent); font-weight: 600; }
+.landing-footer a { margin: -10px; padding: 10px; color: var(--accent); font-weight: 600; }
 
 @media (max-width: 900px) {
-  .landing-hero { min-height: 0; margin-top: -60px; padding-top: 60px; }
-  .landing-hero__copy { width: calc(100% - 32px); padding-top: 34px; }
+  .landing-hero { min-height: 0; }
+  .landing-hero__copy { width: calc(100% - 32px); padding-top: 30px; }
+  .landing-hero__in-menu { display: none; }
   .landing-hero .campus-scene { width: 135vw; margin: 36px 0 0 -20vw; translate: none; }
   .landing-events,
   .landing-footer { width: calc(100% - 32px); }

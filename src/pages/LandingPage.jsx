@@ -30,10 +30,11 @@ function LandingPage({ events, eventsLoading }) {
             <Link to="/students" className="button button--primary">
               {t('landing.browse')}
             </Link>
-            <Link to="/campus" className="button button--white">
+            {/* On phones these two are in the menu at the bottom. */}
+            <Link to="/campus" className="button button--white landing-hero__in-menu">
               {t('header.campus')}
             </Link>
-            <Link to="/timetable" className="button button--white">
+            <Link to="/timetable" className="button button--white landing-hero__in-menu">
               {t('timetable.title')}
             </Link>
           </div>
@@ -47,8 +48,8 @@ function LandingPage({ events, eventsLoading }) {
             [0, 1, 2].map((index) => <div key={index} className="wall-skeleton" />)
           ) : (
             <>
-              {upcoming.slice(0, MAX_UPCOMING).map((event) => (
-                <EventWallCard key={event.id} event={event} currentUser={null} />
+              {upcoming.slice(0, MAX_UPCOMING).map((event, index) => (
+                <EventWallCard key={event.id} event={event} currentUser={null} isLead={index === 0} />
               ))}
               <OpenSlot />
             </>

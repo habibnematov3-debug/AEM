@@ -10,7 +10,6 @@ import {
   fetchEvents,
   fetchMyNotifications,
   fetchOrganizerEvents,
-  getDefaultRoute,
   getStoredCurrentUser,
   likeEvent,
   logoutUser,
@@ -28,12 +27,13 @@ import {
   warmUpBackend,
 } from './api/aemApi'
 import Header from './components/Header'
+import NoConnection from './components/NoConnection'
 import TabBar from './components/TabBar'
 import { LanguageProvider, useI18n } from './i18n/LanguageContext'
 import { getStoredLanguageCode } from './i18n/translations'
 import SurveyBand from './surveys/SurveyBand'
 import { useMySurveys } from './surveys/useMySurveys'
-import { hasCabinet } from './utils/cabinet'
+import { getHomePath, hasCabinet } from './utils/cabinet'
 import { signInPath } from './utils/joinIntent'
 import { adminSiteUrl, isAdminSite } from './utils/site'
 import { getMyGroup, setMyGroup, subscribeToMyGroup } from './utils/timetable'
@@ -41,6 +41,9 @@ import './styles/app.css'
 import './styles/pages.css'
 
 const NEW_ACCOUNT_WINDOW_MS = 5 * 60 * 1000
+const RECONNECT_MS = 10 * 1000
+// These open for anybody, so they do not wait for the account.
+const OPEN_PAGES = /^\/(auth|students|campus|timetable|events\/[^/]+)$/
 const LandingPage = lazy(() => import('./pages/LandingPage'))
 const AuthPage = lazy(() => import('./pages/AuthPage'))
 const CampusPage = lazy(() => import('./pages/CampusPage'))
@@ -88,7 +91,7 @@ function HomeRoute({ currentUser, authReady, children }) {
   const redirect = new URLSearchParams(location.search).get('redirect')
 
   if (currentUser) {
-    return <Navigate to={getDefaultRoute()} replace />
+    return <Navigate to={getHomePath(currentUser)} replace />
   }
   // Older links open the sign-in form at "/?redirect=...".
   if (redirect) {
@@ -105,15 +108,15 @@ function HomeRoute({ currentUser, authReady, children }) {
 function RequireAuth({ currentUser, authReady, children }) {
   const location = useLocation()
 
+  if (currentUser) {
+    return children
+  }
+
   if (!authReady) {
     return <LoadingCard />
   }
 
-  if (!currentUser) {
-    return <Navigate to={signInPath(`${location.pathname}${location.search}`)} replace />
-  }
-
-  return children
+  return <Navigate to={signInPath(`${location.pathname}${location.search}`)} replace />
 }
 
 // The admin panel has its own address; old /admin links follow it there.
@@ -152,6 +155,9 @@ function App() {
   const [currentUser, setCurrentUser] = useState(null)
   const [events, setEvents] = useState([])
   const [authReady, setAuthReady] = useState(false)
+  // The saved session could not be checked because the site did not answer.
+  const [isCutOff, setIsCutOff] = useState(false)
+  const [reconnectKey, setReconnectKey] = useState(0)
   const [notifications, setNotifications] = useState([])
   const [notificationsLoading, setNotificationsLoading] = useState(false)
   const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0)
@@ -187,33 +193,49 @@ function App() {
 
   useEffect(() => {
     let isMounted = true
+    let nextTry = 0
 
     async function loadCurrentUser() {
+      window.clearTimeout(nextTry)
+      nextTry = 0
       try {
         const user = await fetchCurrentUser()
-        if (isMounted) {
-          setCurrentUser(user)
-        }
+        if (!isMounted) return
+        setCurrentUser(user)
       } catch (error) {
-        if (isMounted && error.status === 401) {
-          setCurrentUser(null)
-        }
-      } finally {
-        if (isMounted) {
-          setAuthReady(true)
+        if (!isMounted) return
+        // A bad connection does not sign anybody out: the session is still saved.
+        if (error.status !== 401 && getStoredCurrentUser()) {
+          setIsCutOff(true)
+          nextTry = window.setTimeout(loadCurrentUser, RECONNECT_MS)
+          return
         }
       }
+      setIsCutOff(false)
+      setAuthReady(true)
+    }
+
+    function handleOnline() {
+      if (nextTry) loadCurrentUser()
     }
 
     // Warm up the backend to reduce initial response delays
     warmUpBackend()
 
     loadCurrentUser()
+    window.addEventListener('online', handleOnline)
 
     return () => {
       isMounted = false
+      window.clearTimeout(nextTry)
+      window.removeEventListener('online', handleOnline)
     }
-  }, [])
+  }, [reconnectKey])
+
+  function handleReconnect() {
+    setIsCutOff(false)
+    setReconnectKey((key) => key + 1)
+  }
 
   useEffect(() => {
     function handleUnauthorized() {
@@ -518,6 +540,17 @@ function App() {
     />
   )
 
+  const isLost = isCutOff && !currentUser && !(isAdminSite ? location.pathname === '/auth' : OPEN_PAGES.test(location.pathname))
+  if (isLost) {
+    return (
+      <LanguageProvider languageCode={activeLanguageCode}>
+        <main id="main-content" tabIndex={-1}>
+          <NoConnection onRetry={handleReconnect} />
+        </main>
+      </LanguageProvider>
+    )
+  }
+
   if (isAdminSite) {
     return (
       <LanguageProvider languageCode={activeLanguageCode}>
@@ -564,9 +597,12 @@ function App() {
     )
   }
 
+  // Somebody with a saved session should not see the menu of a visitor first.
+  const showsTabs = currentUser || (location.pathname !== '/auth' && (authReady || !getStoredCurrentUser()))
+
   return (
     <LanguageProvider languageCode={activeLanguageCode}>
-      <div className={currentUser ? 'app-shell app-shell--tabs' : 'app-shell'}>
+      <div className={showsTabs ? 'app-shell app-shell--tabs' : 'app-shell'}>
         <SkipToMain />
         <ScrollToTop />
         <Header
@@ -656,7 +692,7 @@ function App() {
                 path="/events/:eventId/check-in"
                 element={
                   <RequireAuth currentUser={currentUser} authReady={authReady}>
-                    <EventCheckInScanPage currentUser={currentUser} />
+                    <EventCheckInScanPage />
                   </RequireAuth>
                 }
               />
@@ -724,7 +760,7 @@ function App() {
             </Routes>
           </Suspense>
         </main>
-        {currentUser ? <TabBar hasCabinet={hasCabinet(currentUser)} /> : null}
+        {showsTabs ? <TabBar user={currentUser} /> : null}
       </div>
     </LanguageProvider>
   )

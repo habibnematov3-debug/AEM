@@ -6,32 +6,11 @@ import { useI18n } from '../i18n/LanguageContext'
 import { getAudienceNames, getDue, splitTasks } from '../utils/cabinet'
 import { toDateKey } from '../utils/eventTime'
 import { addDays, applyChanges, getCoverage, getLessonsOn, isLessonOff, toMinutes } from '../utils/timetable'
+import QuickActions from './QuickActions'
 import Todo from './Todo'
 
 // How far ahead the next day with lessons is looked for.
 const NEXT_DAYS = 21
-const ICONS = {
-  task: 'M8 6h11M8 12h11M8 18h7M4 6h.01M4 12h.01M4 18h.01',
-  file: 'M12 16V5M7.5 9.5L12 5l4.5 4.5M5 19h14',
-  survey: 'M5 20V11M12 20V4M19 20v-6',
-  room: 'M6 20V4h12v16M3 20h18M14 12h.01',
-}
-
-function QuickActions({ actions }) {
-  const { t } = useI18n()
-  return (
-    <div className="quick" data-tour="quick">
-      {Object.entries(actions).map(([key, onClick]) => (
-        <button key={key} type="button" className={`quick__item quick__item--${key}`} onClick={onClick}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d={ICONS[key]} />
-          </svg>
-          <span>{t(`cabinet.quick.${key}`)}</span>
-        </button>
-      ))}
-    </div>
-  )
-}
 
 /** Today's lessons; when there are none or they are over, the nearest day with lessons. */
 function DayLessons({ timetables, getLessons, onOpenLesson }) {
@@ -134,7 +113,7 @@ function ProfessorHome({ user, teacherName, isBoth, timetables, tasks, changes, 
           ? [task.subject, getAudienceNames(task.audience)].join(', ')
           : `${getDue(task.dueOn, t, languageCode).text}. ${t('cabinet.answer.count', { total, count: handedIn })}`,
         action: waiting ? t('cabinet.answer.check', { count: waiting }) : t('cabinet.answer.view'),
-        isMain: waiting > 0,
+        count: waiting,
         onClick: () => onOpenTask(task.id),
       }
     })

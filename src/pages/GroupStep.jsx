@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 
 import { requestTeacher } from '../api/aemApi'
+import GroupNames from '../components/GroupNames'
 import LanguageSelect from '../components/LanguageSelect'
 import PageSEO from '../components/PageSEO'
 import { useTimetables } from '../hooks/useTimetable'
@@ -187,20 +188,15 @@ function GroupChoice({ group, onSave, onLater, onBack }) {
   const [picked, setPicked] = useState(group)
 
   const groups = useMemo(() => (timetables ? getGroups(timetables) : []), [timetables])
-  const rows = useMemo(() => {
+  const names = useMemo(() => {
     const text = query.toLowerCase().replace(/[\s-]/g, '')
-    const byLetter = new Map()
-    for (const item of groups) {
-      if (!item.name.toLowerCase().replaceAll('-', '').includes(text)) continue
-      byLetter.set(item.name[0], [...(byLetter.get(item.name[0]) ?? []), item])
-    }
-    return [...byLetter]
+    return groups.map((item) => item.name).filter((name) => name.toLowerCase().replaceAll('-', '').includes(text))
   }, [groups, query])
   // A group from an old semester may no longer be in the list.
   const chosen = groups.find((item) => item.name === picked?.name)
 
-  function pick(item) {
-    setPicked((current) => (current?.name === item.name ? current : { name: item.name, parts: [] }))
+  function pick(name) {
+    setPicked((current) => (current?.name === name ? current : { name, parts: [] }))
   }
 
   function pickPart(choice, part) {
@@ -232,25 +228,15 @@ function GroupChoice({ group, onSave, onLater, onBack }) {
               onKeyDown={(event) => {
                 if (event.key !== 'Enter') return
                 event.preventDefault()
-                if (rows.length === 1 && rows[0][1].length === 1) pick(rows[0][1][0])
+                if (names.length === 1) pick(names[0])
               }}
               placeholder={t('groupStep.search')}
               aria-label={t('groupStep.search')}
             />
           </div>
           <div className="tt-names">
-            {rows.length ? null : <p className="tt-quiet">{t('timetable.nothingFound')}</p>}
-            {rows.map(([letter, items]) => (
-              <ul key={letter}>
-                {items.map((item) => (
-                  <li key={item.name}>
-                    <button type="button" aria-pressed={item.name === picked?.name} onClick={() => pick(item)}>
-                      {item.name}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ))}
+            {names.length ? null : <p className="tt-quiet">{t('timetable.nothingFound')}</p>}
+            <GroupNames names={names} picked={picked?.name ?? ''} onPick={pick} />
           </div>
         </>
       )}

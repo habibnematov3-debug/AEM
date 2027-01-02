@@ -3,21 +3,20 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { markPostsRead } from '../api/cabinetApi'
 import { useI18n } from '../i18n/LanguageContext'
-import { getLanguageLocale } from '../i18n/translations'
 import {
   cancelParticipation,
-  checkInParticipant,
   fetchEventById,
-  fetchEventParticipants,
   participateInEvent,
 } from '../api/aemApi'
 import Countdown from '../components/Countdown'
 import EventCheckInPass from '../components/EventCheckInPass'
+import EventGuests from '../components/EventGuests'
 import EventPoster from '../components/EventPoster'
 import Groupmates from '../components/Groupmates'
 import LessonClash from '../components/LessonClash'
 import ShareEventPanel from '../components/ShareEventPanel'
 import PageSEO, { EventStructuredData } from '../components/PageSEO'
+import { useIsPhone } from '../hooks/useIsPhone'
 import { formatDisplayDate } from '../i18n/formatDate'
 import { compareByStart, getEventLifecycle, getEventStart, getTimeText } from '../utils/eventTime'
 import { rememberJoinIntent, signInPath, takeJoinIntent } from '../utils/joinIntent'
@@ -48,6 +47,43 @@ function SuggestedEvent({ event }) {
   )
 }
 
+/** Where to be and who invites. */
+function EventFacts({ event, organizer, showsMapLink }) {
+  const { languageCode, t } = useI18n()
+  return (
+    <ul className="event-facts">
+      <li>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 6.5h16v13H4zM4 10.5h16M8 4v4M16 4v4" />
+        </svg>
+        <span>
+          <strong>
+            {formatDisplayDate(`${event.eventDate}T00:00:00`, languageCode, { weekday: 'short', day: 'numeric', month: 'long' })}
+          </strong>
+          {getTimeText(event)}
+        </span>
+      </li>
+      <li>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 21s-6.5-5.8-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.2 12 21 12 21zM12 12.3a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6z" />
+        </svg>
+        <span>
+          <strong>{event.location}</strong>
+          {showsMapLink ? <Link to={`/campus?event=${event.id}`}>{t('eventDetails.showIn3d')}</Link> : null}
+        </span>
+      </li>
+      <li>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20c.8-3.6 3.8-5.5 7.5-5.5s6.7 1.9 7.5 5.5" />
+        </svg>
+        <span>
+          <strong>{organizer}</strong>
+        </span>
+      </li>
+    </ul>
+  )
+}
+
 function formatModerationStatus(status, languageCode) {
   const normalized = String(status ?? 'pending').toLowerCase()
   if (languageCode === 'ru') {
@@ -69,6 +105,7 @@ function EventDetailsPage({
   onToggleEventLike = null,
 }) {
   const { languageCode, t } = useI18n()
+  const isPhone = useIsPhone()
   const navigate = useNavigate()
   const { eventId } = useParams()
   const location = useLocation()
@@ -83,10 +120,6 @@ function EventDetailsPage({
   const [isJoining, setIsJoining] = useState(false)
   const [isCanceling, setIsCanceling] = useState(false)
   const [isTogglingLike, setIsTogglingLike] = useState(false)
-  const [checkInLoading, setCheckInLoading] = useState({})
-  const [participants, setParticipants] = useState([])
-  const [participantsStatus, setParticipantsStatus] = useState('idle')
-  const [participantsError, setParticipantsError] = useState('')
 
   useEffect(() => {
     let isMounted = true
@@ -154,52 +187,12 @@ function EventDetailsPage({
     }
   }, [authReady, currentUser?.id, event?.id, eventId])
 
+  // The ticket takes the place of what the person was reading.
   useEffect(() => {
-    let isMounted = true
-
-    async function loadParticipants() {
-      if (!event || !currentUser?.id) {
-        setParticipants([])
-        setParticipantsStatus('idle')
-        setParticipantsError('')
-        return
-      }
-
-      const canViewParticipants = currentUser.id === event.creatorId
-      if (!canViewParticipants) {
-        setParticipants([])
-        setParticipantsStatus('idle')
-        setParticipantsError('')
-        return
-      }
-
-      setParticipantsStatus('loading')
-      setParticipantsError('')
-
-      try {
-        const payload = await fetchEventParticipants(event.id)
-        if (!isMounted) {
-          return
-        }
-        setParticipants(payload.participants)
-        setParticipantsStatus('ready')
-      } catch (error) {
-        if (!isMounted) {
-          return
-        }
-
-        setParticipants([])
-        setParticipantsStatus('error')
-        setParticipantsError(error.message || t('eventDetails.participantsLoadError'))
-      }
-    }
-
-    loadParticipants()
-
-    return () => {
-      isMounted = false
-    }
-  }, [currentUser, event, t])
+    if (!justJoined) return
+    const isStill = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    document.querySelector('.event-pass, .join-panel')?.scrollIntoView({ block: isPhone ? 'center' : 'nearest', behavior: isStill ? 'auto' : 'smooth' })
+  }, [isPhone, justJoined])
 
   function handleGuestJoin() {
     rememberJoinIntent(event.id)
@@ -267,37 +260,6 @@ function EventDetailsPage({
     }
   }
 
-  async function handleCheckIn(participantId) {
-    if (!event || !currentUser || !participantId || checkInLoading[participantId]) {
-      return
-    }
-
-    setCheckInLoading((current) => ({ ...current, [participantId]: true }))
-    setActionFeedback({ type: '', message: '' })
-
-    try {
-      const result = await checkInParticipant(event.id, participantId)
-      if (result.event) {
-        setEvent(result.event)
-      }
-      setParticipants((current) =>
-        current.map((participant) =>
-          participant.id === String(participantId)
-            ? { ...participant, checkedInAt: result.participation?.checked_in_at ?? participant.checkedInAt }
-            : participant,
-        ),
-      )
-      setActionFeedback({ type: 'success', message: t('eventDetails.checkInSuccess') })
-    } catch (error) {
-      setActionFeedback({
-        type: 'error',
-        message: error.message || t('eventDetails.checkInError'),
-      })
-    } finally {
-      setCheckInLoading((current) => ({ ...current, [participantId]: false }))
-    }
-  }
-
   async function handleToggleLike() {
     if (!event || !currentUser || !onToggleEventLike || isTogglingLike) {
       return
@@ -346,6 +308,7 @@ function EventDetailsPage({
   const lifecycle = getEventLifecycle(event)
   const isFinished = lifecycle === 'finished'
   const canParticipate = !isCreator && isPubliclyAvailable
+  const isInvited = canParticipate && !isFinished && !event.isJoined && !event.isWaitlisted
   const canLike = isSignedIn && isPubliclyAvailable && onToggleEventLike
   const hasJoined = Boolean(event.isJoined)
   const isWaitlisted = Boolean(event.isWaitlisted)
@@ -358,7 +321,7 @@ function EventDetailsPage({
     .slice(0, MAX_SUGGESTIONS)
 
   return (
-    <div className="event-page" data-event-page={event.id}>
+    <div className={isInvited ? 'event-page event-page--invited' : 'event-page'} data-event-page={event.id}>
       <PageSEO title={event.title} description={event.description} path={`/events/${event.id}`} image={event.image} />
       <EventStructuredData event={event} />
       <button type="button" className="event-page__back" onClick={handleBack}>
@@ -375,36 +338,7 @@ function EventDetailsPage({
         </div>
 
         <div className="event-page__side">
-          <ul className="event-facts">
-            <li>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M4 6.5h16v13H4zM4 10.5h16M8 4v4M16 4v4" />
-              </svg>
-              <span>
-                <strong>
-                  {formatDisplayDate(`${event.eventDate}T00:00:00`, languageCode, { weekday: 'short', day: 'numeric', month: 'long' })}
-                </strong>
-                {getTimeText(event)}
-              </span>
-            </li>
-            <li>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 21s-6.5-5.8-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.2 12 21 12 21zM12 12.3a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6z" />
-              </svg>
-              <span>
-                <strong>{event.location}</strong>
-                {findVenue(event) && !isFinished ? <Link to={`/campus?event=${event.id}`}>{t('eventDetails.showIn3d')}</Link> : null}
-              </span>
-            </li>
-            <li>
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20c.8-3.6 3.8-5.5 7.5-5.5s6.7 1.9 7.5 5.5" />
-              </svg>
-              <span>
-                <strong>{organizerText}</strong>
-              </span>
-            </li>
-          </ul>
+          <EventFacts event={event} organizer={organizerText} showsMapLink={Boolean(findVenue(event)) && !isFinished} />
 
           <section className="join-panel">
             <div className="join-panel__numbers">
@@ -488,21 +422,19 @@ function EventDetailsPage({
                   {event.likesCount > 0 ? <span>{event.likesCount}</span> : null}
                 </button>
               ) : null}
+
+              {actionFeedback.message ? (
+                <p role="status" className={`event-feedback event-feedback--${actionFeedback.type}`}>
+                  {actionFeedback.message}
+                </p>
+              ) : null}
             </div>
 
-            {canParticipate && !isFinished && !hasJoined ? (
-              isWaitlisted ? (
-                <p className="join-panel__note">
-                  {event.waitlistPosition
-                    ? t('eventDetails.waitlistPositionInfo', { count: event.waitlistPosition })
-                    : t('eventDetails.waitlistedNote')}
-                </p>
-              ) : null
-            ) : null}
-
-            {actionFeedback.message ? (
-              <p role="status" className={`event-feedback event-feedback--${actionFeedback.type}`}>
-                {actionFeedback.message}
+            {canParticipate && !isFinished && !hasJoined && isWaitlisted ? (
+              <p className="join-panel__note">
+                {event.waitlistPosition
+                  ? t('eventDetails.waitlistPositionInfo', { count: event.waitlistPosition })
+                  : t('eventDetails.waitlistedNote')}
               </p>
             ) : null}
           </section>
@@ -515,96 +447,16 @@ function EventDetailsPage({
         </div>
       </article>
 
-      {isCreator ? (
-        <section className="event-details-participants">
-          <div className="event-details-participants__top">
-            <div>
-              <h2>{t('eventDetails.participantsTitle')}</h2>
-              <p>{t('eventDetails.participantsSubtitle')}</p>
-            </div>
-            <div className="event-details-participants__tools">
-              <Link
-                to={`/events/${event.id}/check-in`}
-                className="event-details-participants__scan"
-              >
-                {t('eventDetails.openScanner')}
-              </Link>
-              <span className="event-details-participants__count">{participants.length}</span>
-            </div>
-          </div>
-
-          {participantsStatus === 'loading' ? (
-            <p className="event-details-participants__empty">
-              {t('eventDetails.loadingParticipants')}
-            </p>
-          ) : participantsStatus === 'error' ? (
-            <p className="event-details-participants__empty event-details-feedback--error">
-              {participantsError || t('eventDetails.participantsLoadError')}
-            </p>
-          ) : participants.length ? (
-            <div className="event-details-participants__list">
-              {participants.map((participant) => (
-                <article key={participant.id} className="event-details-participant">
-                  <div className="event-details-participant__identity">
-                    {participant.profileImageUrl ? (
-                      <img
-                        src={participant.profileImageUrl}
-                        alt={participant.userName}
-                        className="event-details-participant__image"
-                      />
-                    ) : (
-                      <span className="event-details-participant__avatar">
-                        {participant.userName.trim().charAt(0)?.toUpperCase() || '?'}
-                      </span>
-                    )}
-
-                    <div>
-                      <strong>{participant.userName}</strong>
-                      <span>{participant.email}</span>
-                    </div>
-                  </div>
-
-                  <span className="event-details-participant__joined">
-                    {new Date(participant.joinedAt).toLocaleDateString(getLanguageLocale(languageCode))}
-                  </span>
-
-                  <div className="event-details-participant__status-actions">
-                    {participant.status === 'joined' && !participant.checkedInAt ? (
-                      <button
-                        type="button"
-                        className="event-details-participant__checkin"
-                        onClick={() => handleCheckIn(participant.id)}
-                        disabled={Boolean(checkInLoading[participant.id])}
-                      >
-                        {checkInLoading[participant.id]
-                          ? t('eventDetails.checkingIn')
-                          : t('eventDetails.checkIn')}
-                      </button>
-                    ) : participant.status === 'joined' && participant.checkedInAt ? (
-                      <span className="event-details-participant__checked-in">
-                        {t('eventDetails.checkedIn')}
-                      </span>
-                    ) : participant.status === 'waitlisted' ? (
-                      <span className="event-details-participant__waitlist">
-                        {t('eventDetails.waitlisted')}
-                      </span>
-                    ) : null}
-                  </div>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <p className="event-details-participants__empty">{t('eventDetails.noParticipants')}</p>
-          )}
-        </section>
-      ) : null}
+      {isCreator ? <EventGuests event={event} /> : null}
 
       {suggestions.length ? (
         <section className="event-page__also">
           <h2>{t('eventDetails.alsoTitle')}</h2>
           <div className="wall-grid">
             {suggestions.map((other) => (
-              <SuggestedEvent key={other.id} event={other} />
+              <article key={other.id} className="wall-card">
+                <SuggestedEvent event={other} />
+              </article>
             ))}
           </div>
         </section>

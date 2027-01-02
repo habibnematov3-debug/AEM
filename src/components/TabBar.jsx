@@ -1,6 +1,8 @@
 import { NavLink, useLocation } from 'react-router-dom'
 
 import { useI18n } from '../i18n/LanguageContext'
+import { hasCabinet } from '../utils/cabinet'
+import { signInPath } from '../utils/joinIntent'
 
 const ICONS = {
   events: 'M4 5h7v9H4zM13 5h7v5h-7zM13 12h7v7h-7zM4 16h7v3H4z',
@@ -12,31 +14,33 @@ const ICONS = {
 }
 
 /**
- * Bottom navigation on phones, for people who are signed in. Professors and
- * curators have their cabinet in place of tickets, which stay in the profile.
+ * Bottom navigation on phones. Professors and tutors begin with their cabinet
+ * and have their tickets in the profile; visitors can sign in from here.
  */
-function TabBar({ hasCabinet }) {
+function TabBar({ user }) {
   const { t } = useI18n()
-  const { pathname } = useLocation()
-  const tabs = [
-    { to: '/students', icon: 'events', label: t('header.tabEvents'), active: pathname === '/students' || /^\/events\/[^/]+$/.test(pathname) },
-    { to: '/timetable', icon: 'timetable', label: t('header.timetable') },
-    { to: '/campus', icon: 'campus', label: t('header.tabCampus') },
-    hasCabinet
-      ? { to: '/cabinet', icon: 'cabinet', label: t('header.tabCabinet') }
-      : { to: '/joined-events', icon: 'tickets', label: t('header.tabTickets') },
-    { to: '/profile', icon: 'profile', label: t('header.tabProfile') },
-  ]
+  const { pathname, search } = useLocation()
+  const events = { to: '/students', icon: 'events', label: t('header.tabEvents'), active: pathname === '/students' || /^\/events\/[^/]+$/.test(pathname) }
+  const timetable = { to: '/timetable', icon: 'timetable', label: t('header.timetable') }
+  const campus = { to: '/campus', icon: 'campus', label: t('header.tabCampus') }
+  const profile = { to: '/profile', icon: 'profile', label: t('header.tabProfile'), active: ['/profile', '/organizer'].includes(pathname) || pathname.startsWith('/surveys') }
+  const tabs = !user
+    ? [events, timetable, campus, { to: signInPath(pathname === '/' ? '' : `${pathname}${search}`), icon: 'profile', label: t('header.signIn'), active: false }]
+    : hasCabinet(user)
+      ? [{ to: '/cabinet', icon: 'cabinet', label: t('header.tabCabinet') }, timetable, events, campus, { ...profile, active: profile.active || pathname === '/joined-events' }]
+      : [events, timetable, campus, { to: '/joined-events', icon: 'tickets', label: t('header.tabTickets') }, profile]
 
   return (
     <nav className="tab-bar" aria-label={t('header.mobileNavigation')}>
       {tabs.map((tab) => {
         const active = tab.active ?? pathname === tab.to
         return (
-          <NavLink key={tab.to} to={tab.to} className={active ? 'tab-bar__item tab-bar__item--active' : 'tab-bar__item'}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d={ICONS[tab.icon]} />
-            </svg>
+          <NavLink key={tab.icon} to={tab.to} className={active ? 'tab-bar__item tab-bar__item--active' : 'tab-bar__item'}>
+            <span className="tab-bar__icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d={ICONS[tab.icon]} />
+              </svg>
+            </span>
             <span>{tab.label}</span>
           </NavLink>
         )

@@ -34,6 +34,14 @@ function EmailCodeForm({ asksPassword, sentAt, isSubmitting, onSubmit, onResend,
     onSubmit({ code, password })
   }
 
+  function handleCode(event) {
+    // Codes are often pasted with spaces, so clean them up instead of limiting the length.
+    const next = event.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH)
+    setCode(next)
+    // Nothing else to fill in: the last digit is also the button.
+    if (!asksPassword && next.length === CODE_LENGTH && next !== code) onSubmit({ code: next, password })
+  }
+
   return (
     <>
       <form className="auth-form" onSubmit={handleSubmit}>
@@ -47,8 +55,7 @@ function EmailCodeForm({ asksPassword, sentAt, isSubmitting, onSubmit, onResend,
             autoFocus
             disabled={isSubmitting}
             value={code}
-            // Codes are often pasted with spaces, so clean them up instead of limiting the length.
-            onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, CODE_LENGTH))}
+            onChange={handleCode}
             // Tapping a rejected code selects it, so the next one replaces it.
             onFocus={(event) => event.target.select()}
             aria-describedby="email-code-hint"

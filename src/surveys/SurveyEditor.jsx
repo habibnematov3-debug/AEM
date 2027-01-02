@@ -121,8 +121,8 @@ function SurveyEditor({ role, survey, template, audience, memberCounts, onSaved,
 
   return (
     <div className="sv-editor">
-      <header className="sv-editor__head">
-        <button type="button" className="sv-link" onClick={onClose}>
+      <header className={survey ? 'sv-editor__head' : 'sv-editor__head sv-editor__head--new'}>
+        <button type="button" className={isSent ? 'sv-link' : 'sv-link sv-back'} onClick={onClose}>
           {t(survey ? 'surveys.player.back' : 'surveys.staff.back')}
         </button>
         <h2>{survey ? survey.title || t('surveys.staff.untitled') : t('surveys.editor.newTitle')}</h2>

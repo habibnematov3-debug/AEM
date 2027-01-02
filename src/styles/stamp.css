@@ -24,8 +24,11 @@
 /* The next places wait to be stamped. */
 .stamps__slot { width: 100%; max-width: 124px; aspect-ratio: 1; margin: 0 auto; border: 2px dashed var(--border-strong); border-radius: 50%; }
 
-@media (max-width: 800px) {
-  .stamps { padding: 18px 16px; }
-  .stamps ul { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 14px 10px; }
-  .stamps a { font-size: 0.94rem; }
+/* One line that a finger pulls sideways. */
+@media (max-width: 900px) {
+  .stamps { gap: 12px; padding: 16px; }
+  .stamps ul { display: flex; gap: 10px; margin: 0 -16px; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; }
+  .stamps ul::-webkit-scrollbar { display: none; }
+  .stamps li { flex: 0 0 86px; }
+  .stamps a { gap: 6px; font-size: 0.9rem; line-height: 1.2; }
 }

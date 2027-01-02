@@ -3,7 +3,7 @@
 .auth-page {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  min-height: calc(100dvh - 68px);
+  min-height: calc(100dvh - var(--bar));
 }
 
 .auth-wall { position: relative; overflow: hidden; background: linear-gradient(#bfdcef, #eaf4fa); }
@@ -119,7 +119,7 @@
 .auth-card__footer button:disabled { color: var(--text-2); text-decoration: none; cursor: default; }
 
 @media (max-width: 900px) {
-  .auth-page { grid-template-columns: minmax(0, 1fr); grid-template-rows: 150px auto; min-height: calc(100dvh - 60px); }
-  .auth-panel { align-items: start; padding: 32px 20px 48px; }
+  .auth-page { grid-template-columns: minmax(0, 1fr); grid-template-rows: 112px auto; min-height: calc(100dvh - var(--bar)); }
+  .auth-panel { align-items: start; padding: 26px 20px 40px; }
   .auth-card h1 { font-size: 2rem; }
 }

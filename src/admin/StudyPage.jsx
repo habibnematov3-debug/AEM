@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 
 import { fetchAdminStudy, fetchAdminUsers, refreshAdminTimetable } from '../api/aemApi'
 import { saveUserCabinet } from '../api/cabinetApi'
+import { useIsPhone } from '../hooks/useIsPhone'
 import { formatDisplayDate } from '../i18n/formatDate'
 import { useI18n } from '../i18n/LanguageContext'
 import { downloadCsv } from '../utils/csv'
@@ -11,7 +12,7 @@ import { getFacultyName, groupByFaculty } from '../utils/faculty'
 import { parseDateKey } from '../utils/timetable'
 import { useAdmin } from './AdminContext'
 import { matchesText } from './adminEvents'
-import { Icon, PageHead, SearchField, Tabs } from './parts'
+import { Icon, PageHead, SearchField, SlimButton, Tabs } from './parts'
 import PersonPicker from './PersonPicker'
 
 const TABS = ['teachers', 'groups', 'timetable']
@@ -43,6 +44,17 @@ function FilterTabs({ filters, rows, value, onChange, hidesEmpty = [] }) {
     .map((key) => ({ value: key, label: t(`study.${key}`), count: rows.filter(filters[key]).length }))
     .filter((option) => option.count || option.value === value || !hidesEmpty.includes(option.value))
   return <Tabs label={t('study.title')} value={value} onChange={onChange} options={options} />
+}
+
+/** What to do with a row: in full on a computer, one short word on a phone. */
+function RowButton({ label, shortLabel, isNew, onClick }) {
+  const isPhone = useIsPhone()
+  return (
+    <button type="button" className="adm-button" aria-label={label} onClick={onClick}>
+      {isPhone && isNew ? <Icon name="plus" /> : null}
+      {isPhone ? shortLabel : label}
+    </button>
+  )
 }
 
 function Teachers({ teachers, sent, users, onSave }) {
@@ -87,10 +99,7 @@ function Teachers({ teachers, sent, users, onSave }) {
       <div className="adm-tools">
         <FilterTabs filters={TEACHER_FILTERS} rows={rows} value={filter} onChange={setFilter} hidesEmpty={['missing']} />
         <SearchField value={query} onChange={setQuery} placeholder={t('study.searchTeachers')} />
-        <button type="button" className="adm-button" disabled={!list.length} onClick={handleDownload}>
-          <Icon name="download" />
-          {t('admin.downloadList')}
-        </button>
+        <SlimButton icon="download" label={t('admin.downloadList')} disabled={!list.length} onClick={handleDownload} />
       </div>
       {list.length ? null : <p className="adm-empty">{t('admin.nothingFound')}</p>}
       <ul className="adm-list">
@@ -126,9 +135,7 @@ function Teachers({ teachers, sent, users, onSave }) {
                     {t('study.waits')}
                   </Link>
                 ) : (
-                  <button type="button" className="adm-button" onClick={() => setOpened(row)}>
-                    {t('study.openFor')}
-                  </button>
+                  <RowButton isNew label={t('study.openFor')} shortLabel={t('admin.users.workspace')} onClick={() => setOpened(row)} />
                 )}
               </div>
             )}
@@ -196,10 +203,7 @@ function Groups({ groups, users, onSave }) {
           ))}
         </select>
         <SearchField value={query} onChange={setQuery} placeholder={t('study.searchGroups')} />
-        <button type="button" className="adm-button" disabled={!list.length} onClick={handleDownload}>
-          <Icon name="download" />
-          {t('admin.downloadList')}
-        </button>
+        <SlimButton icon="download" label={t('admin.downloadList')} disabled={!list.length} onClick={handleDownload} />
       </div>
       {list.length ? null : <p className="adm-empty">{t('admin.nothingFound')}</p>}
       <ul className="adm-list">
@@ -223,9 +227,12 @@ function Groups({ groups, users, onSave }) {
               {row.students ? <span className="adm-quiet">{t('study.confirmed', { count: row.confirmed })}</span> : null}
             </div>
             <div className="adm-row__actions">
-              <button type="button" className="adm-button" onClick={() => setOpened(row)}>
-                {t(row.tutor ? 'study.changeTutor' : 'study.assign')}
-              </button>
+              <RowButton
+                isNew={!row.tutor}
+                label={t(row.tutor ? 'study.changeTutor' : 'study.assign')}
+                shortLabel={t(row.tutor ? 'admin.event.edit' : 'study.tutorName')}
+                onClick={() => setOpened(row)}
+              />
             </div>
           </li>
         ))}
@@ -346,6 +353,7 @@ function StudyPage() {
       <PageHead title={t('study.title')} />
       <div className="adm-tools">
         <Tabs
+          isPages
           label={t('study.title')}
           value={tab}
           onChange={(value) => setSearchParams({ tab: value }, { replace: true })}

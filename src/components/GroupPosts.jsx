@@ -96,7 +96,7 @@ function getEventText({ eventDate, startTime, location }, languageCode) {
 function getSource(post, isOwn, t, languageCode, hasSubject) {
   const date = formatDisplayDate(post.createdAt, languageCode, { day: 'numeric', month: 'long' })
   const parts = isOwn
-    ? [t('cabinet.forGroups', { groups: getAudienceNames(post.audience) }), t('cabinet.sentOn', { date })]
+    ? [getAudienceNames(post.audience), post.dueOn ? '' : date]
     : // The date it was sent matters only when the post has no date of its own.
       [post.author, post.dueOn || post.change || post.event ? '' : date]
   return [hasSubject ? post.subject : '', ...parts].filter(Boolean).join(', ')

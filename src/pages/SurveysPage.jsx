@@ -16,7 +16,7 @@ function SurveysPage({ surveys, hasFailed, onRetry }) {
   return (
     <div className="tt-page sv-page">
       <PageSEO title={t('surveys.title')} description={t('surveys.title')} path="/surveys" noindex />
-      <h1>{t('surveys.title')}</h1>
+      <h1 className="in-top-line">{t('surveys.title')}</h1>
       {!surveys ? (
         hasFailed ? (
           <div className="tt-empty" role="alert">

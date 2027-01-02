@@ -1,11 +1,18 @@
+import { useNavigate } from 'react-router-dom'
+
+import { useIsPhone } from '../hooks/useIsPhone'
 import { useI18n } from '../i18n/LanguageContext'
 import { downloadCsv } from '../utils/csv'
 import { toDateKey } from '../utils/eventTime'
+import CardMenu from './CardMenu'
 
-/** The people who chose the group, and how active they are. */
+/** The people who chose the group, those to be confirmed first, and how active they are. */
 function GroupMembers({ groupName, members, onConfirm, onRemove }) {
   const { t } = useI18n()
+  const isPhone = useIsPhone()
+  const navigate = useNavigate()
   const waiting = members.filter((member) => !member.isConfirmed)
+  const sorted = [...waiting, ...members.filter((member) => member.isConfirmed)]
   if (!members.length) return <p className="tt-empty">{t('cabinet.group.empty')}</p>
 
   function handleReport() {
@@ -27,9 +34,19 @@ function GroupMembers({ groupName, members, onConfirm, onRemove }) {
     <section className="cab-panel">
       <div className="cab-panel__head">
         <h2>{t('cabinet.students', { count: members.length })}</h2>
-        <button type="button" className="cab-link" onClick={handleReport}>
-          {t('cabinet.group.report')}
-        </button>
+        {isPhone ? (
+          <CardMenu
+            title={groupName}
+            items={[
+              { label: t('cabinet.group.timetable'), onClick: () => navigate(`/timetable?${new URLSearchParams({ group: groupName })}`) },
+              { label: t('cabinet.group.report'), onClick: handleReport },
+            ]}
+          />
+        ) : (
+          <button type="button" className="cab-link" onClick={handleReport}>
+            {t('cabinet.group.report')}
+          </button>
+        )}
       </div>
       {waiting.length ? (
         <div className="cab-notify">
@@ -40,7 +57,7 @@ function GroupMembers({ groupName, members, onConfirm, onRemove }) {
         </div>
       ) : null}
       <ul className="cab-members">
-        {members.map((member) => (
+        {sorted.map((member) => (
           <li key={member.id}>
             <div className="cab-members__who">
               <strong>
@@ -49,7 +66,7 @@ function GroupMembers({ groupName, members, onConfirm, onRemove }) {
               </strong>
               <span>{member.email}</span>
             </div>
-            <span className="cab-members__events">
+            <span className={member.events.length ? 'cab-members__events' : 'cab-members__events cab-members__events--none'}>
               {member.events.length
                 ? t('cabinet.group.attendance', { joined: member.events.length, came: member.events.filter((event) => event.came).length })
                 : t('cabinet.group.noEvents')}
@@ -62,9 +79,13 @@ function GroupMembers({ groupName, members, onConfirm, onRemove }) {
                   {t('cabinet.group.confirm')}
                 </button>
               )}
-              <button type="button" className="cab-link cab-link--quiet" onClick={() => onRemove(member)} aria-label={`${t('cabinet.group.remove')}: ${member.name}`}>
-                {t('cabinet.group.remove')}
-              </button>
+              {isPhone ? (
+                <CardMenu title={member.name} items={[{ label: t('cabinet.group.remove'), onClick: () => onRemove(member), isDanger: true }]} />
+              ) : (
+                <button type="button" className="cab-link cab-link--quiet" onClick={() => onRemove(member)} aria-label={`${t('cabinet.group.remove')}: ${member.name}`}>
+                  {t('cabinet.group.remove')}
+                </button>
+              )}
             </div>
           </li>
         ))}

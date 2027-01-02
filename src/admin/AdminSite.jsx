@@ -22,12 +22,14 @@ import AnnouncementsPage from './AnnouncementsPage'
 import EventDrawer from './EventDrawer'
 import EventsPage from './EventsPage'
 import HistoryPage from './HistoryPage'
+import Navigation from './Navigation'
 import { Confirm, Icon } from './parts'
 import RoomHelp from './RoomHelp'
 import StudyPage from './StudyPage'
 import SurveysPage from './SurveysPage'
 import TodayPage from './TodayPage'
 import UsersPage from './UsersPage'
+import { useStep } from './useStep'
 import '../styles/header.css'
 import '../styles/organizer-events.css'
 import './admin.css'
@@ -43,25 +45,11 @@ const PAGES = [
   { to: '/history', key: 'history', isForSuperAdmins: true },
 ]
 
-function Navigation({ pages, counts }) {
-  const { t } = useI18n()
-  return (
-    <nav className="adm-nav" aria-label={t('admin.menu')}>
-      {pages.map((page) => (
-        <NavLink key={page.key} to={page.to} end={page.to === '/'} className="adm-nav__link">
-          <Icon name={page.key} />
-          <span>{t(`admin.nav.${page.key}`)}</span>
-          {counts[page.key] ? <b className="adm-nav__count">{counts[page.key]}</b> : null}
-        </NavLink>
-      ))}
-    </nav>
-  )
-}
-
 function Workspace({ currentUser, onChangeLanguage, onLogout }) {
   const { t } = useI18n()
   const { pathname } = useLocation()
-  const [searchParams, setSearchParams] = useSearchParams()
+  const [searchParams] = useSearchParams()
+  const { open: openStep, close: closeStep } = useStep()
   const [events, setEvents] = useState(null)
   const [dashboard, setDashboard] = useState(null)
   const [hasFailed, setHasFailed] = useState(false)
@@ -116,20 +104,22 @@ function Workspace({ currentUser, onChangeLanguage, onLogout }) {
   const openEvent = useCallback(
     (id, mode = 'view') => {
       setDrawerMode(mode)
-      setSearchParams((params) => {
+      openStep((params) => {
         params.set('event', id)
         return params
       })
     },
-    [setSearchParams],
+    [openStep],
   )
 
-  const closeEvent = useCallback(() => {
-    setSearchParams((params) => {
-      params.delete('event')
-      return params
-    })
-  }, [setSearchParams])
+  const closeEvent = useCallback(
+    () =>
+      closeStep((params) => {
+        params.delete('event')
+        return params
+      }),
+    [closeStep],
+  )
 
   const context = useMemo(() => {
     const replace = (updated) =>
@@ -205,7 +195,8 @@ function Workspace({ currentUser, onChangeLanguage, onLogout }) {
               setEvents((current) => current?.filter((event) => !ids.includes(event.id)) ?? current)
               say(t('admin.event.deleted', { count: ids.length }))
             })
-            if (ok) onDone()
+            // The question goes away first: on phones it is a step in the history too.
+            if (ok) window.setTimeout(onDone, 100)
           },
         })
       },
@@ -250,7 +241,13 @@ function Workspace({ currentUser, onChangeLanguage, onLogout }) {
             <img src="/logo.png" alt="" width="36" height="36" />
             <span>{t('admin.brand')}</span>
           </NavLink>
-          <Navigation pages={pages} counts={{ today: pendingCount, users: dashboard?.cabinetRequests, study: dashboard?.timetableProblems }} />
+          <Navigation
+            pages={pages}
+            counts={{ today: pendingCount, users: dashboard?.cabinetRequests, study: dashboard?.timetableProblems }}
+            currentUser={currentUser}
+            onChangeLanguage={onChangeLanguage}
+            onLogout={onLogout}
+          />
           <div className="adm-side__foot">
             <a className="adm-nav__link" href={publicSiteUrl} aria-label={t('admin.openSite')} title={t('admin.openSite')}>
               <Icon name="site" />
@@ -336,9 +333,10 @@ function AdminSite({ currentUser, authReady, authPage, onChangeLanguage, onLogou
   const { t } = useI18n()
   const { pathname, search } = useLocation()
 
-  // The admin address must stay out of search results.
+  // The address must stay out of search results, and the bar of a phone's browser takes the color of the panel.
   useEffect(() => {
     document.querySelector('meta[name="robots"]')?.setAttribute('content', 'noindex, nofollow')
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#10243f')
   }, [])
 
   if (pathname === '/auth') {

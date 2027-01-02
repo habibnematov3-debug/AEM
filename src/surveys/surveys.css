@@ -258,13 +258,27 @@
   .sv-editor__side { position: sticky; top: 92px; }
 }
 
+@media (max-width: 900px) {
+  /* The top line already has the arrow back and the name of the page. */
+  .sv-back,
+  .sv-editor__head--new { display: none; }
+  .sv-detail__title { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; width: 100%; }
+  .sv-detail__title .sv-tag { justify-self: start; }
+  .sv-detail__title .cab-menu { grid-area: 1 / 2; }
+  .sv-detail__title h2,
+  .sv-editor__head h2 { font-size: 1.4rem; }
+}
+
 @media (max-width: 700px) {
   .sv-band { padding: 16px; }
   .sv-band__actions { width: 100%; }
   .sv-band__actions .button { flex: 1 1 auto; margin-left: auto; }
   .sv-card { flex-direction: column; padding: 18px 16px; }
-  .sv-card--link { flex-direction: row; }
-  .sv-card--received .button { width: auto; }
+  .sv-card--link { flex-direction: row; gap: 10px; }
+  .sv-card--link .sv-tag { padding: 3px 9px; font-size: 0.85rem; }
+  /* The groups first, then the way to ask them all at once */
+  .sv-card--received { grid-template-columns: minmax(0, 1fr); }
+  .sv-card--received > .button { grid-row: 3; }
   .sv-card__main { width: 100%; }
   .sv-card > .button { width: 100%; }
   .sv-player,

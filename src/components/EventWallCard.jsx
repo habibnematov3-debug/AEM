@@ -43,7 +43,8 @@ function getStatusLine(event, lifecycle, t) {
   }
 }
 
-function EventWallCard({ event, currentUser, onJoin, onToggleLike, eager = false }) {
+/** On phones only the `isLead` event is a large poster; the others are rows that open the event. */
+function EventWallCard({ event, currentUser, onJoin, onToggleLike, eager = false, isLead = false }) {
   const { t } = useI18n()
   const navigate = useNavigate()
   const openEvent = useOpenEvent()
@@ -106,7 +107,7 @@ function EventWallCard({ event, currentUser, onJoin, onToggleLike, eager = false
   )
 
   return (
-    <article className="wall-card">
+    <article className={isLead ? 'wall-card wall-card--lead' : 'wall-card'}>
       <Link to={path} className="wall-card__poster" ref={posterRef} onClick={handleOpen}>
         <EventPoster event={event} eager={eager} />
       </Link>

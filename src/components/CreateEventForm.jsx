@@ -6,6 +6,8 @@ import { useI18n } from '../i18n/LanguageContext'
 import { isAdminSite } from '../utils/site'
 import { getPlaceNames } from '../utils/venue'
 import EventPoster from './EventPoster'
+import '../cabinet/cabinet.css'
+import '../styles/event-form.css'
 
 const SERVER_FIELD_NAME_MAP = {
   title: 'title',
@@ -277,21 +279,6 @@ function CreateEventForm({
     setSubmitError('')
   }
 
-  function errorText(field) {
-    const value = errors[field]
-    if (!value) return ''
-    return value.startsWith('eventForm.') ? t(value, { max: TITLE_MAX_LENGTH }) : value
-  }
-
-  function renderError(field) {
-    const text = errorText(field)
-    return text ? (
-      <span className="create-event-form__error" id={fieldId(`${field}-error`)}>
-        {text}
-      </span>
-    ) : null
-  }
-
   function focusFirstError(nextErrors) {
     const first = FIELD_ORDER.find((field) => nextErrors[field])
     if (!first) return
@@ -373,257 +360,175 @@ function CreateEventForm({
     }
   }
 
-  const required = <span className="create-event-form__required" aria-hidden="true"> *</span>
-  const optional = <span className="create-event-form__optional"> ({t('eventForm.optional')})</span>
-  const describedBy = (field) => (errors[field] ? fieldId(`${field}-error`) : undefined)
+  const isReviewed = !isAdminSite
+  const optional = <small>({t('eventForm.optional')})</small>
+  const canUpload = isSupabaseUploadConfigured()
+
+  const field = (name) => ({
+    id: fieldId(name),
+    value: formData[name],
+    onChange: (event) => updateField(name, event.target.value),
+    'aria-invalid': Boolean(errors[name]),
+    'aria-describedby': errors[name] ? fieldId(`${name}-error`) : undefined,
+    disabled: busy,
+  })
+
+  const error = (name) =>
+    errors[name] ? (
+      <p className="event-form__error" id={fieldId(`${name}-error`)}>
+        {errors[name].startsWith('eventForm.') ? t(errors[name], { max: TITLE_MAX_LENGTH }) : errors[name]}
+      </p>
+    ) : null
 
   return (
-    <section className="create-event-panel">
-      <form className="create-event-form" onSubmit={handleSubmit} noValidate>
-        <header className="create-event-panel__header create-event-panel__header--sticky">
-          <div>
-            <h2 id={titleId}>{isEditMode ? t('eventForm.editTitle') : t('eventForm.createTitle')}</h2>
-            <p className="create-event-panel__subtitle">
-              {isEditMode ? t('eventForm.editSubtitle') : t('eventForm.createSubtitle')}
-            </p>
+    <form className="cab-window event-form" onSubmit={handleSubmit} noValidate>
+      <header className="cab-window__head">
+        <h2 id={titleId}>{isEditMode ? t('eventForm.editTitle') : t('eventForm.createTitle')}</h2>
+        <button type="button" className="cab-window__close" onClick={onCancel} aria-label={t('eventForm.close')}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      </header>
+
+      <div className="cab-window__body">
+        {/* An admin's changes are not reviewed, so these notes are for organizers. */}
+        {isReviewed && isEditMode && moderationStatus === 'rejected' ? (
+          <div className="event-form__note event-form__note--rejected">
+            <strong>{t('eventForm.rejectedTitle')}</strong>
+            <span>{initialValues?.rejectionReason || t('organizerPage.row.noReason')}</span>
+            <span>{t('eventForm.rejectedHelp')}</span>
           </div>
-          <button type="button" className="create-event-panel__cancel" onClick={onCancel} aria-label={t('eventForm.close')}>
-            {t('eventForm.close')}
-          </button>
-        </header>
+        ) : null}
+        {isReviewed && isEditMode && moderationStatus === 'approved' ? (
+          <div className="event-form__note">{t('eventForm.editApprovedNote')}</div>
+        ) : null}
 
-        <div className="create-event-panel__body">
-          {/* An admin's changes are not reviewed, so these notes are for organizers. */}
-          {!isAdminSite && isEditMode && moderationStatus === 'rejected' ? (
-            <div className="create-event-form__notice create-event-form__notice--rejected create-event-form__full">
-              <strong>{t('eventForm.rejectedTitle')}</strong>
-              <span>{initialValues?.rejectionReason || t('organizerPage.row.noReason')}</span>
-              <span>{t('eventForm.rejectedHelp')}</span>
-            </div>
-          ) : null}
-          {!isAdminSite && isEditMode && moderationStatus === 'approved' ? (
-            <div className="create-event-form__notice create-event-form__full">{t('eventForm.editApprovedNote')}</div>
-          ) : null}
+        <label className="cab-field">
+          <span className="cab-field__label">{t('eventForm.titleLabel')}</span>
+          <input {...field('title')} type="text" required maxLength={TITLE_MAX_LENGTH} placeholder={t('eventForm.titlePlaceholder')} />
+          {error('title')}
+        </label>
 
-          <label className="create-event-form__full" htmlFor={fieldId('title')}>
-            <span className="create-event-form__label-text">
-              {t('eventForm.titleLabel')}
-              {required}
-              <span className="create-event-form__counter" aria-hidden="true">
-                {formData.title.length}/{TITLE_MAX_LENGTH}
-              </span>
-            </span>
+        <div className="event-form__row event-form__row--when">
+          <label className="cab-field">
+            <span className="cab-field__label">{t('eventForm.dateLabel')}</span>
             <input
-              id={fieldId('title')}
-              type="text"
-              value={formData.title}
-              maxLength={TITLE_MAX_LENGTH}
-              onChange={(event) => updateField('title', event.target.value)}
-              placeholder={t('eventForm.titlePlaceholder')}
-              aria-invalid={Boolean(errors.title)}
-              aria-describedby={describedBy('title')}
-              disabled={busy}
+              {...field('date')}
+              type="date"
+              required
+              min={isEditMode && originalDate && originalDate < todayInputValue() ? undefined : todayInputValue()}
             />
-            {renderError('title')}
+            {error('date')}
           </label>
-
-          <div className="create-event-form__full create-event-form__row create-event-form__row--three">
-            <label htmlFor={fieldId('date')}>
-              <span className="create-event-form__label-text">{t('eventForm.dateLabel')}{required}</span>
-              <input
-                id={fieldId('date')}
-                type="date"
-                value={formData.date}
-                min={isEditMode && originalDate && originalDate < todayInputValue() ? undefined : todayInputValue()}
-                onChange={(event) => updateField('date', event.target.value)}
-                aria-invalid={Boolean(errors.date)}
-                aria-describedby={describedBy('date')}
-                disabled={busy}
-              />
-              {renderError('date')}
-            </label>
-            <label htmlFor={fieldId('startTime')}>
-              <span className="create-event-form__label-text">{t('eventForm.startLabel')}{required}</span>
-              <input
-                id={fieldId('startTime')}
-                type="time"
-                value={formData.startTime}
-                onChange={(event) => updateField('startTime', event.target.value)}
-                aria-invalid={Boolean(errors.startTime)}
-                aria-describedby={describedBy('startTime')}
-                disabled={busy}
-              />
-              {renderError('startTime')}
-            </label>
-            <label htmlFor={fieldId('endTime')}>
-              <span className="create-event-form__label-text">{t('eventForm.endLabel')}{optional}</span>
-              <input
-                id={fieldId('endTime')}
-                type="time"
-                value={formData.endTime}
-                onChange={(event) => updateField('endTime', event.target.value)}
-                aria-invalid={Boolean(errors.endTime)}
-                aria-describedby={describedBy('endTime')}
-                disabled={busy}
-              />
-              {renderError('endTime')}
-            </label>
-          </div>
-
-          <label className="create-event-form__full" htmlFor={fieldId('location')}>
-            <span className="create-event-form__label-text">{t('eventForm.locationLabel')}{required}</span>
-            <input
-              id={fieldId('location')}
-              type="text"
-              value={formData.location}
-              maxLength={LOCATION_MAX_LENGTH}
-              onChange={(event) => updateField('location', event.target.value)}
-              placeholder={t('eventForm.locationPlaceholder')}
-              aria-invalid={Boolean(errors.location)}
-              aria-describedby={describedBy('location')}
-              disabled={busy}
-              list={fieldId('places')}
-            />
-            <datalist id={fieldId('places')}>
-              {getPlaceNames(languageCode).map((name) => (
-                <option key={name} value={name} />
-              ))}
-            </datalist>
-            {renderError('location')}
+          <label className="cab-field">
+            <span className="cab-field__label">{t('eventForm.startLabel')}</span>
+            <input {...field('startTime')} type="time" required />
+            {error('startTime')}
           </label>
-          {renderPlaceHelp ? (
-            <div className="create-event-form__full create-event-form__place-help">
-              {renderPlaceHelp(formData, (place) => updateField('location', place))}
-            </div>
-          ) : null}
+          <label className="cab-field">
+            <span className="cab-field__label">{t('eventForm.endLabel')}</span>
+            <input {...field('endTime')} type="time" />
+            {error('endTime')}
+          </label>
+        </div>
 
-          <div className="create-event-form__full create-event-form__row">
-            <label htmlFor={fieldId('category')}>
-              <span className="create-event-form__label-text">{t('eventForm.categoryLabel')}{required}</span>
-              <select
-                id={fieldId('category')}
-                value={formData.category && getCategoryKey(formData.category)}
-                onChange={(event) => updateField('category', event.target.value)}
-                aria-invalid={Boolean(errors.category)}
-                aria-describedby={describedBy('category')}
-                disabled={busy}
-              >
-                <option value="" disabled>
-                  {t('eventForm.selectCategory')}
+        <label className="cab-field">
+          <span className="cab-field__label">{t('eventForm.locationLabel')}</span>
+          <input
+            {...field('location')}
+            type="text"
+            required
+            maxLength={LOCATION_MAX_LENGTH}
+            placeholder={t('eventForm.locationPlaceholder')}
+            list={fieldId('places')}
+          />
+          <datalist id={fieldId('places')}>
+            {getPlaceNames(languageCode).map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
+          {error('location')}
+        </label>
+        {renderPlaceHelp ? (
+          <div className="event-form__place-help">{renderPlaceHelp(formData, (place) => updateField('location', place))}</div>
+        ) : null}
+
+        <div className="event-form__row">
+          <label className="cab-field">
+            <span className="cab-field__label">{t('eventForm.categoryLabel')}</span>
+            <select {...field('category')} value={formData.category && getCategoryKey(formData.category)} required>
+              <option value="" disabled>
+                {t('eventForm.selectCategory')}
+              </option>
+              {categoryKeys.map((value) => (
+                <option key={value} value={value}>
+                  {getCategoryName(value, t)}
                 </option>
-                {categoryKeys.map((value) => (
-                  <option key={value} value={value}>
-                    {getCategoryName(value, t)}
-                  </option>
-                ))}
-              </select>
-              {renderError('category')}
-            </label>
-            <label htmlFor={fieldId('capacity')}>
-              <span className="create-event-form__label-text">{t('eventForm.capacityLabel')}{optional}</span>
-              <input
-                id={fieldId('capacity')}
-                type="number"
-                min="1"
-                inputMode="numeric"
-                value={formData.capacity}
-                onChange={(event) => updateField('capacity', event.target.value)}
-                placeholder={t('eventForm.capacityPlaceholder')}
-                aria-invalid={Boolean(errors.capacity)}
-                aria-describedby={describedBy('capacity')}
-                disabled={busy}
-              />
-              {renderError('capacity')}
-            </label>
-          </div>
-
-          <label className="create-event-form__full" htmlFor={fieldId('description')}>
-            <span className="create-event-form__label-text">{t('eventForm.descriptionLabel')}{required}</span>
-            <textarea
-              id={fieldId('description')}
-              value={formData.description}
-              onChange={(event) => updateField('description', event.target.value)}
-              placeholder={t('eventForm.descriptionPlaceholder')}
-              rows="5"
-              aria-invalid={Boolean(errors.description)}
-              aria-describedby={describedBy('description')}
-              disabled={busy}
-            />
-            {renderError('description')}
+              ))}
+            </select>
+            {error('category')}
           </label>
+          <label className="cab-field">
+            <span className="cab-field__label">{t('eventForm.capacityLabel')}</span>
+            <input {...field('capacity')} type="number" min="1" inputMode="numeric" placeholder={t('eventForm.capacityPlaceholder')} />
+            {error('capacity')}
+          </label>
+        </div>
 
-          <div className="create-event-form__full create-event-form__cover" id={fieldId('imageUrl')} tabIndex={-1}>
-            <div className="create-event-form__poster" aria-hidden="true">
-              <EventPoster event={posterDraft} as="div" />
-            </div>
-            <div className="create-event-form__cover-copy">
-              <strong>{t('eventForm.posterPreview')}</strong>
-              <span className="create-event-form__label-text">{t('eventForm.coverLabel')}{optional}</span>
-              <p className="create-event-form__helper">
-                {isSupabaseUploadConfigured() ? t('eventForm.coverHint') : t('eventForm.coverUnavailable')}
-              </p>
-              <div className="create-event-form__image-buttons">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif"
-                  className="create-event-form__file-input"
-                  onChange={handleImageUpload}
-                  disabled={busy || !isSupabaseUploadConfigured()}
-                />
-                <button
-                  type="button"
-                  className="create-event-form__upload-button"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={busy || !isSupabaseUploadConfigured()}
-                >
-                  {isUploadingImage
-                    ? t('eventForm.uploading')
-                    : customImage
-                      ? t('eventForm.replaceImage')
-                      : t('eventForm.uploadImage')}
+        <label className="cab-field">
+          <span className="cab-field__label">{t('eventForm.descriptionLabel')}</span>
+          <textarea {...field('description')} rows="4" required placeholder={t('eventForm.descriptionPlaceholder')} />
+          {error('description')}
+        </label>
+
+        <div className="event-form__picture" id={fieldId('imageUrl')} tabIndex={-1}>
+          <div aria-hidden="true">
+            <EventPoster event={posterDraft} as="div" />
+          </div>
+          <div>
+            <strong className="cab-field__label">
+              {t('eventForm.coverLabel')} {optional}
+            </strong>
+            <p>{canUpload ? t('eventForm.coverHint') : t('eventForm.coverUnavailable')}</p>
+            {canUpload ? (
+              <div className="event-form__buttons">
+                <input ref={fileInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden onChange={handleImageUpload} />
+                <button type="button" className="button button--outline button--small" onClick={() => fileInputRef.current?.click()} disabled={busy}>
+                  {isUploadingImage ? t('eventForm.uploading') : customImage ? t('eventForm.replaceImage') : t('eventForm.uploadImage')}
                 </button>
                 {formData.imageUrl ? (
-                  <button
-                    type="button"
-                    className="create-event-form__upload-button create-event-form__upload-button--ghost"
-                    onClick={() => updateField('imageUrl', '')}
-                    disabled={busy}
-                  >
+                  <button type="button" className="cab-link cab-link--quiet" onClick={() => updateField('imageUrl', '')} disabled={busy}>
                     {t('eventForm.removeImage')}
                   </button>
                 ) : null}
               </div>
-              {renderError('imageUrl')}
-            </div>
+            ) : null}
+            {error('imageUrl')}
           </div>
         </div>
+      </div>
 
+      <footer className="cab-window__foot">
         {submitError ? (
-          <div className="create-event-form__submit-feedback" role="alert" aria-live="assertive">
+          <p className="cab-window__problem" role="alert">
             {submitError}
-          </div>
-        ) : null}
-
-        <footer className="create-event-form__actions create-event-form__actions--sticky">
-          <p className="create-event-form__next-step">
-            {isEditMode ? t('eventForm.editNextStep') : isAdminSite ? '' : t('eventForm.createNextStep')}
           </p>
-          <div className="create-event-form__action-buttons">
-            <button type="button" className="create-event-form__secondary" onClick={onCancel} disabled={busy}>
-              {t('common.cancel')}
-            </button>
-            <button type="submit" className="create-event-form__primary" disabled={busy}>
-              {isSubmitting
-                ? t('eventForm.saving')
-                : isEditMode
-                  ? t('eventForm.saveChanges')
-                  : t(isAdminSite ? 'admin.event.publish' : 'eventForm.submitCreate')}
-            </button>
-          </div>
-        </footer>
-      </form>
-    </section>
+        ) : isEditMode || isReviewed ? (
+          <p>{t(isEditMode ? 'eventForm.editNextStep' : 'eventForm.createNextStep')}</p>
+        ) : null}
+        <button type="button" className="button button--outline cab-window__cancel" onClick={onCancel} disabled={busy}>
+          {t('common.cancel')}
+        </button>
+        <button type="submit" className="button button--primary" disabled={busy}>
+          {isSubmitting
+            ? t('eventForm.saving')
+            : isEditMode
+              ? t('eventForm.saveChanges')
+              : t(isAdminSite ? 'admin.event.publish' : 'eventForm.submitCreate')}
+        </button>
+      </footer>
+    </form>
   )
 }
 

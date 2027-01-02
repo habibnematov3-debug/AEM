@@ -2,10 +2,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { cancelParticipation, fetchMyParticipations } from '../api/aemApi'
+import FormWindow from '../cabinet/FormWindow'
+import Notice from '../cabinet/Notice'
 import { EventArt } from '../components/EventPoster'
-import Modal from '../components/Modal'
 import PageSEO from '../components/PageSEO'
 import Stamp from '../components/Stamp'
+import { useIsPhone } from '../hooks/useIsPhone'
+import { useNotice } from '../hooks/useNotice'
 import { formatDisplayDate, getDayAndMonth } from '../i18n/formatDate'
 import { useI18n } from '../i18n/LanguageContext'
 import '../styles/joined-events.css'
@@ -53,10 +56,11 @@ function eventStartKey(event) {
 }
 
 function JoinedEventRow({ participation, status, languageCode, t, onCancel }) {
+  const isPhone = useIsPhone()
   const { event } = participation
   const { day, month } = getDayAndMonth(event.eventDate, languageCode)
   // The picture already carries the date.
-  const [weekday] = formatDisplayDate(`${event.eventDate}T00:00:00`, languageCode, { weekday: 'long' }).split(',')
+  const [weekday] = formatDisplayDate(`${event.eventDate}T00:00:00`, languageCode, { weekday: isPhone ? 'short' : 'long' }).split(',')
   const startText = event.startTime ? event.startTime.slice(0, 5) : ''
   const endText = event.endTime ? event.endTime.slice(0, 5) : ''
   const timeText = startText && endText ? `${startText}–${endText}` : startText
@@ -116,16 +120,16 @@ function JoinedEventsPage({ searchValue = '' }) {
   const { languageCode, t } = useI18n()
   const [participations, setParticipations] = useState([])
   const [isLoading, setIsLoading] = useState(true)
-  const [feedback, setFeedback] = useState({ type: '', message: '' })
+  const [loadError, setLoadError] = useState('')
   const [pendingCancel, setPendingCancel] = useState(null)
-  const [isCancelling, setIsCancelling] = useState(false)
+  const { notice, say } = useNotice()
 
   useEffect(() => {
     let isMounted = true
 
     async function loadParticipations() {
       setIsLoading(true)
-      setFeedback({ type: '', message: '' })
+      setLoadError('')
 
       try {
         const activeParticipations = await fetchMyParticipations()
@@ -134,7 +138,7 @@ function JoinedEventsPage({ searchValue = '' }) {
         }
       } catch (error) {
         if (isMounted) {
-          setFeedback({ type: 'error', message: error.message || t('joinedEventsPage.loadError') })
+          setLoadError(error.message || t('joinedEventsPage.loadError'))
         }
       } finally {
         if (isMounted) {
@@ -174,32 +178,11 @@ function JoinedEventsPage({ searchValue = '' }) {
     return { activeRows: active, pastRows: past }
   }, [participations, searchValue])
 
-  async function handleConfirmCancel() {
-    if (!pendingCancel) {
-      return
-    }
-
-    const event = pendingCancel.event
-    setIsCancelling(true)
-    setFeedback({ type: '', message: '' })
-
-    try {
-      await cancelParticipation(event.id)
-      setParticipations((current) => current.filter((participation) => participation.event.id !== event.id))
-      setFeedback({
-        type: 'success',
-        message:
-          pendingCancel.status === 'waitlisted'
-            ? t('joinedEventsPage.leftWaitlist', { title: event.title })
-            : t('joinedEventsPage.placeCancelled', { title: event.title }),
-      })
-      setPendingCancel(null)
-    } catch (error) {
-      setFeedback({ type: 'error', message: error.message || t('joinedEventsPage.cancelError') })
-      setPendingCancel(null)
-    } finally {
-      setIsCancelling(false)
-    }
+  async function handleCancel() {
+    const { event } = pendingCancel
+    await cancelParticipation(event.id)
+    setParticipations((current) => current.filter((participation) => participation.event.id !== event.id))
+    say(t(isWaitlistCancel ? 'joinedEventsPage.leftWaitlist' : 'joinedEventsPage.placeCancelled', { title: event.title }))
   }
 
   const isWaitlistCancel = pendingCancel?.status === 'waitlisted'
@@ -208,27 +191,18 @@ function JoinedEventsPage({ searchValue = '' }) {
   return (
     <section className="joined-events-page">
       <PageSEO title={t('joinedEventsPage.title')} description={t('joinedEventsPage.subtitle')} path="/joined-events" />
-      <div className="joined-events-page__intro">
+      <div className="joined-events-page__intro in-top-line">
         <h1>{t('joinedEventsPage.title')}</h1>
       </div>
 
-      {feedback.message ? (
-        <div
-          role="status"
-          className={
-            feedback.type === 'error'
-              ? 'joined-events-page__feedback joined-events-page__feedback--error'
-              : 'joined-events-page__feedback joined-events-page__feedback--success'
-          }
-        >
-          {feedback.message}
-        </div>
+      {loadError ? (
+        <p className="joined-events-page__error" role="alert">
+          {loadError}
+        </p>
       ) : null}
 
       {isLoading ? (
-        <div className="joined-events-page__empty">
-          <h2>{t('joinedEventsPage.loadingTitle')}</h2>
-        </div>
+        <div className="joined-events-page__loading" role="status" aria-label={t('joinedEventsPage.loadingTitle')} />
       ) : activeRows.length || pastRows.length ? (
         <div className="joined-lists">
           {activeRows.length ? (
@@ -276,41 +250,22 @@ function JoinedEventsPage({ searchValue = '' }) {
       )}
 
       {pendingCancel ? (
-        <Modal onClose={() => (isCancelling ? null : setPendingCancel(null))} labelledBy="cancel-place-title">
-          <div className="joined-dialog">
-            <h2 id="cancel-place-title">
-              {isWaitlistCancel ? t('joinedEventsPage.confirmLeaveTitle') : t('joinedEventsPage.confirmCancelTitle')}
-            </h2>
-            <p>
-              {isWaitlistCancel
-                ? t('joinedEventsPage.confirmLeaveText', { title: pendingCancel.event.title })
-                : t('joinedEventsPage.confirmCancelText', { title: pendingCancel.event.title })}
-            </p>
-            <div className="joined-dialog__actions">
-              <button
-                type="button"
-                className="button button--outline"
-                onClick={() => setPendingCancel(null)}
-                disabled={isCancelling}
-              >
-                {isWaitlistCancel ? t('joinedEventsPage.stayInQueue') : t('joinedEventsPage.keepPlace')}
-              </button>
-              <button
-                type="button"
-                className="button joined-dialog__leave"
-                onClick={handleConfirmCancel}
-                disabled={isCancelling}
-              >
-                {isCancelling
-                  ? t('joinedEventsPage.cancelling')
-                  : isWaitlistCancel
-                    ? t('joinedEventsPage.leaveWaitlist')
-                    : t('joinedEventsPage.cancelPlace')}
-              </button>
-            </div>
-          </div>
-        </Modal>
+        <FormWindow
+          title={t(isWaitlistCancel ? 'joinedEventsPage.confirmLeaveTitle' : 'joinedEventsPage.confirmCancelTitle')}
+          submitLabel={t(isWaitlistCancel ? 'joinedEventsPage.leaveWaitlist' : 'joinedEventsPage.cancelPlace')}
+          closeLabel={t(isWaitlistCancel ? 'joinedEventsPage.stayInQueue' : 'joinedEventsPage.keepPlace')}
+          size="md"
+          isDanger
+          onSubmit={handleCancel}
+          onClose={() => setPendingCancel(null)}
+        >
+          <p>
+            {t(isWaitlistCancel ? 'joinedEventsPage.confirmLeaveText' : 'joinedEventsPage.confirmCancelText', { title: pendingCancel.event.title })}
+          </p>
+        </FormWindow>
       ) : null}
+
+      <Notice notice={notice} />
     </section>
   )
 }

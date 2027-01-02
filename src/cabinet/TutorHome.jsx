@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { fetchTutorHome } from '../api/cabinetApi'
 import Intro from '../components/Intro'
 import { LessonChange } from '../components/WeekView'
+import { useIsPhone } from '../hooks/useIsPhone'
 import { formatDisplayDate } from '../i18n/formatDate'
 import { useI18n } from '../i18n/LanguageContext'
 import { getUnseenMessages } from '../utils/cabinet'
@@ -14,8 +15,10 @@ import Todo from './Todo'
 
 const SHORT_LIST = 8
 
+/** Today's lessons of every group. Phones show the nearest one, and the whole day on a tap. */
 function Lessons({ timetables, groups, changes }) {
   const { languageCode, t } = useI18n()
+  const isPhone = useIsPhone()
   const now = new Date()
   const today = toDateKey(now)
   const minutes = now.getHours() * 60 + now.getMinutes()
@@ -29,32 +32,54 @@ function Lessons({ timetables, groups, changes }) {
   return (
     <section className="cab-panel home__lessons" data-tour="lessons">
       <h2>{t('cabinet.today.title', { date: formatDisplayDate(now, languageCode, { day: 'numeric', month: 'long' }) })}</h2>
-      {days.map(({ name, lessons }) => (
-        <div key={name} className="home-day">
-          <h3>
-            <Link to={`/timetable?${new URLSearchParams({ group: name })}`}>{name}</Link>
-          </h3>
-          {lessons.length ? (
-            <ol>
-              {lessons.map((lesson) => (
-                <li key={`${lesson.start} ${lesson.subject} ${lesson.rooms} ${lesson.isMoved}`} className={isLessonOff(lesson) ? 'is-off' : undefined}>
-                  <time>{lesson.start}</time>
-                  <div>
-                    <strong>
-                      {lesson.subject}
-                      {isNow(lesson) ? <em>{t('timetable.now')}</em> : null}
-                    </strong>
-                    <span>{[lesson.rooms.join(', '), lesson.teachers.join(', ')].filter(Boolean).join(', ')}</span>
-                    <LessonChange lesson={lesson} />
-                  </div>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="tt-quiet">{t('cabinet.home.noLessons')}</p>
-          )}
-        </div>
-      ))}
+      {days.map(({ name, lessons }) => {
+        const day = (
+          <ol>
+            {lessons.map((lesson) => (
+              <li key={`${lesson.start} ${lesson.subject} ${lesson.rooms} ${lesson.isMoved}`} className={isLessonOff(lesson) ? 'is-off' : undefined}>
+                <time>{lesson.start}</time>
+                <div>
+                  <strong>
+                    {lesson.subject}
+                    {isNow(lesson) ? <em>{t('timetable.now')}</em> : null}
+                  </strong>
+                  <span>{[lesson.rooms.join(', '), lesson.teachers.join(', ')].filter(Boolean).join(', ')}</span>
+                  <LessonChange lesson={lesson} />
+                </div>
+              </li>
+            ))}
+          </ol>
+        )
+        if (isPhone && lessons.length) {
+          const next = lessons.find((lesson) => !isLessonOff(lesson) && toMinutes(lesson.end) > minutes)
+          return (
+            <details key={name} className="home-day home-day--short">
+              <summary>
+                <h3>{name}</h3>
+                {next ? (
+                  <p>
+                    <strong>{next.subject}</strong>
+                    <span>
+                      {isNow(next) ? <em>{t('timetable.now')}</em> : next.start}, {next.rooms.join(', ')}
+                    </span>
+                  </p>
+                ) : (
+                  <p>{t('cabinet.today.over')}</p>
+                )}
+              </summary>
+              {day}
+            </details>
+          )
+        }
+        return (
+          <div key={name} className="home-day">
+            <h3>
+              <Link to={`/timetable?${new URLSearchParams({ group: name })}`}>{name}</Link>
+            </h3>
+            {lessons.length ? day : <p className="tt-quiet">{t('cabinet.home.noLessons')}</p>}
+          </div>
+        )
+      })}
     </section>
   )
 }
@@ -205,7 +230,7 @@ function TutorHome({ user, isBoth, groups, posts, timetables, onOpenGroup, onOpe
       <Intro
         name="tutor"
         user={user}
-        steps={[{ key: 'todo' }, { key: 'students' }, { key: 'write' }, { key: 'tabs' }, ...(isBoth ? [{ key: 'roles' }] : [])]}
+        steps={[{ key: 'todo' }, { key: 'students' }, { key: 'write', target: '[data-tour="write"], [data-tour="message"]' }, { key: 'tabs' }, ...(isBoth ? [{ key: 'roles' }] : [])]}
       />
     </>
   )

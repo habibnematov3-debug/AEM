@@ -10,7 +10,7 @@ import SectionTabs from '../components/SectionTabs'
 import WeekView from '../components/WeekView'
 import { useGroupFeed } from '../hooks/useGroupFeed'
 import { useOwnChanges } from '../hooks/useOwnChanges'
-import { useMyGroup, useTimetables } from '../hooks/useTimetable'
+import { useGroupTutor, useMyGroup, useTimetables } from '../hooks/useTimetable'
 import { useIsPhone } from '../hooks/useIsPhone'
 import { useI18n } from '../i18n/LanguageContext'
 import { sortMyTasks } from '../utils/cabinet'
@@ -123,6 +123,7 @@ function Schedule({ timetables, selection, teacherName, myGroup, isSignedIn, gro
   const [showsExams, setShowsExams] = useState(() => areExamsNear(exams, new Date()))
 
   const isMine = selection.kind === 'group' && selection.name === myGroup?.name
+  const myTutor = useGroupTutor(tutor, myGroup?.name)
   const parts = isMine ? myGroup.parts : visitorParts
   const seats = selection.kind === 'room' ? timetables.at(-1).rooms.find((room) => room.name === selection.name)?.seats : null
 
@@ -178,7 +179,7 @@ function Schedule({ timetables, selection, teacherName, myGroup, isSignedIn, gro
               </button>
             </div>
           </header>
-          {isMine && tutor ? <MyTutor tutor={tutor} /> : null}
+          {isMine && myTutor ? <MyTutor tutor={myTutor} /> : null}
         </>
       )}
 

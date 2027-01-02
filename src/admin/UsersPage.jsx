@@ -10,6 +10,7 @@ import { getErrorText } from '../utils/cabinet'
 import { downloadCsv } from '../utils/csv'
 import { useAdmin } from './AdminContext'
 import { matchesText } from './adminEvents'
+import { getTutors } from '../utils/tutors'
 import CabinetWindow from './CabinetWindow'
 import { PageHead, SearchField, SlimButton, Tabs } from './parts'
 import TutorRequest from './TutorRequest'
@@ -63,6 +64,7 @@ function UsersPage() {
   const { languageCode, t } = useI18n()
   const isPhone = useIsPhone()
   const { ask, attempt, currentUser, reload, say, timetables } = useAdmin()
+  const tutors = useMemo(() => getTutors(timetables ?? []), [timetables])
   const [users, setUsers] = useState(null)
   const [hasFailed, setHasFailed] = useState(false)
   const [filter, setFilter] = useState('all')
@@ -230,7 +232,7 @@ function UsersPage() {
               </li>
             ))}
             {tutorRequests.map((user) => (
-              <TutorRequest key={`${user.id} ${user.tutorRequest.join()}`} user={user} users={users} onAnswer={answerRequest} />
+              <TutorRequest key={`${user.id} ${user.tutorRequest.join()}`} user={user} users={users} tutors={tutors} onAnswer={answerRequest} />
             ))}
           </ul>
         </section>

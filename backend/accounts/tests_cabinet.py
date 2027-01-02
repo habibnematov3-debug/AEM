@@ -486,6 +486,18 @@ class AppointmentTests(CabinetTestCase):
             ['teacher_confirmed', 'teacher_removed'],
         )
 
+    def test_future_hour_makes_a_tutor_not_a_professor(self):
+        hour = lesson(2, 1, 'Future  hour', 'Tutor T.', 'A-201', [('I40D', '')])
+        names = [*TIMETABLE['teachers'], 'Tutor T.']
+        # Watching an exam does not make a professor either.
+        exam = {**TIMETABLE, 'id': '2', 'is_exam': True, 'teachers': names, 'lessons': [lesson(0, 1, 'Physics', 'Tutor T.', 'A-201', [('I40D', '')])]}
+        self.timetables.return_value = [{**TIMETABLE, 'teachers': names, 'lessons': [*TIMETABLE['lessons'], hour]}, exam]
+        self.refuse('teacher_not_found', 'PUT', 'cabinet/teacher/', self.student, {'name': 'Tutor T.'})
+        # Somebody who also teaches a subject is a professor as well.
+        both = {**hour, 'teachers': ['Lee S.']}
+        self.timetables.return_value = [{**TIMETABLE, 'lessons': [*TIMETABLE['lessons'], both]}]
+        self.call('PUT', 'cabinet/teacher/', self.student, {'name': 'Lee S.'})
+
     def test_declined_request(self):
         lee = self.make_user('lee@example.com', teacher_name='Lee S.')
         self.appoint(lee, {'teacher_name': ''})

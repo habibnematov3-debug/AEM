@@ -66,10 +66,6 @@ export function getGroups(timetables) {
   return [...groups.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
 
-export function getTeachers(timetables) {
-  return [...new Set(timetables.flatMap((timetable) => timetable.teachers))].sort((a, b) => a.localeCompare(b))
-}
-
 export function toMinutes(time) {
   const [hours, minutes] = String(time).split(':').map(Number)
   return hours * 60 + minutes

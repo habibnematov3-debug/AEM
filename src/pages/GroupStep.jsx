@@ -7,7 +7,8 @@ import PageSEO from '../components/PageSEO'
 import { useTimetables } from '../hooks/useTimetable'
 import { useI18n } from '../i18n/LanguageContext'
 import { getErrorText } from '../utils/cabinet'
-import { getGroups, getTeachers } from '../utils/timetable'
+import { getGroups } from '../utils/timetable'
+import { getProfessors } from '../utils/tutors'
 import GroupStepLoad from './GroupStepLoad'
 import TutorChoice from './TutorChoice'
 import '../styles/events-wall.css'
@@ -18,8 +19,8 @@ const CHOICES = { student: 'groupStep.iStudy', teacher: 'groupStep.iTeach', tuto
 
 /**
  * Asks for the study group: once after signing up, and again from the profile.
- * A professor picks their own name instead and a tutor picks groups; both wait
- * for an administrator. `start` "tutor" is for tutors who change their groups.
+ * A professor or a tutor picks their own name instead, and both wait for an
+ * administrator. `start` "tutor" is for tutors who change their groups.
  */
 function GroupStep({ user, start, onChangeLanguage, onAsked, ...props }) {
   const { t } = useI18n()
@@ -102,7 +103,7 @@ function TeacherChoice({ onSent, onBack }) {
 
   const names = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-    const all = timetables ? getTeachers(timetables) : []
+    const all = timetables ? getProfessors(timetables) : []
     return all.filter((name) => words.every((word) => name.toLowerCase().includes(word)))
   }, [query, timetables])
 

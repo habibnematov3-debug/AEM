@@ -42,6 +42,9 @@
 .group-step__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 
 /* A tutor's faculties and groups */
+.tutor-names { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 10px; }
+.tutor-names .tutor-faculty { padding-right: 16px; }
+.tutor-names__other { margin: 0; }
 .tutor-pick { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; gap: 20px; }
 .tutor-faculties { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .tutor-faculties li { display: flex; align-items: stretch; border-radius: 14px; background: #fff; box-shadow: var(--shadow-sm); }

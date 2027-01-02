@@ -10,6 +10,7 @@ import { downloadCsv } from '../utils/csv'
 import { toDateKey } from '../utils/eventTime'
 import { getFacultyName, groupByFaculty } from '../utils/faculty'
 import { parseDateKey } from '../utils/timetable'
+import { findTutorName, getTutorOf, getTutors, isSameName } from '../utils/tutors'
 import { useAdmin } from './AdminContext'
 import { matchesText } from './adminEvents'
 import { Icon, PageHead, SearchField, SlimButton, Tabs } from './parts'
@@ -157,29 +158,35 @@ function Teachers({ teachers, sent, users, onSave }) {
 
 function Groups({ groups, users, onSave }) {
   const { t } = useI18n()
+  const { timetables } = useAdmin()
   const [filter, setFilter] = useState('all')
   const [faculty, setFaculty] = useState('')
   const [query, setQuery] = useState('')
   const [opened, setOpened] = useState(null)
 
-  const rows = useMemo(
-    () =>
-      groups.map((group) => ({
+  const rows = useMemo(() => {
+    const tutors = getTutors(timetables ?? [])
+    return groups.map((group) => {
+      const tutor = users.find((user) => user.isActive && user.curatorGroups.includes(group.name))
+      const planned = getTutorOf(tutors, group.name)
+      return {
         ...group,
-        tutor: users.find((user) => user.isActive && user.curatorGroups.includes(group.name)),
+        tutor,
+        planned,
+        isOther: Boolean(tutor && planned) && findTutorName(tutor.name, tutor.curatorGroups, tutors) !== planned,
         people: users.filter((user) => user.isActive && user.studyGroup === group.name).sort((a, b) => a.name.localeCompare(b.name)),
-      })),
-    [groups, users],
-  )
+      }
+    })
+  }, [groups, timetables, users])
   const inFaculty = rows.filter((row) => !faculty || row.name[0] === faculty)
   const list = inFaculty.filter(
-    (row) => GROUP_FILTERS[filter](row) && matchesText([row.name, row.tutor?.name, ...row.people.map((person) => person.name)], query),
+    (row) => GROUP_FILTERS[filter](row) && matchesText([row.name, row.tutor?.name, row.planned, ...row.people.map((person) => person.name)], query),
   )
 
   function handleDownload() {
     downloadCsv(getFileName('groups'), [
-      [t('study.tabs.groups'), t('study.faculty'), t('study.studentCount'), t('study.tutorName'), t('admin.people.columns.email')],
-      ...list.map((row) => [row.name, getFacultyName(t, row.name[0]), row.students, row.tutor?.name ?? '', row.tutor?.email ?? '']),
+      [t('study.tabs.groups'), t('study.faculty'), t('study.studentCount'), t('study.tutorName'), t('admin.people.columns.email'), t('study.plannedTutor')],
+      ...list.map((row) => [row.name, getFacultyName(t, row.name[0]), row.students, row.tutor?.name ?? '', row.tutor?.email ?? '', row.planned]),
     ])
   }
 
@@ -214,6 +221,9 @@ function Groups({ groups, users, onSave }) {
               {row.tutor ? null : <span className="adm-tag adm-tag--pending">{t('study.noTutor')}</span>}
               <span className="adm-quiet">{getFacultyName(t, row.name[0])}</span>
               {row.tutor ? <span className="adm-quiet">{t('study.tutor', { name: row.tutor.name })}</span> : null}
+              {row.planned && !(row.tutor && isSameName(row.tutor.name, row.planned)) ? (
+                <span className={row.isOther ? 'adm-tag adm-tag--pending' : 'adm-quiet'}>{t('study.planned', { name: row.planned })}</span>
+              ) : null}
             </div>
             <div className="adm-row__fact">
               {row.people.length ? (

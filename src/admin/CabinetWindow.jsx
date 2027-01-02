@@ -3,7 +3,8 @@ import { useId, useMemo, useState } from 'react'
 import Modal from '../components/Modal'
 import { useI18n } from '../i18n/LanguageContext'
 import { getErrorText } from '../utils/cabinet'
-import { getGroups, getTeachers } from '../utils/timetable'
+import { getGroups } from '../utils/timetable'
+import { getProfessors, getTutors } from '../utils/tutors'
 import { SearchField } from './parts'
 import { describeTaken } from './tutors'
 
@@ -18,7 +19,8 @@ function CabinetWindow({ user, users, timetables, onSave, onClose }) {
   const [isBusy, setIsBusy] = useState(false)
 
   // A name or a group from an old semester stays in the list while it is chosen.
-  const teachers = useMemo(() => [...new Set([...getTeachers(timetables), user.teacherName])].filter(Boolean), [timetables, user])
+  const teachers = useMemo(() => [...new Set([...getProfessors(timetables), user.teacherName])].filter(Boolean), [timetables, user])
+  const tutors = useMemo(() => getTutors(timetables), [timetables])
   const groupNames = useMemo(
     () => [...new Set([...user.curatorGroups, ...getGroups(timetables).map((group) => group.name)])],
     [timetables, user],
@@ -58,6 +60,21 @@ function CabinetWindow({ user, users, timetables, onSave, onClose }) {
           <section>
             <h3>{t('admin.users.curator')}</h3>
             <p className="adm-quiet">{t('admin.users.curatorHelp')}</p>
+            {tutors.length ? (
+              <select
+                className="adm-select"
+                value={tutors.find((tutor) => tutor.groups.length === groups.length && tutor.groups.every((name) => groups.includes(name)))?.name ?? ''}
+                onChange={(event) => setGroups(tutors.find((tutor) => tutor.name === event.target.value)?.groups ?? groups)}
+                aria-label={t('study.fromTimetable')}
+              >
+                <option value="">{t('study.fromTimetable')}</option>
+                {tutors.map((tutor) => (
+                  <option key={tutor.name} value={tutor.name}>
+                    {tutor.name} ({tutor.groups.length})
+                  </option>
+                ))}
+              </select>
+            ) : null}
             <SearchField value={query} onChange={setQuery} placeholder={t('admin.users.curatorSearch')} />
             <div className="adm-groups" role="group" aria-label={t('admin.users.curator')}>
               {shown.map((name) => (

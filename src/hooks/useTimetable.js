@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 
 import { findMyLessonsDuring, getMyGroup, loadTimetables, subscribeToMyGroup } from '../utils/timetable'
+import { getTutorOf, getTutors } from '../utils/tutors'
 
 const NONE = []
 
@@ -30,6 +31,15 @@ export function useTimetables(isNeeded = true) {
 
 export function useMyGroup() {
   return useSyncExternalStore(subscribeToMyGroup, getMyGroup)
+}
+
+/** The tutor's account, or their name from the timetable while they have none. */
+export function useGroupTutor(tutor, group) {
+  const { timetables } = useTimetables(Boolean(group && !tutor))
+  return useMemo(() => {
+    const name = tutor || !group || !timetables ? '' : getTutorOf(getTutors(timetables), group)
+    return name ? { name, telegram: '' } : tutor
+  }, [group, timetables, tutor])
 }
 
 /** The lessons of the student's own group that an event falls on. */

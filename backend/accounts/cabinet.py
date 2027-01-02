@@ -46,6 +46,8 @@ FEED_LIMIT = 300
 EMAIL_BATCH = 80
 # How far ahead a lesson can be changed.
 CHANGE_DAYS = 90
+# Once a week every group meets its tutor in this lesson.
+TUTOR_LESSON = 'future hour'
 MAX_BODY = 5000
 
 Audience = namedtuple('Audience', 'group part other_parts')
@@ -108,7 +110,15 @@ def get_group_names(timetables):
 
 
 def get_teacher_names(timetables):
-    return sorted({name for timetable in timetables for name in timetable['teachers']})
+    """Professors only. Whoever holds nothing but Future Hour is a tutor and gives no homework."""
+    tutors, professors = set(), set()
+    for timetable in timetables:
+        if not timetable['is_exam']:
+            for lesson in timetable['lessons']:
+                is_tutor_lesson = ' '.join(lesson['subject'].lower().split()) == TUTOR_LESSON
+                (tutors if is_tutor_lesson else professors).update(lesson['teachers'])
+    names = {name for timetable in timetables for name in timetable['teachers']}
+    return sorted(names - (tutors - professors))
 
 
 def _other_parts(timetable, group_name, part):

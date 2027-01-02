@@ -8,6 +8,7 @@ import SeasonFall from '../components/SeasonFall'
 import StampBook from '../components/StampBook'
 import { useIsPhone } from '../hooks/useIsPhone'
 import { useNotice } from '../hooks/useNotice'
+import { useGroupTutor } from '../hooks/useTimetable'
 import { useI18n } from '../i18n/LanguageContext'
 import { hasCabinet } from '../utils/cabinet'
 import { getSeason } from '../utils/season'
@@ -64,7 +65,8 @@ function ProfilePage({ currentUser, waitingSurveysCount, onUpdateProfile, onChan
   const [name, setName] = useState(null)
   const [busy, setBusy] = useState('')
   const fileInput = useRef(null)
-  const { curatorGroups, tutorRequest, tutor } = currentUser
+  const { curatorGroups, tutorRequest } = currentUser
+  const tutor = useGroupTutor(currentUser.tutor, currentUser.studyGroup)
   const canUpload = isSupabaseUploadConfigured()
   const hasNewName = name !== null && name.trim() !== '' && name.trim() !== saved.fullName
 

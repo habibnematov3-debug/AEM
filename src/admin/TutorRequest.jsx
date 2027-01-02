@@ -1,14 +1,15 @@
 import { useState } from 'react'
 
 import { useI18n } from '../i18n/LanguageContext'
-import { describeTaken } from './tutors'
+import { compareWithTimetable, describeTaken } from './tutors'
 
 /** Somebody asks to be the tutor of some groups; the super admin may leave groups out. */
-function TutorRequest({ user, users, onAnswer }) {
+function TutorRequest({ user, users, tutors, onAnswer }) {
   const { t } = useI18n()
   const [groups, setGroups] = useState(user.tutorRequest)
   const [isBusy, setIsBusy] = useState(false)
   const taken = describeTaken(users, user, groups)
+  const planned = compareWithTimetable(tutors, user, groups)
   const dropped = user.curatorGroups.filter((name) => !groups.includes(name))
 
   async function answer(names) {
@@ -22,6 +23,7 @@ function TutorRequest({ user, users, onAnswer }) {
       <div className="adm-requests__tutor">
         <strong>{user.name}</strong>
         <p>{t('admin.users.tutorText', { email: user.email })}</p>
+        {planned.name && planned.name !== user.name ? <p>{t('study.planned', { name: planned.name })}</p> : null}
         <div className="adm-groups" role="group" aria-label={t('admin.users.curator')}>
           {user.tutorRequest.map((name) => (
             <button
@@ -35,6 +37,7 @@ function TutorRequest({ user, users, onAnswer }) {
           ))}
         </div>
         {taken.length ? <p>{t('admin.users.takesOver', { list: taken.join(', ') })}</p> : null}
+        {planned.others.length ? <p>{t('study.plannedOthers', { list: planned.others.join(', ') })}</p> : null}
         {groups.length && dropped.length ? <p>{t('admin.users.tutorDrops', { groups: dropped.join(', ') })}</p> : null}
       </div>
       <div className="adm-requests__actions">
